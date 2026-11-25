@@ -37,6 +37,8 @@ android {
     }
 
     buildTypes {
+        // A separate app ("loopdo_ dev") next to the real one: testing never uninstalls it or touches its data.
+        debug { applicationIdSuffix = ".dev" }
         release {
             optimization { enable = true }
             signingConfigs.findByName("release")?.let { signingConfig = it }
