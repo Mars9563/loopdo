@@ -49,4 +49,32 @@ class TasksLiveTest {
         a.taskActions.deleteTask(task); runCatching { a.taskActions.stopRepeating(series2) }; a.idle()
         listOf(a, b).forEach { it.sync.db.disconnect(); it.sync.db.close(); it.scope.cancel() }
     }
+
+    /** M11 (TEST USER): a ticked task made repeating and an in-place series edit reach the server and a second device as they are. */
+    @Test
+    fun `first copy and in-place edits survive the server`() = runBlocking {
+        LiveTestUser.assumeLive()
+        val a = start(Files.createTempDirectory("loopdo-t3").toFile())
+        val tag = UUID.randomUUID().toString().take(5)
+        val today = a.today()
+        val id = a.taskActions.saveTask(null, TaskDraft("gym $tag", null, today, null, null, null))
+        a.actions.completeTask(id)
+        a.taskActions.saveTask(id, TaskDraft("gym $tag", null, today, null, null, RepeatRule.Daily))
+        val series = UUID.fromString(a.sync.db.get("SELECT template_id FROM tasks WHERE id = ?", listOf(id.toString())) { it.getString(0)!! })
+        a.idle()
+        val b = start(Files.createTempDirectory("loopdo-t4").toFile())
+        b.taskActions.ensureInstances(today)
+        suspend fun DesktopGraph.rows() = sync.db.getAll("SELECT id, title, completed_at IS NOT NULL, template_id FROM tasks WHERE title LIKE ? ORDER BY id", listOf("%$tag%")) { "${it.getString(0)} ${it.getString(1)} ${it.getLong(2)} ${it.getString(3)}" }
+        withTimeout(30_000) { while (b.rows().size < 2) delay(250) }
+        assertEquals(a.rows(), b.rows(), "the second device makes no second copy")
+        assertEquals(2, b.rows().size)
+        // The second device renames the series from the ticked copy; the first gets it.
+        b.taskActions.editSeries(series, TaskDraft("gym 6pm $tag", null, today, java.time.LocalTime.of(18, 0), null, RepeatRule.Daily), id)
+        b.idle()
+        withTimeout(30_000) { while (a.rows() != b.rows()) delay(250) }
+        assertEquals(2, a.rows().count { "gym 6pm" in it })
+        assertEquals(emptyList(), a.sync.db.getAll("SELECT reason FROM drafts") { it.getString(0)!! }, "nothing was refused")
+        a.taskActions.stopRepeating(series); a.idle()
+        listOf(a, b).forEach { it.sync.db.disconnect(); it.sync.db.close(); it.scope.cancel() }
+    }
 }
