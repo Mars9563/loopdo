@@ -36,7 +36,17 @@ import app.loopdo.desktop.shell.parseCommand
 import app.loopdo.desktop.shell.socketFor
 import app.loopdo.desktop.shell.lockFor
 
+/**
+ * What Skia should draw with, or null to leave it. Quick add is a transparent window, and through NVIDIA's OpenGL on
+ * KDE/Wayland (XWayland) it is a pure black box: no frame reaches the screen (2026-11-25; 1.0.0 too). Drawn in software
+ * it is right, and this app's screens are light. SKIKO_RENDER_API or -Dskiko.renderApi still decides.
+ */
+fun renderApiToSet(env: Map<String, String>, property: String?): String? =
+    if (property.isNullOrBlank() && env["SKIKO_RENDER_API"].isNullOrBlank()) "SOFTWARE" else null
+
 fun main(args: Array<String>) {
+    // Before any window exists: Skia reads it once.
+    renderApiToSet(System.getenv(), System.getProperty("skiko.renderApi"))?.let { System.setProperty("skiko.renderApi", it) }
     val cmd = parseCommand(args)
     if (cmd is Command.SelfCheck) return selfCheck(File(cmd.out))
     val demo = cmd == Command.Demo

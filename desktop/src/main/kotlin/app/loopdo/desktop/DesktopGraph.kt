@@ -174,7 +174,7 @@ class DesktopGraph(val dataDir: File) {
 }
 
 /** The laptop app's version (shown in ~/settings). */
-const val VERSION = "1.0.1"
+const val VERSION = "1.0.2"
 
 // Google sign-in's local callback; Supabase → Authentication → Redirect URLs must allow http://localhost:36584 (and below).
 const val GOOGLE_CALLBACK_PORT = 36584
