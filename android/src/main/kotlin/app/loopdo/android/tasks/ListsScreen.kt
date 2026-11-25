@@ -2,6 +2,15 @@ package app.loopdo.android.tasks
 
 import app.loopdo.client.tasks.TasksViewModel
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,58 +39,72 @@ import app.loopdo.android.ui.theme.BracketRow
 import app.loopdo.android.ui.theme.DashedRule
 import app.loopdo.android.ui.theme.LoopDoColors
 import app.loopdo.android.ui.theme.LoopDoType
-import app.loopdo.android.ui.theme.TerminalField
 
 /**
- * Locked habits-tasks-v1, screen 7: every list with its open tasks. Tap one to rename or delete it
- * (its tasks go to the inbox; nothing is deleted with it); [+ list] makes a new one.
+ * Manage lists (locked lists-tasks-v1, phone 3): every list with its open tasks and [rename], and NEW LIST. Rename opens a
+ * card that can also delete it (its tasks go to the inbox; nothing is deleted with it). [open] = a list's open tasks.
  */
 @Composable
-fun ListsScreen(vm: TasksViewModel, onBack: () -> Unit) {
+fun ListsScreen(vm: TasksViewModel, open: ((String?) -> Int)? = null, onBack: () -> Unit) {
     val lists by vm.lists.collectAsStateWithLifecycle()
-    /** The list being edited: its id, "new" for [+ list], or null. */
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
+    var newName by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp)) {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Bracket("<", idle = true, onClick = onBack)
-            Text("~/lists", style = LoopDoType.title.copy(color = LoopDoColors.accent))
+    var newError by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = editing != null) { editing = null }
+    fun make() { if (newName.isNotBlank()) vm.saveList(null, newName, { newName = "" }) { newError = it } }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 18.dp)) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Bracket("<", idle = true, onClick = onBack)
+                Text("~/tasks/lists", style = LoopDoType.title.copy(color = LoopDoColors.accent))
+            }
+            lists.forEach { l ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("# ${l.name}", style = LoopDoType.body.copy(color = LoopDoColors.bright), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    val n = open?.invoke(l.id) ?: l.open
+                    Text(if (l.id == null) "$n · default" else "$n", style = LoopDoType.small.copy(color = LoopDoColors.dim))
+                    l.id?.let { id -> Bracket("rename", primary = true) { editing = id; name = l.name; error = null } }
+                }
+            }
+            DashedRule(Modifier.padding(vertical = 8.dp))
+            Text("NEW LIST", style = LoopDoType.label, modifier = Modifier.padding(bottom = 4.dp))
+            LineInput(newName, { newName = it; newError = null }, "name", onEnter = { make() })
+            newError?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
+            BracketRow(
+                BracketItem("cancel", idle = true) { newName = ""; newError = null; onBack() },
+                BracketItem("save ↵", primary = true, enabled = newName.isNotBlank()) { make() },
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Spacer(Modifier.height(40.dp))
         }
-        if (lists.isEmpty()) Text("no lists yet. make one to group tasks.", style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(vertical = 8.dp))
-        lists.forEach { l ->
-            Row(
-                Modifier.fillMaxWidth().height(48.dp).then(
-                    if (l.id != null) Modifier.clickable(role = Role.Button) { editing = l.id; name = l.name; error = null } else Modifier,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("# ${l.name}", style = LoopDoType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(if (l.id == null) "${l.open} · default" else "${l.open}", style = LoopDoType.small.copy(color = LoopDoColors.dim))
+        val list = lists.firstOrNull { it.id != null && it.id == editing }
+        if (list != null) {
+            val none = remember { MutableInteractionSource() }
+            val close = { editing = null; name = "" }
+            fun save() = vm.saveList(list.id, name, close) { error = it }
+            Box(Modifier.fillMaxSize().background(Color(0x8C000000)).clickable(none, indication = null, onClick = close).imePadding(), contentAlignment = Alignment.BottomCenter) {
+                val shape = RoundedCornerShape(24.dp)
+                Column(
+                    Modifier.padding(14.dp).fillMaxWidth().background(Color(0xFA101826), shape).border(1.dp, Color(0x33BED7FF), shape)
+                        .clickable(none, indication = null) {}.padding(16.dp),
+                ) {
+                    Text("# ${list.name}", style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(bottom = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    LineInput(name, { name = it; error = null }, "name", onEnter = { save() })
+                    val n = open?.invoke(list.id) ?: list.open
+                    Text(
+                        "deleting a list moves its $n open ${if (n == 1) "task" else "tasks"} to the inbox. nothing is deleted with it.",
+                        style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(top = 6.dp),
+                    )
+                    error?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
+                    BracketRow(
+                        BracketItem("delete list", danger = true) { vm.deleteList(list.id!!, close) },
+                        BracketItem("save ↵", primary = true, enabled = name.isNotBlank()) { save() },
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
         }
-        Bracket("+ list", primary = true) { editing = "new"; name = ""; error = null }
-        editing?.let { id ->
-            val list = lists.firstOrNull { it.id == id }
-            DashedRule(Modifier.padding(vertical = 8.dp))
-            Text(if (list == null) "NEW LIST" else "RENAME / DELETE # ${list.name}", style = LoopDoType.label)
-            TerminalField("name", name, { name = it; error = null })
-            if (list != null) Text(
-                "deleting a list moves its ${list.open} open ${if (list.open == 1) "task" else "tasks"} to the inbox. nothing is deleted with it.",
-                style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(top = 6.dp),
-            )
-            error?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
-            val done = { editing = null; name = "" }
-            if (list != null) BracketRow(
-                BracketItem("delete list", danger = true) { vm.deleteList(id, done) },
-                BracketItem("save", primary = true) { vm.saveList(id, name, done) { error = it } },
-                modifier = Modifier.padding(top = 6.dp),
-            ) else BracketRow(
-                BracketItem("cancel", idle = true) { done() },
-                BracketItem("save", primary = true) { vm.saveList(null, name, done) { error = it } },
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-        Spacer(Modifier.height(40.dp))
     }
 }

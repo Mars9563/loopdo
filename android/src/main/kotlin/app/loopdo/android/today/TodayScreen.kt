@@ -81,6 +81,8 @@ class TodayExtras(
     val onOpenTask: (String) -> Unit,
     val onTaskMenu: (TaskItem) -> Unit,
     val onOpenLists: () -> Unit,
+    /** [+ list] in the add sheet. */
+    val onNewList: app.loopdo.android.tasks.NewList = { _, _, _ -> },
     /** A habit's name → its detail on the habits tab (spec: reached from a habit name on today). */
     val onOpenHabit: (String) -> Unit = {},
     /** The app lock switch under [⚙] (M6); null = not offered. */
@@ -112,14 +114,14 @@ fun TodayScreen(vm: TodayViewModel, tasks: app.loopdo.client.tasks.TasksViewMode
     Box(Modifier.fillMaxSize()) {
         when {
             route.startsWith("task:") && today != null -> app.loopdo.android.tasks.TaskEditorScreen(
-                route.removePrefix("task:"), today, tasks, onClose = { route = "today" }, onOpenLists = { route = "lists" },
+                route.removePrefix("task:"), today, tasks, onClose = { route = "today" },
             )
             route == "lists" -> app.loopdo.android.tasks.ListsScreen(tasks) { route = "today" }
             else -> TodayContent(
                 model, snack, vm, onSignOut,
                 TodayExtras(
                     repeating = today?.let { app.loopdo.client.tasks.repeatingRows(templates, it) }.orEmpty(),
-                    onOpenTask = { route = "task:$it" }, onTaskMenu = { menu = it }, onOpenLists = { route = "lists" }, onOpenHabit = onOpenHabit, lockOn = lockOn, onToggleLock = onToggleLock,
+                    onOpenTask = { route = "task:$it" }, onTaskMenu = { menu = it }, onOpenLists = { route = "lists" }, onNewList = tasks::newList, onOpenHabit = onOpenHabit, lockOn = lockOn, onToggleLock = onToggleLock,
                     notificationsOff = notificationsOff, onAllowNotifications = onAllowNotifications, onOpenSettings = onOpenSettings, waitingMark = waitingMark,
                 ),
             )
@@ -174,10 +176,9 @@ fun TodayContent(model: TodayModel?, snack: Snack?, vm: TodayUi, onSignOut: () -
                 model?.let { Text("⏳ " + it.endsIn.countdown(), style = LoopDoType.small.copy(color = LoopDoColors.dim)) }
                 Bracket("⚙", idle = !settingsOpen) { extras?.onOpenSettings?.invoke() ?: run { settingsOpen = !settingsOpen } }
             }
-            // Until the M9 settings screen, [⚙] offers sign out, and lists (M5).
+            // Only without the settings screen (the debug demo).
             if (settingsOpen) BracketRow(
                 *listOfNotNull(
-                    extras?.let { e -> BracketItem("lists") { settingsOpen = false; e.onOpenLists() } },
                     extras?.lockOn?.let { on -> BracketItem(if (on) "lock: on" else "lock: off", primary = on, idle = !on) { settingsOpen = false; extras.onToggleLock() } },
                     extras?.takeIf { it.notificationsOff }?.let { e -> BracketItem("notifications off · allow") { settingsOpen = false; e.onAllowNotifications() } },
                     BracketItem("sign out", primary = true) { settingsOpen = false; onSignOut() },
@@ -208,19 +209,7 @@ fun TodayContent(model: TodayModel?, snack: Snack?, vm: TodayUi, onSignOut: () -
             )
         }
 
-        snack?.let { s ->
-            LaunchedEffect(s.id) { delay(if (s.undo != null) 5_000 else 3_000); vm.dismissSnack(s.id) }
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(12.dp))
-                    .background(Color(0xF51E283A), RoundedCornerShape(12.dp))
-                    .padding(start = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(s.text, style = LoopDoType.small, modifier = Modifier.weight(1f).padding(vertical = 14.dp))
-                if (s.undo != null) Bracket("undo", primary = true) { vm.undo(s) }
-            }
-        }
+        snack?.let { TodaySnack(it, vm, Modifier.align(Alignment.BottomCenter)) }
 
         if (adding) model?.let { m ->
             val saved = { adding = false; draftText = "" }
@@ -232,8 +221,25 @@ fun TodayContent(model: TodayModel?, snack: Snack?, vm: TodayUi, onSignOut: () -
                 onDismiss = { adding = false },
                 onAddTask = { title, due, time, listId, listName, repeat -> vm.addTask(title, due, time, listId, listName, m.date, repeat, saved) },
                 onAddJournal = { text -> vm.appendJournal(text, saved) },
+                onNewList = extras?.onNewList ?: { _, _, _ -> },
             )
         }
+    }
+}
+
+/** `ticked [undo]`: the last action, with its undo for a few seconds. */
+@Composable
+internal fun TodaySnack(s: Snack, vm: TodayUi, modifier: Modifier) {
+    LaunchedEffect(s.id) { delay(if (s.undo != null) 5_000 else 3_000); vm.dismissSnack(s.id) }
+    Row(
+        modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(12.dp))
+            .background(Color(0xF51E283A), RoundedCornerShape(12.dp))
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(s.text, style = LoopDoType.small, modifier = Modifier.weight(1f).padding(vertical = 14.dp))
+        if (s.undo != null) Bracket("undo", primary = true) { vm.undo(s) }
     }
 }
 
@@ -331,7 +337,10 @@ private fun TodaySections(m: TodayModel, vm: TodayUi, extras: TodayExtras?) {
                 Text("# ${g.name}", style = LoopDoType.body.copy(color = LoopDoColors.dim), modifier = Modifier.weight(1f))
                 Text("${g.items.size} " + if (open) "[v]" else "[>]", style = LoopDoType.small.copy(color = LoopDoColors.dim))
             }
-            if (open) g.items.forEach { t -> TaskLine(t, vm, extras) }
+            if (open) g.items.forEach { t ->
+                // Its date, not its list's name (M11): the list is the header.
+                TaskRow(t, vm, extras) { TaskTag(listOfNotNull(app.loopdo.client.tasks.dueLabel(t, m.date), t.dueTime?.let { "@$it" }).joinToString(" "), warn = t.lateSince != null) }
+            }
         }
     }
 
@@ -346,6 +355,12 @@ private fun TodaySections(m: TodayModel, vm: TodayUi, extras: TodayExtras?) {
             }
         }
     }
+}
+
+/** A row's right side: one short line that gives way to nothing but itself. */
+@Composable
+internal fun TaskTag(text: String, warn: Boolean = false) {
+    if (text.isNotEmpty()) Text(text, style = LoopDoType.small.copy(color = if (warn) LoopDoColors.warn else LoopDoColors.dim), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 210.dp))
 }
 
 @Composable
@@ -364,7 +379,7 @@ private fun TaskLine(t: TaskItem, vm: TodayUi, extras: TodayExtras?) {
  * [extras] (the debug demo) the whole row ticks, as before.
  */
 @Composable
-private fun TaskRow(t: TaskItem, vm: TodayUi, extras: TodayExtras?, trailing: @Composable RowScope.() -> Unit) {
+internal fun TaskRow(t: TaskItem, vm: TodayUi, extras: TodayExtras?, trailing: @Composable RowScope.() -> Unit) {
     if (extras == null) return CheckRow(t.done, t.title, onClick = { vm.toggleTask(t) }, trailing = trailing)
     val color = if (t.done) LoopDoColors.done else LoopDoColors.text
     val tick by androidx.compose.runtime.rememberUpdatedState({ vm.toggleTask(t) })
@@ -396,7 +411,7 @@ private fun TaskRow(t: TaskItem, vm: TodayUi, extras: TodayExtras?, trailing: @C
 
 /** `HABITS        3/5`: small uppercase label, optional right side. */
 @Composable
-private fun Label(text: String, color: Color = LoopDoColors.dim, right: String? = null, rightColor: Color = LoopDoColors.dim, onClick: (() -> Unit)? = null) {
+internal fun Label(text: String, color: Color = LoopDoColors.dim, right: String? = null, rightColor: Color = LoopDoColors.dim, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick) else Modifier.padding(top = 14.dp, bottom = 2.dp)),
@@ -408,7 +423,7 @@ private fun Label(text: String, color: Color = LoopDoColors.dim, right: String? 
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(vertical = 6.dp))
+internal fun Hint(text: String) = Text(text, style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(vertical = 6.dp))
 
 @Composable
 private fun Toggle(label: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

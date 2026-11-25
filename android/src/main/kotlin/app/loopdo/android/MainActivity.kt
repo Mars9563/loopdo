@@ -301,6 +301,7 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
                 ) else TodayScreen(todayVm, tasksVm, pending?.task?.let { app.loopdo.android.today.OpenTask(it, pending!!.nonce) }, onLinkHandled = handled, onOpenHabit = { id -> pending = Link(Tab.HABITS, id, null); tab = Tab.HABITS }, lockOn = lockOn, onToggleLock = toggleLock, notificationsOff = notificationsOff, onAllowNotifications = { activity.openNotificationSettings() }, onOpenSettings = { settingsOpen = true }, waitingMark = waitingMark) {
                     graph.scope.launch { graph.auth.signOut().onFailure { todayVm.showMessage(it.message ?: "couldn't sign out. try again.") } }
                 }
+                Tab.TASKS -> app.loopdo.android.tasks.TasksTab(todayVm, tasksVm)
                 Tab.JOURNAL -> app.loopdo.android.journal.JournalTab(journalVm, openWriter = pending?.write == true) { handled() }
                 Tab.HABITS -> app.loopdo.android.habits.HabitsTab(habitsVm, pending?.habit, pending?.nonce ?: 0L) { handled() }
                 Tab.STATS -> app.loopdo.android.stats.StatsTab(statsVm, openReview = pending?.review == true) { handled() }

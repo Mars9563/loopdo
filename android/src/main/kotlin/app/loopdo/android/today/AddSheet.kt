@@ -28,8 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -79,17 +77,28 @@ fun AddSheet(
     onDismiss: () -> Unit,
     onAddTask: (title: String, due: LocalDate?, time: LocalTime?, listId: String?, listName: String?, repeat: app.loopdo.shared.task.RepeatRule?) -> Unit,
     onAddJournal: (String) -> Unit,
+    /** `[+ list]` in the list chips. */
+    onNewList: app.loopdo.android.tasks.NewList,
+    /** The list it opens with (from a list's page); the task then starts without a date. */
+    startList: String? = null,
 ) {
-    var whenChoice by rememberSaveable { mutableStateOf(When.TODAY) }
+    var whenChoice by rememberSaveable { mutableStateOf(if (startList == null) When.TODAY else When.NONE) }
     var picked by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
-    var listId by rememberSaveable { mutableStateOf<String?>(null) }
+    var listId by rememberSaveable { mutableStateOf(startList) }
+    /** A list made here, until [lists] has it: "id\nname". */
+    var madeList by rememberSaveable { mutableStateOf<String?>(null) }
+    val allLists = lists + listOfNotNull(madeList?.split('\n', limit = 2)?.let { it[0] to it[1] }).filter { m -> lists.none { it.first == m.first } }
+    /** The name being typed after [+ list]; null = closed. */
+    var newList by rememberSaveable { mutableStateOf<String?>(null) }
+    var listError by rememberSaveable { mutableStateOf<String?>(null) }
+    var makingList by remember { mutableStateOf(false) }
     /** The repeat as its JSON (rotation-safe), or null = once. */
     var repeatJson by rememberSaveable { mutableStateOf<String?>(null) }
     val repeat = repeatJson?.let(::parseRepeatRule)
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
-    var pickingList by remember { mutableStateOf(false) }
+    var pickingList by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     BackHandler(onBack = onDismiss)
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -101,9 +110,20 @@ fun AddSheet(
         When.NONE -> null
     }
     val canAdd = text.isNotBlank()
+    fun makeList(then: (String, String) -> Unit = { _, _ -> }) {
+        val name = newList?.trim().orEmpty()
+        if (name.isEmpty() || makingList) return
+        makingList = true
+        onNewList(name, { id -> makingList = false; madeList = "$id\n$name"; listId = id; newList = null; listError = null; pickingList = false; then(id, name) }, { makingList = false; listError = it })
+    }
     fun submit() {
         if (!canAdd) return
-        if (journal) onAddJournal(text) else onAddTask(text, due, time.takeIf { due != null }, listId, lists.firstOrNull { it.first == listId }?.second, repeat)
+        fun add(list: String?, name: String?) = onAddTask(text, due, time.takeIf { due != null }, list, name, repeat)
+        when {
+            journal -> onAddJournal(text)
+            !newList.isNullOrBlank() -> makeList { id, name -> add(id, name) } // a list name typed but not sent yet: make it first
+            else -> add(listId, allLists.firstOrNull { it.first == listId }?.second)
+        }
     }
 
     val none = remember { MutableInteractionSource() }
@@ -158,17 +178,14 @@ fun AddSheet(
                 FlowRow {
                     // A time needs a date; tapping a set time clears it.
                     Chip(time?.let { "@ $it" } ?: "@ time", time != null, enabled = due != null) { if (time != null) time = null else pickingTime = true }
-                    Box {
-                        Chip("# " + (lists.firstOrNull { it.first == listId }?.second ?: "inbox"), listId != null) { pickingList = true }
-                        DropdownMenu(pickingList, onDismissRequest = { pickingList = false }) {
-                            (listOf(null to "inbox") + lists).forEach { (id, name) ->
-                                DropdownMenuItem(text = { Text("# $name", style = LoopDoType.body) }, onClick = { listId = id; pickingList = false })
-                            }
-                        }
-                    }
+                    Chip("# " + (allLists.firstOrNull { it.first == listId }?.second ?: "inbox"), listId != null) { pickingList = !pickingList }
                     Chip(app.loopdo.client.tasks.repeatChipLabel(repeat), repeat != null) {
                         repeatJson = app.loopdo.client.tasks.repeatChipCycle(repeat, due ?: today)?.toJson()
                     }
+                }
+                if (pickingList) {
+                    app.loopdo.android.tasks.ListPicker(allLists, listId, { listId = it; pickingList = false; newList = null }, newList, { newList = it; listError = null }, { makeList() })
+                    listError?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
                 }
                 repeat?.let { r ->
                     if (r is app.loopdo.shared.task.RepeatRule.Weekly) app.loopdo.android.tasks.RepeatDetails(r, due ?: today, showNext = false) { repeatJson = it.toJson() }

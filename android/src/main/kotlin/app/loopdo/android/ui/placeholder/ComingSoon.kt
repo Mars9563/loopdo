@@ -22,7 +22,7 @@ fun ComingSoon(tab: Tab) {
         Tab.HABITS -> "the habits list, heatmaps and the habit editor arrive in the next builds (M5). your habits already sync, and you can tick them on [today]."
         Tab.JOURNAL -> "the journal feed, calendar, photos and on-this-day arrive in the next builds (M6). journal lines you add from [+ add] are already saved."
         Tab.STATS -> "year in pixels, the weekly review and mood vs habits arrive in a later build (M8)."
-        Tab.TODAY -> ""
+        Tab.TODAY, Tab.TASKS -> ""
     }
     Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp)) {
         Text("~/${tab.label}", style = LoopDoType.title.copy(color = LoopDoColors.accent))

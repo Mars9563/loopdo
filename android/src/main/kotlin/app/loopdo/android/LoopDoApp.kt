@@ -287,7 +287,7 @@ class AppGraph(context: android.content.Context) {
         drafts = app.loopdo.client.journal.LineDrafts(app.loopdo.android.popup.PrefsPopupDrafts(appContext)),
     )
 
-    fun todayViewModel() = app.loopdo.client.today.TodayViewModel(todayData.rows(), actions, sync.notices) { trustedClock.now().instant }
+    fun todayViewModel() = app.loopdo.client.today.TodayViewModel(todayData.rows(), actions, sync.notices, app.loopdo.client.tasks.TaskData(sync.db).templates()) { trustedClock.now().instant }
 }
 
 class LoopDoApp : Application() {

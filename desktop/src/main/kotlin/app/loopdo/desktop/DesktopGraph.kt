@@ -170,7 +170,7 @@ class DesktopGraph(val dataDir: File) {
 
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
 
-    fun todayViewModel() = TodayViewModel(todayData.rows(), actions, sync.notices) { trustedClock.now().instant }
+    fun todayViewModel() = TodayViewModel(todayData.rows(), actions, sync.notices, app.loopdo.client.tasks.TaskData(sync.db).templates()) { trustedClock.now().instant }
 }
 
 /** The laptop app's version (shown in ~/settings). */

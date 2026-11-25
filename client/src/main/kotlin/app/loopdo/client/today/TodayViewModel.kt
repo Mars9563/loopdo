@@ -60,14 +60,20 @@ class TodayViewModel(
     rows: kotlinx.coroutines.flow.Flow<TodayRows>,
     private val actions: TodayActions,
     notices: app.loopdo.client.sync.SetAsideNotices,
+    templates: kotlinx.coroutines.flow.Flow<List<app.loopdo.client.tasks.TemplateRow>> = flowOf(emptyList()),
     private val now: () -> Instant,
 ) : ViewModel(), TodayUi {
-
 
     /** Rebuilt whenever the data changes, every minute, and exactly at day end (the ticker). */
     val state: StateFlow<TodayModel?> = rows.flatMapLatest { rows ->
         if (rows.versions.isEmpty()) return@flatMapLatest flowOf(null)
         ticker(now) { dayEndAt(rows.versions, now()) }.map { t -> rows.toModel(t)?.first }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The ~/tasks page (M11), from the same rows and day as Today. */
+    val page: StateFlow<app.loopdo.client.tasks.TasksPage?> = kotlinx.coroutines.flow.combine(rows, templates) { r, t -> r to t }.flatMapLatest { (rows, templates) ->
+        if (rows.versions.isEmpty()) return@flatMapLatest flowOf(null)
+        ticker(now) { dayEndAt(rows.versions, now()) }.map { t -> app.loopdo.client.tasks.tasksPage(rows, templates, app.loopdo.shared.day.dateResolver(rows.versions)(t)) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _snack = MutableStateFlow<Snack?>(null)

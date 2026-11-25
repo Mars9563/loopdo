@@ -51,6 +51,12 @@ class AddPopupActivity : ComponentActivity() {
                         onDismiss = { finish() },
                         onAddTask = { title, due, time, listId, _, repeat -> vm.addTask(title, due, time, listId, repeat) { finish() } },
                         onAddJournal = { t -> vm.appendJournal(t) { finish() } },
+                        onNewList = { name, made, failed ->
+                            lifecycleScope.launch {
+                                runCatching { graph.taskActions.saveList(null, name) }.onSuccess { made(it.toString()) }
+                                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; failed(it.takeIf { e -> e is IllegalArgumentException }?.message ?: "couldn't save that. try again.") }
+                            }
+                        },
                     )
                 }
             }

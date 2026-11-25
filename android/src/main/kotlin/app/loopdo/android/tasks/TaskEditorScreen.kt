@@ -75,7 +75,7 @@ import java.util.UUID
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClose: () -> Unit, onOpenLists: () -> Unit) {
+fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClose: () -> Unit) {
     val task by remember(taskId) { vm.task(taskId) }.collectAsStateWithLifecycle(null)
     val t = task ?: return
     val series by remember(t.templateId) { t.templateId?.let(vm::task) ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
@@ -95,6 +95,7 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
     var error by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var newList by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
     var newItem by rememberSaveable(taskId) { mutableStateOf("") }
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
@@ -131,10 +132,11 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
         Chip(time?.let { "@ $it" } ?: "@ time", time != null, enabled = dueDate != null && !done) { if (time != null) time = null else pickingTime = true }
 
         Label("list")
-        FlowRow {
-            lists.forEach { l -> Chip("# ${l.name}", l.id == listId) { listId = l.id } }
-            Chip("+ list", false, onClick = onOpenLists)
-        }
+        // [+ list] makes one right here: what was typed in the editor stays (M11).
+        ListPicker(
+            lists.mapNotNull { l -> l.id?.let { it to l.name } }, listId, { listId = it }, newList, { newList = it; error = null },
+            { newList?.trim()?.takeIf { it.isNotEmpty() }?.let { name -> vm.newList(name, { id -> listId = id; newList = null }, { error = it }) } },
+        )
 
         Label("repeat")
         FlowRow {

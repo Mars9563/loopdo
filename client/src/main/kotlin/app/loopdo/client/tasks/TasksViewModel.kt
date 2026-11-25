@@ -130,6 +130,14 @@ class TasksViewModel(
     fun toggleSubtask(id: String) = run { actions.toggleSubtask(UUID.fromString(id)) }
     fun deleteSubtask(id: String) = run { actions.deleteSubtask(UUID.fromString(id)) }
     fun saveList(id: String?, name: String, onDone: () -> Unit, onError: (String) -> Unit) = run(onError = onError, onDone = onDone) { actions.saveList(id?.let(UUID::fromString), name) }
+    /** `[+ list]` inside a sheet: the new list's id, to pick it. */
+    fun newList(name: String, onMade: (String) -> Unit, onError: (String) -> Unit) {
+        var id: UUID? = null
+        run(onError = onError, onDone = { onMade(id.toString()) }) { id = actions.saveList(null, name) }
+    }
+    /** A line typed on a list's page: an undated task in that list (null = the inbox). */
+    fun addTo(listId: String?, title: String, onDone: () -> Unit, onError: (String) -> Unit) =
+        run(onError = onError, onDone = onDone) { actions.saveTask(null, TaskDraft(title, null, null, null, listId?.let(UUID::fromString), null)) }
     fun deleteList(id: String, onDone: () -> Unit) = run("list deleted. its tasks are in the inbox.", onDone = onDone) { actions.deleteList(UUID.fromString(id)) }
 
     private companion object {
