@@ -116,7 +116,11 @@ fun WriterSheet(
                     if (text != field.text) field = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length))
                 }
                 BasicTextField(
-                    value = field, onValueChange = { field = it; onText(it.text) }, textStyle = LoopDoType.body, cursorBrush = SolidColor(LoopDoColors.accent),
+                    value = field,
+                    // Only real typing is reported: when the sheet closes, the keyboard ends its last word and Compose
+                    // calls this again with the SAME text, after the save cleared the draft (it came back, #8).
+                    onValueChange = { val changed = it.text != field.text; field = it; if (changed) onText(it.text) },
+                    textStyle = LoopDoType.body, cursorBrush = SolidColor(LoopDoColors.accent),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }

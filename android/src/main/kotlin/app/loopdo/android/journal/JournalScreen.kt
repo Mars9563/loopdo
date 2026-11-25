@@ -197,7 +197,7 @@ fun JournalTab(vm: JournalViewModel, openWriter: Boolean = false, onWriterOpened
         }
         if (writing && model != null) WriterSheet(
             title = "~/journal ${model.today.label}", stamp = model.now.let { String.format(Locale.ROOT, "[%02d:%02d]", it.hour, it.minute) },
-            text = draft, onText = { draft = it; writerError = null; vm.keepDraft(model.today.date, it) },
+            text = draft, onText = { if (writing) { draft = it; writerError = null; vm.keepDraft(model.today.date, it) } },
             mood = model.today.mood, onMood = { vm.setMood(model.today.date, it) },
             error = writerError,
             onPhoto = { if (canAddPhoto(model.today)) choosingPhoto = true else writerError = "a day holds 4 photos." },

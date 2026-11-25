@@ -60,6 +60,8 @@ class JournalPopupActivity : ComponentActivity() {
             setContent {
                 LoopDoTheme(backdrop = false) {
                     var text by rememberSaveable { mutableStateOf(startText) }
+                    // Once saved the draft is cleared; a late keyboard event must not write it back (#8).
+                    var saved by remember { mutableStateOf(false) }
                     var mood by rememberSaveable { mutableStateOf(entry?.mood) }
                     // The stamp a save gets now: it follows the clock while the pop-up stays open (M6 minor).
                     var shownStamp by remember { mutableStateOf(stamp) }
@@ -73,11 +75,11 @@ class JournalPopupActivity : ComponentActivity() {
                     val error by vm.error.collectAsStateWithLifecycle()
                     app.loopdo.android.journal.WriterSheet(
                         title = "~/journal ${date.short()}", stamp = shownStamp,
-                        text = text, onText = { text = it; vm.keepLineDraft(date, it, graph.trustedClock.now().instant, earlierDay = earlier) },
+                        text = text, onText = { if (!saved) { text = it; vm.keepLineDraft(date, it, graph.trustedClock.now().instant, earlierDay = earlier) } },
                         mood = mood, onMood = { mood = it; vm.setMood(date, it) },
                         error = error, onPhoto = null, notice = notice,
                         onCancel = { finish() },
-                        onSave = { vm.saveLine(date, text, earlierDay = earlier) { finish() } },
+                        onSave = { vm.saveLine(date, text, earlierDay = earlier) { saved = true; finish() } },
                         // The typed text stays as the shared line draft: the app's writer opens with it.
                         onOpenApp = {
                             startActivity(
