@@ -118,11 +118,11 @@ class TasksViewModel(
 
     /** [SaveScope.ONE] edits this task; [SaveScope.SERIES] edits [seriesId] from today on. */
     fun save(id: String, seriesId: String?, draft: TaskDraft, scope: SaveScope, onSaved: () -> Unit, onError: (String) -> Unit) = run(onError = onError, onDone = onSaved) {
-        if (scope == SaveScope.SERIES && seriesId != null) actions.editSeries(UUID.fromString(seriesId), draft)
+        if (scope == SaveScope.SERIES && seriesId != null) actions.editSeries(UUID.fromString(seriesId), draft, id.takeIf { it != seriesId }?.let(UUID::fromString))
         else actions.saveTask(UUID.fromString(id), draft.copy(repeat = draft.repeat.takeIf { scope == SaveScope.ONE }))
     }
 
-    fun move(id: String, due: LocalDate?) = run("moved.") { actions.moveTask(UUID.fromString(id), due, null) }
+    fun move(id: String, due: LocalDate?) = run("moved.") { actions.moveTask(UUID.fromString(id), due) }
     fun moveToList(id: String, listId: String?, name: String) = run("moved to # $name.") { actions.moveToList(UUID.fromString(id), listId?.let(UUID::fromString)) }
     fun delete(id: String, onDone: () -> Unit = {}) = run("deleted.", onDone = onDone) { actions.deleteTask(UUID.fromString(id)) }
     fun stopRepeating(templateId: String, onDone: () -> Unit) = run("it won't repeat any more. the ones already made stay.", onDone = onDone) { actions.stopRepeating(UUID.fromString(templateId)) }

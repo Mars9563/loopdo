@@ -35,6 +35,11 @@ fun nextDates(rule: RepeatRule, from: LocalDate, n: Int = 2): List<LocalDate> =
 /** `next: tue 1 dec, fri 1 jan` (task editor, under the repeat choice). */
 fun nextLine(rule: RepeatRule, from: LocalDate): String = "next: " + nextDates(rule, from).joinToString(", ") { it.short() }
 
+/** The same repeat as an editor shows it: "every n days" counts by its n (the laptop sends the copy's date as its first day). */
+fun sameRepeat(a: RepeatRule, b: RepeatRule): Boolean = if (a is RepeatRule.EveryNDays && b is RepeatRule.EveryNDays) a.n == b.n else a == b
+
+operator fun RepeatRule.contains(day: LocalDate): Boolean = occurrences(this, day, day).isNotEmpty()
+
 /** What a [save] in the task editor changes. */
 enum class SaveScope {
     /** A one-off task. */

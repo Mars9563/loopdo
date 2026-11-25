@@ -2,6 +2,7 @@ package app.loopdo.android.tasks
 
 import app.loopdo.client.tasks.TasksViewModel
 
+import app.loopdo.client.tasks.STOPPED
 import app.loopdo.client.tasks.SaveScope
 import app.loopdo.client.tasks.TaskDraft
 import app.loopdo.client.tasks.nextLine
@@ -80,7 +81,10 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
     val series by remember(t.templateId) { t.templateId?.let(vm::task) ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     val lists by vm.lists.collectAsStateWithLifecycle()
     val checklist by remember(taskId) { vm.subtasks(taskId) }.collectAsStateWithLifecycle(emptyList())
-    val seriesRule = t.repeat ?: series?.repeat
+    // A copy of a stopped series is a plain task again: it can be given a new repeat (M11). Until the series is read it counts as running.
+    val stopped = series?.generatedThrough == STOPPED
+    val liveRule = series?.repeat?.takeIf { !stopped }
+    val seriesRule = t.repeat ?: liveRule
 
     var title by rememberSaveable(taskId) { mutableStateOf(t.title) }
     var notes by rememberSaveable(taskId) { mutableStateOf(t.notes.orEmpty()) }
@@ -95,12 +99,12 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
     var pickingDate by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
     // The series' rule may load after the task (an occurrence): start from it once it is known.
-    LaunchedEffect(series?.repeat) { if (repeat == null && series?.repeat != null) repeat = series?.repeat?.toJson() }
+    LaunchedEffect(liveRule) { if (repeat == null && liveRule != null) repeat = liveRule.toJson() }
 
     val rule = repeat?.let(::parseRepeatRule)
     val dueDate = due?.let(LocalDate::parse)
     val draft = TaskDraft(title, notes, dueDate, time?.let(LocalTime::parse), listId?.let(UUID::fromString), rule)
-    val scope = saveScope(t.isTemplate, t.isInstance)
+    val scope = saveScope(t.isTemplate, t.isInstance && !stopped)
     /** A done task keeps its date (re-dating a late one would make it on time) and can't be deleted. */
     val done = t.completedOn != null
     fun save(s: SaveScope) = vm.save(t.id, if (t.isTemplate) t.id else t.templateId, draft, s, onSaved = onClose, onError = { error = it })

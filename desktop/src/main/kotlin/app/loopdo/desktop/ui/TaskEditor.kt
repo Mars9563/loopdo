@@ -65,7 +65,10 @@ fun parseDay(s: String, today: LocalDate): LocalDate? {
 @Composable
 fun TaskEditor(
     detail: TaskDetail?, seriesRule: RepeatRule?, steps: List<Subtask>, lists: List<ListInfo>, today: LocalDate,
-    ui: TaskEditorUi, onClose: () -> Unit,
+    ui: TaskEditorUi,
+    /** The copy's series was stopped: it is a plain task again (M11). */
+    stopped: Boolean = false,
+    onClose: () -> Unit,
 ) {
     val t = LocalType.current
     var title by remember { mutableStateOf(detail?.title.orEmpty()) }
@@ -81,7 +84,7 @@ fun TaskEditor(
     var error by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val scope = detail?.let { saveScope(it.isTemplate, it.isInstance) } ?: SaveScope.ONE
+    val scope = detail?.let { saveScope(it.isTemplate, it.isInstance && !stopped) } ?: SaveScope.ONE
     val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     // A copy's series rule can arrive after the copy (the phone does the same): adopt it, so "this and future" never
@@ -179,7 +182,7 @@ fun TaskEditor(
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText("[save ↵]", style = t.body.copy(color = Fern.mint), modifier = Modifier.clickable { if (scope == SaveScope.ASK) asking = true else save(scope) })
             Spacer(Modifier.weight(1f))
-            val series = detail?.templateId ?: detail?.id?.takeIf { detail.isTemplate }
+            val series = detail?.templateId?.takeIf { !stopped } ?: detail?.id?.takeIf { detail.isTemplate }
             if (series != null) BasicText("[stop repeating]", style = t.small, modifier = Modifier.padding(end = 14.dp).clickable { ui.stopRepeating(series, onClose) })
             if (detail != null) BasicText(if (confirmDelete) "[sure? delete]" else "[delete]", style = t.small.copy(color = Fern.ember),
                 modifier = Modifier.clickable { if (confirmDelete) ui.delete(detail.id, onClose) else confirmDelete = true })

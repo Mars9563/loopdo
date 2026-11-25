@@ -2,6 +2,7 @@ package app.loopdo.client.tasks
 
 import app.loopdo.client.sync.oneTransaction
 import app.loopdo.client.time.TrustedClock
+import app.loopdo.client.today.short
 import app.loopdo.shared.task.RepeatRule
 import app.loopdo.shared.task.toJson
 import com.powersync.PowerSyncDatabase
@@ -24,11 +25,12 @@ data class TaskDraft(
 /** What the task screens ask of the database (a fake in JVM tests). */
 interface TaskCommands {
     suspend fun saveTask(id: UUID?, draft: TaskDraft): UUID
-    suspend fun moveTask(id: UUID, due: LocalDate?, time: LocalTime?)
+    suspend fun moveTask(id: UUID, due: LocalDate?)
     suspend fun moveToList(id: UUID, listId: UUID?)
     suspend fun deleteTask(id: UUID)
     suspend fun stopRepeating(templateId: UUID)
-    suspend fun editSeries(templateId: UUID, draft: TaskDraft): UUID
+    /** [openedId] = the copy it was opened from (null = the series itself, from REPEATING). */
+    suspend fun editSeries(templateId: UUID, draft: TaskDraft, openedId: UUID? = null): UUID
     suspend fun addSubtask(taskId: UUID, title: String): UUID
     suspend fun toggleSubtask(id: UUID)
     suspend fun deleteSubtask(id: UUID)
@@ -59,8 +61,9 @@ class TaskActions(
 
     /**
      * New ([id] null): a task, or with [TaskDraft.repeat] a series starting on its date (today if
-     * none) with its occurrences up to today. Edit: this one task changes; giving a plain task a
-     * repeat starts a series from the day after it (the task itself stays as it is).
+     * none) with its occurrences up to today. Edit: this one task changes. Giving a plain task (ticked or not) a
+     * repeat makes it the first copy of one new series (owner, 2026-11-25: editing never makes a twin); a copy's
+     * repeat belongs to its series, so changing it here is refused.
      * Returns the task's id (the template's for a new series).
      */
     override suspend fun saveTask(id: UUID?, draft: TaskDraft): UUID {
@@ -73,39 +76,49 @@ class TaskActions(
                 tx.template(t)?.let { tx.createInstances(it, today, user()) }
                 return@oneTransaction t
             }
-            val row = tx.getOptional(
-                "SELECT repeat_rule IS NOT NULL, template_id IS NOT NULL, completed_at IS NOT NULL, due_date, due_time FROM tasks WHERE id = ?", listOf(id.toString()),
-            ) { Existing(it.getLong(0) == 1L, it.getLong(1) == 1L, it.getLong(2) == 1L, it.getString(3)?.let { d -> LocalDate.parse(d.take(10)) }, it.getString(4)?.let(LocalTime::parse)) }
-                ?: throw IllegalStateException("that task is gone.")
-            val isInstance = row.isInstance
+            val row = tx.existing(id) ?: throw IllegalStateException("that task is gone.")
             check(!row.isTemplate) { "edit the whole series with \"this and future\"." }
             // A done task keeps its date: re-dating a late one would make it on time (the server refuses it too).
-            check(!row.done || (d.due == row.due && d.time == row.time)) { "it's done, so its date stays. reopen it first." }
-            // A re-date carries its proof in the same change (review of M6.5: a second PATCH came too late to count).
-            val proof = if (!row.done && d.due != row.due) moveProof(today) else null
-            tx.execute(
-                "UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, list_id = ?, evidence = coalesce(?, evidence) WHERE id = ?",
-                listOf(d.title, d.notes, d.due?.toString(), d.time?.toString(), d.listId?.toString(), proof, id.toString()),
-            )
-            if (d.repeat != null && !isInstance) {
-                val due = requireNotNull(d.due) { "pick a date for the first one." }
-                val t = tx.insertTask(d.copy(due = due.plusDays(1)), d.repeat)
-                tx.template(t)?.let { tx.createInstances(it, today, user()) }
-            }
+            check(!row.done || (d.due == row.due && d.time == row.time)) { DONE_DATE }
+            val series = row.template?.let { tx.template(it) }?.takeIf { it.generatedThrough != STOPPED }
+            if (series != null) require(d.repeat != null && sameRepeat(series.rule, d.repeat)) { "the repeat belongs to the whole series. choose \"this and future\" to change it." }
+            tx.updateOne(id, row, d, today)
+            if (d.repeat != null && series == null) tx.startSeriesFrom(id, row, d, d.repeat, today)
             id
         }
     }
 
-    /** Another day (or no date = inbox). A late task keeps its late history: the server records it. */
-    override suspend fun moveTask(id: UUID, due: LocalDate?, time: LocalTime?) {
+    /** The opened task's own columns. A re-date carries its proof in the same change (review of M6.5: a second PATCH came too late to count). */
+    private fun PowerSyncTransaction.updateOne(id: UUID, row: Existing, d: TaskDraft, today: LocalDate) {
+        val proof = if (!row.done && d.due != row.due) moveProof(today) else null
+        execute(
+            "UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, list_id = ?, evidence = coalesce(?, evidence) WHERE id = ?",
+            listOf(d.title, d.notes, d.due?.toString(), d.time?.takeIf { d.due != null }?.toString(), d.listId?.toString(), proof, id.toString()),
+        )
+    }
+
+    /**
+     * [id] becomes the first copy of a new series with its steps. The series counts as made up to that copy (and up to
+     * yesterday, so a late task makes no more late ones): the day is never made a second time, here or on another device.
+     */
+    private fun PowerSyncTransaction.startSeriesFrom(id: UUID, row: Existing, d: TaskDraft, repeat: RepeatRule, today: LocalDate) {
+        val first = requireNotNull(d.due ?: row.doneOn) { "pick a date for the first one." }
+        val t = insertTask(d.copy(due = first), repeat, generatedThrough = maxOf(first, today.minusDays(1)))
+        getAll("SELECT title, sort_order FROM subtasks WHERE task_id = ?", listOf(id.toString())) { it.getString(0)!! to (it.getLong(1) ?: 0L) }
+            .forEach { (title, sort) -> insertSubtask(t, title, sort) }
+        execute("UPDATE tasks SET template_id = ?, occurrence_date = ? WHERE id = ?", listOf(t.toString(), first.toString(), id.toString()))
+        template(t)?.let { createInstances(it, today, user()) }
+    }
+
+    /** Another day, at the same time; no date (the inbox) drops the time. A late task keeps its late history: the server records it. */
+    override suspend fun moveTask(id: UUID, due: LocalDate?) {
         val today = today()
         require(due == null || due >= today) { "pick today or a later day." }
-        require(time == null || due != null) { "pick a date before a time." }
         db.oneTransaction { tx ->
             tx.openTask(id)
             tx.execute(
-                "UPDATE tasks SET due_date = ?, due_time = ?, evidence = coalesce(?, evidence) WHERE id = ?",
-                listOf(due?.toString(), time?.toString(), moveProof(today), id.toString()),
+                "UPDATE tasks SET due_date = ?, due_time = CASE WHEN ? IS NULL THEN NULL ELSE due_time END, evidence = coalesce(?, evidence) WHERE id = ?",
+                listOf(due?.toString(), due?.toString(), moveProof(today), id.toString()),
             )
         }
     }
@@ -136,40 +149,67 @@ class TaskActions(
     }
 
     /**
-     * "This and future": the series restarts today with [draft]. Open occurrences from today on are
-     * replaced; done and past ones stay as they were. Returns the new series' id (the old one is
-     * stopped, so its history keeps its own id). A draft without a repeat just ends the series.
+     * "This and future", in place (owner, 2026-11-25): the series keeps its id and its rows. The copy it was opened
+     * from ([openedId]) and the open copies after it (from today, when opened as the series itself) take the edit; past
+     * and ticked copies stay, except that an opened ticked copy takes the title, note and list (its tick, date and time
+     * are frozen). New days apply from today; copies of days that leave the repeat go, never the one opened. A draft
+     * without a repeat ends the series.
      */
-    override suspend fun editSeries(templateId: UUID, draft: TaskDraft): UUID {
+    override suspend fun editSeries(templateId: UUID, draft: TaskDraft, openedId: UUID?): UUID {
         val d = checkTask(draft)
         val today = today()
         return db.oneTransaction { tx ->
             val old = tx.template(templateId) ?: throw IllegalStateException("that repeating task is gone.")
-            // Ending the series (no repeat) keeps today's open copy, with the edit (owner, 2026-11-18); only later ones go.
-            val ending = d.repeat == null
-            val replaced = tx.getAll(
-                "SELECT id FROM tasks WHERE template_id = ? AND completed_at IS NULL AND occurrence_date ${if (ending) ">" else ">="} ?",
-                listOf(templateId.toString(), today.toString()),
-            ) { it.getString(0)!! }
-            replaced.forEach { tx.execute("DELETE FROM subtasks WHERE task_id = ?", listOf(it)); tx.execute("DELETE FROM tasks WHERE id = ?", listOf(it)) }
-            tx.execute("UPDATE tasks SET generated_through = ? WHERE id = ?", listOf(STOPPED.toString(), templateId.toString()))
-            if (ending) {
-                tx.execute(
-                    "UPDATE tasks SET title = ?, notes = ?, due_time = ?, list_id = ? WHERE template_id = ? AND occurrence_date = ? AND completed_at IS NULL",
-                    listOf(d.title, d.notes, d.time?.toString(), d.listId?.toString(), templateId.toString(), today.toString()),
-                )
+            check(old.generatedThrough != STOPPED) { "it doesn't repeat any more. close it, open it again and set the repeat." }
+            val opened = openedId?.let { tx.existing(it) ?: throw IllegalStateException("that task is gone.") }
+            check(opened == null || !opened.done || d.due == opened.due) { DONE_DATE }
+            val from = minOf(today, opened?.occurrence ?: today)
+            if (opened != null) {
+                if (opened.done) tx.execute("UPDATE tasks SET title = ?, notes = ?, list_id = ? WHERE id = ?", listOf(d.title, d.notes, d.listId?.toString(), openedId.toString()))
+                else tx.updateOne(openedId, opened, d, today)
+            }
+            if (d.repeat == null) {
+                // Ending the series keeps today's open copy, with the edit (owner, 2026-11-18), and the one opened; only later ones go.
+                tx.openCopies(templateId, today.plusDays(1), openedId).forEach { (id, _) -> tx.removeCopy(id) }
+                tx.updateCopies(templateId, d, from, openedId)
+                tx.execute("UPDATE tasks SET generated_through = ? WHERE id = ?", listOf(STOPPED.toString(), templateId.toString()))
                 return@oneTransaction templateId
             }
-            val doneToday = tx.getOptional(
-                "SELECT 1 FROM tasks WHERE template_id = ? AND occurrence_date = ? AND completed_at IS NOT NULL", listOf(templateId.toString(), today.toString()),
-            ) { true } != null
-            val start = maxOf(today, d.due ?: today)
-            val t = tx.insertTask(d.copy(due = start), d.repeat, generatedThrough = today.takeIf { doneToday && start == today })
-            tx.getAll("SELECT title, sort_order FROM subtasks WHERE task_id = ?", listOf(old.id.toString())) { it.getString(0)!! to (it.getLong(1) ?: 0L) }
-                .forEach { (title, sort) -> tx.insertSubtask(t, title, sort) }
-            tx.template(t)?.let { tx.createInstances(it, today, user()) }
-            t
+            val rule = if (sameRepeat(old.rule, d.repeat)) old.rule else d.repeat
+            val start = if (opened == null) d.due ?: old.start else old.start
+            val through = old.generatedThrough
+            require(start >= old.start || through == null || through <= today) { "the first one is set for ${through!!.short()}. move that one, or pick that day or later." }
+            val newDays = rule != old.rule || start != old.start
+            tx.execute(
+                "UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, list_id = ?, repeat_rule = ?, generated_through = ? WHERE id = ?",
+                listOf(
+                    d.title, d.notes, start.toString(), d.time?.toString(), d.listId?.toString(), rule.toJson(),
+                    // New days never fill in the past.
+                    (if (newDays) maxOf(through ?: LocalDate.MIN, today.minusDays(1)) else through)?.toString(), templateId.toString(),
+                ),
+            )
+            if (newDays) tx.openCopies(templateId, today, openedId).forEach { (id, day) ->
+                if (old.start <= day && day in old.rule && !(start <= day && day in rule)) tx.removeCopy(id)
+            }
+            tx.updateCopies(templateId, d, from, openedId)
+            tx.template(templateId)?.let { tx.createInstances(it, today, user()) }
+            templateId
         }
+    }
+
+    private fun PowerSyncTransaction.openCopies(templateId: UUID, from: LocalDate, except: UUID?): List<Pair<String, LocalDate>> = getAll(
+        "SELECT id, occurrence_date FROM tasks WHERE template_id = ? AND completed_at IS NULL AND occurrence_date >= ? AND id <> ?",
+        listOf(templateId.toString(), from.toString(), except?.toString().orEmpty()),
+    ) { it.getString(0)!! to LocalDate.parse(it.getString(1)!!.take(10)) }
+
+    private fun PowerSyncTransaction.updateCopies(templateId: UUID, d: TaskDraft, from: LocalDate, except: UUID?) = execute(
+        "UPDATE tasks SET title = ?, notes = ?, due_time = CASE WHEN due_date IS NULL THEN NULL ELSE ? END, list_id = ? WHERE template_id = ? AND completed_at IS NULL AND occurrence_date >= ? AND id <> ?",
+        listOf(d.title, d.notes, d.time?.toString(), d.listId?.toString(), templateId.toString(), from.toString(), except?.toString().orEmpty()),
+    )
+
+    private fun PowerSyncTransaction.removeCopy(id: String) {
+        execute("DELETE FROM subtasks WHERE task_id = ?", listOf(id))
+        execute("DELETE FROM tasks WHERE id = ?", listOf(id))
     }
 
     override suspend fun addSubtask(taskId: UUID, title: String): UUID {
@@ -261,9 +301,22 @@ class TaskActions(
         return d.copy(title = title, notes = notes)
     }
 
-    private class Existing(val isTemplate: Boolean, val isInstance: Boolean, val done: Boolean, val due: LocalDate?, val time: LocalTime?)
+    private class Existing(
+        val isTemplate: Boolean, val template: UUID?, val occurrence: LocalDate?, val done: Boolean, val doneOn: LocalDate?,
+        val due: LocalDate?, val time: LocalTime?,
+    )
+
+    private fun PowerSyncTransaction.existing(id: UUID): Existing? {
+        fun day(s: String?) = s?.let { LocalDate.parse(it.take(10)) }
+        return getOptional(
+            "SELECT repeat_rule IS NOT NULL, template_id, occurrence_date, completed_at IS NOT NULL, completed_on, due_date, due_time FROM tasks WHERE id = ?", listOf(id.toString()),
+        ) {
+            Existing(it.getLong(0) == 1L, it.getString(1)?.let(UUID::fromString), day(it.getString(2)), it.getLong(3) == 1L, day(it.getString(4)), day(it.getString(5)), it.getString(6)?.let(LocalTime::parse))
+        }
+    }
 
     private companion object {
+        const val DONE_DATE = "it's done, so its date stays. reopen it first."
         const val MAX_TITLE = 300 // tasks.title and subtasks.title checks (migration 0001)
         const val MAX_NOTES = 10_000 // tasks.notes check
         const val MAX_LIST = 80 // lists.name check

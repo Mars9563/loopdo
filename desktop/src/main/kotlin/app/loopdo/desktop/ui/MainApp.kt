@@ -160,9 +160,11 @@ fun MainApp(g: DesktopGraph) {
             val detail = openTask.takeIf { it.isNotEmpty() }?.let { id -> remember(id) { tasks.task(id) }.collectAsState(null).value }
             if (openTask.isEmpty() || detail != null) {
                 val steps = openTask.takeIf { it.isNotEmpty() }?.let { id -> remember(id) { tasks.subtasks(id) }.collectAsState(emptyList()).value }.orEmpty()
-                val seriesRule = detail?.templateId?.let { tid -> templates.firstOrNull { it.id == tid }?.rule }
+                val series = detail?.templateId?.let { tid -> templates.firstOrNull { it.id == tid } }
+                val stopped = series?.generatedThrough == app.loopdo.client.tasks.STOPPED
+                val seriesRule = series?.rule?.takeIf { !stopped }
                 androidx.compose.runtime.key(openTask, detail?.id) {
-                    TaskEditor(detail, seriesRule, steps, lists, m.date, taskUi) { taskEditor = null }
+                    TaskEditor(detail, seriesRule, steps, lists, m.date, taskUi, stopped) { taskEditor = null }
                 }
             }
         }

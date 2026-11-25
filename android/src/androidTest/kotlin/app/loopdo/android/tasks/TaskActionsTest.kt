@@ -109,27 +109,27 @@ class TaskActionsTest {
         assertEquals(listOf("2026-11-10", "2026-11-11", "2026-11-13", "2026-11-14"), instances(t).map { it.first })
     }
 
+    // Owner, 2026-11-25 (M11): "this and future" changes the same series; more cases in the laptop's TaskEditRulesTest.
     @Test
-    fun editSeriesReplacesOnlyFutureOpenInstances() = runBlocking {
+    fun editSeriesChangesItInPlace() = runBlocking {
         val t = actions.saveTask(null, draft("water plants", due = nov(10), repeat = RepeatRule.Daily))
         db.execute("UPDATE tasks SET completed_at = '2026-11-11T10:00:00Z', completed_on = '2026-11-11' WHERE id = ?", listOf(instanceId(t, nov(11)).toString()))
-        val next = actions.editSeries(t, draft("water the balcony", due = today, repeat = RepeatRule.Weekly(setOf(DayOfWeek.SATURDAY, DayOfWeek.WEDNESDAY))))
-        // The past stays as it was: done on 11 nov, late 10/12/13 nov, all under the old name.
-        assertEquals(listOf("2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"), instances(t).map { it.first })
-        assertTrue(instances(t).all { it.second == "water plants" })
-        // Today's open one is replaced by the new series.
-        assertEquals(listOf("2026-11-14" to "water the balcony"), instances(next))
-        assertEquals("9999-12-31", col("SELECT generated_through FROM tasks WHERE id = ?", t.toString()))
+        val next = actions.editSeries(t, draft("water the balcony", due = nov(10), repeat = RepeatRule.Weekly(setOf(DayOfWeek.SATURDAY, DayOfWeek.WEDNESDAY))))
+        assertEquals(t, next)
+        assertEquals((10..14).map { nov(it).toString() }, instances(t).map { it.first })
+        assertEquals(List(4) { "water plants" } + "water the balcony", instances(t).map { it.second }) // the past keeps its name
         actions.ensureInstances(nov(18))
-        assertEquals(listOf("2026-11-14", "2026-11-18"), instances(next).map { it.first }) // sat, then wed
-        assertEquals(4, instances(t).size) // the stopped series makes nothing more
+        assertEquals(listOf("2026-11-14", "2026-11-18"), instances(t).map { it.first }.takeLast(2)) // sat, then wed
+        assertEquals(1L, db.get("SELECT count(*) FROM tasks WHERE repeat_rule IS NOT NULL") { it.getLong(0)!! })
+    }
 
-        // Today's occurrence already done: the new series doesn't add a second one today.
-        val u = actions.saveTask(null, draft("stretch", due = nov(13), repeat = RepeatRule.Daily))
-        db.execute("UPDATE tasks SET completed_at = '2026-11-14T10:00:00Z', completed_on = '2026-11-14' WHERE id = ?", listOf(instanceId(u, today).toString()))
-        val v = actions.editSeries(u, draft("stretch 10 min", due = today, repeat = RepeatRule.Daily))
-        assertEquals(emptyList<Pair<String, String>>(), instances(v))
-        assertEquals(listOf("2026-11-13", "2026-11-14"), instances(u).map { it.first })
+    @Test
+    fun aRepeatOnAPlainTaskMakesItTheFirstCopy() = runBlocking {
+        val id = actions.saveTask(null, draft("stretch", due = today))
+        actions.saveTask(id, draft("stretch", due = today, repeat = RepeatRule.Daily))
+        actions.ensureInstances(today)
+        assertEquals(2L, db.get("SELECT count(*) FROM tasks") { it.getLong(0)!! })
+        assertEquals(listOf("2026-11-14" to "stretch"), instances(UUID.fromString(col("SELECT template_id FROM tasks WHERE id = ?", id.toString()))))
     }
 
     // Owner, 2026-11-18: ending a series ("never" in the series editor) keeps today's open copy.
@@ -173,7 +173,7 @@ class TaskActionsTest {
         val list = actions.saveList(null, "home")
         val t = actions.saveTask(null, draft("fix bike brake", due = nov(12), listId = list))
         val before = ops().size
-        actions.moveTask(t, nov(15), null)
+        actions.moveTask(t, nov(15))
         val row = db.get("SELECT title, list_id, due_date FROM tasks WHERE id = ?", listOf(t.toString())) { listOf(it.getString(0), it.getString(1), it.getString(2)) }
         assertEquals(listOf("fix bike brake", list.toString(), "2026-11-15"), row)
         val move = ops().drop(before).single()
@@ -181,7 +181,7 @@ class TaskActionsTest {
         assertFalse("only the date travels; the server records the late history", move.opData!!.containsKey("title"))
         actions.moveToList(t, null)
         assertNull(col("SELECT list_id FROM tasks WHERE id = ?", t.toString()))
-        assertEquals("pick today or a later day.", runCatching { actions.moveTask(t, nov(13), null) }.exceptionOrNull()?.message)
+        assertEquals("pick today or a later day.", runCatching { actions.moveTask(t, nov(13)) }.exceptionOrNull()?.message)
     }
 
     @Test
@@ -230,7 +230,7 @@ class TaskActionsTest {
     fun aMoveCarriesProofOfItsDay() = runBlocking {
         val withProof = TaskActions(db, { user }, { loopDoDate(it, ist) }, TrustedClock(clocks, anchors), app.loopdo.client.time.EvidenceFactory(clocks, anchors))
         val t = withProof.saveTask(null, draft("call home", due = today))
-        withProof.moveTask(t, nov(20), null)
+        withProof.moveTask(t, nov(20))
         val move = ops().last { it.table == "tasks" }
         assertTrue("the move PATCH has the evidence", move.opData!!["evidence"].toString().contains("2026-11-14"))
         // Review of M6.5: a re-date in the editor carries its proof in the SAME change as the new date.

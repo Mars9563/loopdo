@@ -50,7 +50,8 @@ fun PowerSyncTransaction.createInstances(t: Template, today: LocalDate, userId: 
     }
     dates.forEach { date ->
         val id = instanceId(t.id, date)
-        if (getOptional("SELECT 1 FROM tasks WHERE id = ?", listOf(id.toString())) { true } != null) return@forEach
+        // A task that became the series' first copy (M11) has its own id: its day is made already.
+        if (getOptional("SELECT 1 FROM tasks WHERE id = ? OR (template_id = ? AND occurrence_date = ?)", listOf(id.toString(), t.id.toString(), date.toString())) { true } != null) return@forEach
         val order = get("SELECT coalesce(max(sort_order), 0) + 1 FROM tasks") { it.getLong(0)!! }
         execute(
             "INSERT INTO tasks (id, user_id, list_id, title, notes, due_date, due_time, template_id, occurrence_date, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
