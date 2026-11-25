@@ -77,7 +77,8 @@ class TodayModelTest {
         assertEquals(listOf("apply: 2 jobs" to "job hunt"), m.dueToday.filter { !it.done }.map { it.title to it.listName })
         assertEquals(listOf("call home"), m.dueToday.filter { it.done }.map { it.title })
         assertEquals(4, m.inbox.size)
-        assertEquals(listOf("work" to 3, "job hunt" to 5), m.lists.map { it.name to it.items.size })
+        // Owner, 2026-11-25 (M11): a list counts all its open tasks, "apply: 2 jobs" (due today) too; the mockup said 5.
+        assertEquals(listOf("work" to 3, "job hunt" to 6), m.lists.map { it.name to it.items.size })
     }
 
     @Test

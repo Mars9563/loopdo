@@ -75,10 +75,10 @@ class TaskData(private val db: PowerSyncDatabase) {
     ) { ListInfo(it.getString(0), it.getString(1)!!, (it.getLong(2) ?: 0L).toInt()) }
 
     fun templates(): Flow<List<TemplateRow>> =
-        db.watch("SELECT id, title, repeat_rule, due_date, generated_through FROM tasks WHERE repeat_rule IS NOT NULL") { c ->
+        db.watch("SELECT id, title, repeat_rule, due_date, generated_through, list_id, due_time FROM tasks WHERE repeat_rule IS NOT NULL") { c ->
             val rule = c.getString(2)?.let(::parseRepeatRule)
             val start = c.date(3)
-            listOfNotNull(if (rule == null || start == null) null else TemplateRow(c.getString(0)!!, c.getString(1)!!, rule, start, c.date(4)))
+            listOfNotNull(if (rule == null || start == null) null else TemplateRow(c.getString(0)!!, c.getString(1)!!, rule, start, c.date(4), c.getString(5), c.getString(6)?.let(LocalTime::parse)))
         }.map { it.flatten() }
 }
 

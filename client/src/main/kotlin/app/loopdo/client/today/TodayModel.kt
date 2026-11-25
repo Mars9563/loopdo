@@ -59,6 +59,8 @@ data class TaskItem(
     val missed: Int = 0,
     /** M8: a focus of this week (an accent `›` and a dim "focus" on Today). */
     val focus: Boolean = false,
+    /** The LoopDo day it was ticked (the ~/tasks page's done rows). */
+    val doneOn: LocalDate? = null,
 )
 data class ListGroup(val id: String, val name: String, val items: List<TaskItem>)
 
@@ -122,12 +124,7 @@ fun buildToday(
         HabitItem(row.id, row.title, row.kind, count, targetOn(h, today), streak, row.reminderTime, row.step, row.unit, mark)
     }
 
-    val listNames = lists.associate { it.id to it.name }
-    val focusTasks = thisWeek.filter { it.kind == app.loopdo.shared.stats.FocusKind.TASK }.map { it.itemId }.toSet()
-    fun item(t: TaskRow) = TaskItem(
-        t.id, t.title, lateSince(t.dueDate, t.completedOn, today), t.listId?.let(listNames::get), t.dueTime, t.completedOn != null, t.listId, t.dueDate,
-        focus = t.id in focusTasks,
-    )
+    val item = taskItems(lists, focus, today)
     val ordered = tasks.sortedWith(compareBy({ it.sortOrder }, { it.title }))
     val states = ordered.associateWith { taskState(it.dueDate, it.completedOn, today) }
 
@@ -141,18 +138,33 @@ fun buildToday(
             active = computeStreak(activeDayOutcomes(activeDays, since, today)).current,
             freezes = journal.freezesHeld,
         ),
-        late = lateTasks(ordered.filter { states[it] == TaskState.LATE }, ::item),
+        late = lateTasks(ordered.filter { states[it] == TaskState.LATE }, item),
         habitsOpen = items.filter { it.count < it.target },
         habitsDone = items.filter { it.count >= it.target },
         dueToday = ordered.filter { t ->
             states[t] == TaskState.DUE_TODAY || (t.dueDate != null && t.completedOn == today)
-        }.map(::item).sortedBy { it.done },
-        inbox = ordered.filter { it.dueDate == null && it.listId == null && it.completedOn == null }.map(::item),
+        }.map(item).sortedBy { it.done },
+        inbox = ordered.filter { it.dueDate == null && it.listId == null && it.completedOn == null }.map(item),
         lists = lists.sortedBy { it.sortOrder }.map { l ->
-            ListGroup(l.id, l.name, ordered.filter { it.listId == l.id && it.dueDate == null && it.completedOn == null }.map(::item))
+            // Owner, 2026-11-25: all the list's open tasks, with their dates (one due today also shows under TODAY).
+            val open = ordered.filter { it.listId == l.id && it.completedOn == null }
+            val (late, rest) = open.partition { states[it] == TaskState.LATE }
+            ListGroup(l.id, l.name, lateTasks(late, item) + rest.sortedWith(compareBy(nullsLast()) { it.dueDate }).map(item))
         },
         journalToday = today in journalDays,
     )
+}
+
+/** A task row as the screens show it: its list's name, its late mark and this week's focus. */
+fun taskItems(lists: List<ListRow>, focus: List<app.loopdo.shared.stats.Focus>, today: LocalDate): (TaskRow) -> TaskItem {
+    val listNames = lists.associate { it.id to it.name }
+    val focusTasks = focus.filter { it.weekStart == app.loopdo.shared.stats.weekStart(today) && it.kind == app.loopdo.shared.stats.FocusKind.TASK }.map { it.itemId }.toSet()
+    return { t ->
+        TaskItem(
+            t.id, t.title, lateSince(t.dueDate, t.completedOn, today), t.listId?.let(listNames::get), t.dueTime, t.completedOn != null, t.listId, t.dueDate,
+            focus = t.id in focusTasks, doneOn = t.completedOn,
+        )
+    }
 }
 
 /**

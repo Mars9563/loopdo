@@ -57,7 +57,10 @@ fun saveScope(isTemplate: Boolean, isInstance: Boolean): SaveScope = when {
 }
 
 /** A repeating task's template, as the REPEATING section needs it. */
-data class TemplateRow(val id: String, val title: String, val rule: RepeatRule, val start: LocalDate, val generatedThrough: LocalDate?)
+data class TemplateRow(
+    val id: String, val title: String, val rule: RepeatRule, val start: LocalDate, val generatedThrough: LocalDate?,
+    val listId: String? = null, val time: java.time.LocalTime? = null,
+)
 
 /** `pay rent · next tue 1 dec`. */
 data class RepeatingRow(val id: String, val line: String)
