@@ -53,6 +53,12 @@ reset once wiped a 219-day journal streak).
 - Tasks: lists (deleting a list moves its tasks to the inbox, never deletes them), subtasks, repeating tasks (one
   instance per occurrence; a missed daily series leaves **one late copy + "missed N"**; stopping a series keeps
   today's open copy) [owner, M6.5].
+- **Editing a task never makes a twin (2026-11-25).** A repeat set on a plain or ticked task makes it the first copy
+  of one series; "this and future" edits the series in place (an opened ticked copy takes the title, note and list, its
+  tick, date and time stay frozen); "this one" refuses a changed repeat. Rejected: restarting the series with a new id
+  on every edit, which left stopped rows behind and an unlinked series each time.
+- **Every task is somewhere (2026-11-25).** `~/tasks` shows late, today, upcoming (one row per series with its next
+  day), no date and done; a list, also on Today, holds all its open tasks, dated or not.
 - Journal = a **time log** [owner, M6]: each saved line stamped `[HH:mm]`, a gap separator at ≥ 30 min, tap a line
   to fix it (its time stays), long-press deletes (asks); up to **4 photos/day**, compressed on the device (~2048 px,
   ~85 %), uploaded to R2 when online. One mood per day.
