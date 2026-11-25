@@ -53,7 +53,7 @@ class SaveOnceTest {
             override fun addStep(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) { calls += "step" }
             override fun toggleStep(id: String) {}
             override fun deleteStep(id: String) {}
-            override fun newList(name: String, onDone: () -> Unit, onError: (String) -> Unit) { calls += "list" }
+            override fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit) { calls += "list" }
         }
         setContent { LoopDoTheme { TaskEditor(null, null, emptyList(), emptyList(), today, ui) {} } }
         val title = onAllNodes(hasSetTextAction()).onFirst()

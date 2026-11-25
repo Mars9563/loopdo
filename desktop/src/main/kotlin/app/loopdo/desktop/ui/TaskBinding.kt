@@ -22,5 +22,5 @@ class TaskBinding(
     override fun addStep(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) { vm.addSubtask(taskId, title, onDone, onError) }
     override fun toggleStep(id: String) { vm.toggleSubtask(id) }
     override fun deleteStep(id: String) { vm.deleteSubtask(id) }
-    override fun newList(name: String, onDone: () -> Unit, onError: (String) -> Unit) { vm.saveList(null, name, onDone, onError) }
+    override fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit) { vm.newList(name, onDone, onError) }
 }

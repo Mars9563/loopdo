@@ -80,6 +80,19 @@ fun MainApp(g: DesktopGraph) {
     val lists by tasks.lists.collectAsState()
     val templates by tasks.templates.collectAsState()
     var taskEditor by remember { mutableStateOf<String?>(null) } // null = closed, "" = new, else the task's id
+    val page by today.page.collectAsState()
+    var taskView by remember { mutableStateOf<app.loopdo.client.tasks.TaskView>(app.loopdo.client.tasks.TaskView.All) }
+    val taskKeys = remember { TasksKeys() }
+    /** The editor beside the list has unsaved words: moving on would drop them. */
+    var taskDirty by remember { mutableStateOf(false) }
+    val paneUi = remember {
+        object : TasksPaneUi {
+            override fun addTo(listId: String?, title: String, onDone: () -> Unit) { tasks.addTo(listId, title, onDone) { today.showMessage(it); onDone() } }
+            override fun newList(name: String, onMade: (String) -> Unit, onError: (String) -> Unit) { tasks.newList(name, onMade, onError) }
+            override fun rename(id: String, name: String, onDone: () -> Unit, onError: (String) -> Unit) { tasks.saveList(id, name, onDone, onError) }
+            override fun delete(id: String) { tasks.deleteList(id) {} }
+        }
+    }
     val uiScope = androidx.compose.runtime.rememberCoroutineScope()
     val taskUi = remember {
         TaskBinding(tasks) { d, ok, err ->
@@ -96,6 +109,10 @@ fun MainApp(g: DesktopGraph) {
     val jm by journal.state.collectAsState()
     val snack by today.snack.collectAsState()
     var place by remember { mutableStateOf(Place.TODAY) }
+    /** Runs [go] unless the open task has unsaved words on ~/tasks. */
+    fun leaving(go: () -> Unit) { if (place == Place.TASKS && taskDirty) today.showMessage("this task isn't saved. [save ↵] it, or [esc] drops the change.") else go() }
+    fun goTo(p: Place) = leaving { if (p != place) taskEditor = null; place = p }
+    fun openTaskOnPage(id: String) = leaving { taskEditor = id }
     var adding by remember { mutableStateOf(false) }
     val status = savedLine(g)
     val rootFocus = remember { FocusRequester() }
@@ -104,15 +121,17 @@ fun MainApp(g: DesktopGraph) {
     Box(Modifier.fillMaxSize().sheetEsc(habitEditor != null || taskEditor != null || (place == Place.STATS && rui != null)) {
         if (habitEditor != null || taskEditor != null) { habitEditor = null; taskEditor = null } else stats.closeReview()
     }
-        .rootKeys(rootFocus, adding || habitEditor != null || taskEditor != null) { c ->
+        .rootKeys(rootFocus, adding || habitEditor != null || (taskEditor != null && place != Place.TASKS)) { c ->
         when (c) {
-            'n' -> { place = Place.TODAY; taskEditor = "" }
-            'w' -> place = Place.JOURNAL
-            else -> placeForKey(c)?.let { place = it }
+            'n' -> if (place == Place.TASKS) openTaskOnPage("") else { place = Place.TODAY; taskEditor = "" }
+            'w' -> goTo(Place.JOURNAL)
+            'r' -> if (place == Place.TASKS) taskKeys.rename(taskView)
+            '\b' -> if (place == Place.TASKS) (taskView as? app.loopdo.client.tasks.TaskView.OneList)?.let { v -> if (taskKeys.delete(v)) tasks.deleteList(v.id) {} }
+            else -> placeForKey(c)?.let { goTo(it) }
         }
     }) {
         Shell(
-            place, { place = it }, status,
+            place, { goTo(it) }, status,
             railExtra = { if (place == Place.JOURNAL) jm?.let { OnThisDay(it) } },
             railBottom = {
                 if (place == Place.JOURNAL) jm?.let { BasicText("journal streak ${it.streak}d", style = LocalType.current.small) }
@@ -132,6 +151,15 @@ fun MainApp(g: DesktopGraph) {
                 Place.HABITS -> hdata?.let { d ->
                     HabitsPane(d, habitPick, { habitPick = it }, { habitEditor = "" }, { habitEditor = it }, { habits.restore(java.util.UUID.fromString(it)) })
                 } ?: BasicText("loading habits…", style = LocalType.current.small)
+                Place.TASKS -> page?.let { p ->
+                    val v = p.valid(taskView)
+                    TasksPane(
+                        p, v, { nv -> leaving { taskView = nv } }, today, paneUi, taskKeys, taskEditor, onOpen = { openTaskOnPage(it) }, onAdd = { openTaskOnPage("") },
+                        editor = taskEditor?.let { id -> {
+                            OpenTaskEditor(id, tasks, templates, lists, p.today, taskUi, pane = true, startList = (v as? app.loopdo.client.tasks.TaskView.OneList)?.id, onDirty = { taskDirty = it }) { taskEditor = null }
+                        } },
+                    )
+                } ?: BasicText("loading tasks…", style = LocalType.current.small)
                 Place.STATS -> rui?.let { ReviewPane(it, reviewAct) } ?: sui?.let { st ->
                     val lw by remember { g.thisWeekPromises() }.collectAsState(emptyList<String>() to 0)
                     StatsPane(st, lw.first, lw.second, statsAct)
@@ -156,18 +184,7 @@ fun MainApp(g: DesktopGraph) {
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp)) { StatsMessage(m) { stats.dismissMessage() } }
         }
         val openTask = taskEditor
-        if (place == Place.TODAY && openTask != null) model?.let { m ->
-            val detail = openTask.takeIf { it.isNotEmpty() }?.let { id -> remember(id) { tasks.task(id) }.collectAsState(null).value }
-            if (openTask.isEmpty() || detail != null) {
-                val steps = openTask.takeIf { it.isNotEmpty() }?.let { id -> remember(id) { tasks.subtasks(id) }.collectAsState(emptyList()).value }.orEmpty()
-                val series = detail?.templateId?.let { tid -> templates.firstOrNull { it.id == tid } }
-                val stopped = series?.generatedThrough == app.loopdo.client.tasks.STOPPED
-                val seriesRule = series?.rule?.takeIf { !stopped }
-                androidx.compose.runtime.key(openTask, detail?.id) {
-                    TaskEditor(detail, seriesRule, steps, lists, m.date, taskUi, stopped) { taskEditor = null }
-                }
-            }
-        }
+        if (place == Place.TODAY && openTask != null) model?.let { m -> OpenTaskEditor(openTask, tasks, templates, lists, m.date, taskUi) { taskEditor = null } }
         if (adding) model?.let { m ->
             AddLine(onDone = { adding = false }) { text, done ->
                 today.addTask(text, null, null, null, null, m.date, onSaved = done)
@@ -182,8 +199,26 @@ fun MainApp(g: DesktopGraph) {
     }
 }
 
+/** The task editor for [id] ("" = a new task), once its row is read. */
+@Composable
+private fun OpenTaskEditor(
+    id: String, tasks: app.loopdo.client.tasks.TasksViewModel, templates: List<app.loopdo.client.tasks.TemplateRow>, lists: List<app.loopdo.client.tasks.ListInfo>,
+    today: java.time.LocalDate, ui: TaskEditorUi, pane: Boolean = false, startList: String? = null, onDirty: (Boolean) -> Unit = {}, onClose: () -> Unit,
+) {
+    androidx.compose.runtime.key(id) {
+        val detail by remember { if (id.isEmpty()) kotlinx.coroutines.flow.flowOf(null) else tasks.task(id) }.collectAsState(null)
+        val steps by remember { if (id.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList()) else tasks.subtasks(id) }.collectAsState(emptyList())
+        val d = detail
+        if (id.isEmpty() || d != null) {
+            val series = templates.firstOrNull { it.id == d?.templateId }
+            val stopped = series?.generatedThrough == app.loopdo.client.tasks.STOPPED
+            TaskEditor(d, series?.rule?.takeIf { !stopped }, steps, lists, today, ui, stopped, pane, startList, onDirty, onClose)
+        }
+    }
+}
+
 /**
- * The rail's letters (`t h j s ,`, `n`, `w`). Handled on the way BACK from the focused element (onKeyEvent, not
+ * The rail's letters (`t h l j s ,`, `n`, `w`; on ~/tasks `r` and `⌫`). Handled on the way BACK from the focused element (onKeyEvent, not
  * onPreviewKeyEvent), so a text field that is typing keeps its letters.
  */
 fun Modifier.placeKeys(blocked: Boolean, onChar: (Char) -> Unit): Modifier = this.then(
@@ -216,7 +251,7 @@ fun Modifier.typingField(): Modifier = composed {
 private fun handleKey(e: KeyEvent, typing: Boolean, onChar: (Char) -> Unit): Boolean {
     if (typing || e.type != KeyEventType.KeyDown || e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return false
     val c = e.utf16CodePoint.toChar()
-    if (c !in "thjs,nw") return false
+    if (c !in "thljs,nwr\b") return false
     onChar(c); return true
 }
 

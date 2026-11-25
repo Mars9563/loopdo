@@ -115,7 +115,7 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
             Bracket("<", idle = true, onClick = onClose)
             Text("~/tasks/${t.title}", style = LoopDoType.title.copy(color = LoopDoColors.accent), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             // The server's record once a late task was moved; else its own due date while it is late now.
-            (t.lateSince ?: t.due?.takeIf { it < today && t.completedOn == null && !t.isTemplate })?.let {
+            (t.lateSince ?: t.due?.takeIf { it < today && t.completedOn == null })?.takeIf { !t.isTemplate }?.let {
                 Text("late since ${it.short().substringAfter(' ')}", style = LoopDoType.small.copy(color = LoopDoColors.warn))
             }
         }

@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 
 /** The five places of the locked rail, with their keys. */
 enum class Place(val path: String, val key: Char) {
-    TODAY("~/today", 't'), HABITS("~/habits", 'h'), JOURNAL("~/journal", 'j'), STATS("~/stats", 's'), SETTINGS("~/settings", ',')
+    TODAY("~/today", 't'), HABITS("~/habits", 'h'), TASKS("~/tasks", 'l'), JOURNAL("~/journal", 'j'), STATS("~/stats", 's'), SETTINGS("~/settings", ',')
 }
 
 val Wallpaper: ImageBitmap by lazy {

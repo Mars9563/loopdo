@@ -30,7 +30,7 @@ class TaskEditorTest {
         override fun addStep(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) {}
         override fun toggleStep(id: String) {}
         override fun deleteStep(id: String) {}
-        override fun newList(name: String, onDone: () -> Unit, onError: (String) -> Unit) {}
+        override fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit) {}
     }
 
     private val copy = TaskDetail("c1", "gym bag", null, today, null, null, null, templateId = "s1", completedOn = null, lateSince = null, generatedThrough = null)

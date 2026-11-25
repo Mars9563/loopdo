@@ -2,6 +2,7 @@ package app.loopdo.desktop.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,8 @@ interface TaskEditorUi {
     fun addStep(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit)
     fun toggleStep(id: String)
     fun deleteStep(id: String)
-    fun newList(name: String, onDone: () -> Unit, onError: (String) -> Unit)
+    /** [onDone] gets the new list's id: it is picked at once. */
+    fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit)
 }
 
 /** "2026-11-21", "21 nov", "tomorrow"… → a date (null = not understood). */
@@ -62,12 +64,19 @@ fun parseDay(s: String, today: LocalDate): LocalDate? {
  * The task editor (locked desktop-screens-v1 H): title, when, time, repeat, list, steps and a note, with the phone's
  * rules (TasksViewModel / TaskActions). A copy of a repeating task asks "this one" or "this and future".
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TaskEditor(
     detail: TaskDetail?, seriesRule: RepeatRule?, steps: List<Subtask>, lists: List<ListInfo>, today: LocalDate,
     ui: TaskEditorUi,
     /** The copy's series was stopped: it is a plain task again (M11). */
     stopped: Boolean = false,
+    /** Beside the list on ~/tasks instead of a sheet over the screen. */
+    pane: Boolean = false,
+    /** A new task's list. */
+    startList: String? = null,
+    /** True while something typed isn't saved yet. */
+    onDirty: (Boolean) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val t = LocalType.current
@@ -77,7 +86,7 @@ fun TaskEditor(
     var time by remember { mutableStateOf(detail?.time?.toString().orEmpty()) }
     var rule by remember { mutableStateOf(detail?.repeat ?: seriesRule) }
     var nText by remember { mutableStateOf(((rule as? RepeatRule.EveryNDays)?.n ?: 2).toString()) }
-    var listId by remember { mutableStateOf(detail?.listId) }
+    var listId by remember { mutableStateOf(if (detail == null) startList else detail.listId) }
     var notes by remember { mutableStateOf(detail?.notes.orEmpty()) }
     var step by remember { mutableStateOf("") }
     var newList by remember { mutableStateOf<String?>(null) }
@@ -90,6 +99,10 @@ fun TaskEditor(
     // A copy's series rule can arrive after the copy (the phone does the same): adopt it, so "this and future" never
     // saves a series without its repeat (that would end it).
     androidx.compose.runtime.LaunchedEffect(seriesRule) { if (detail?.repeat == null && seriesRule != null && rule == null) { rule = seriesRule; nText = ((seriesRule as? RepeatRule.EveryNDays)?.n ?: 2).toString() } }
+    val dirty = title != detail?.title.orEmpty() || due != detail?.due || time != detail?.time?.toString().orEmpty() || rule != (detail?.repeat ?: seriesRule) ||
+        listId != (if (detail == null) startList else detail.listId) || notes != detail?.notes.orEmpty() || step.isNotBlank()
+    androidx.compose.runtime.LaunchedEffect(dirty) { onDirty(dirty) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDirty(false) } }
     fun draft(): TaskDraft {
         require(title.isNotBlank()) { "why don't you give the task a title." }
         // The phone's date picker can't pick a past day; an unchanged day (an old late task) is kept as it is.
@@ -114,7 +127,8 @@ fun TaskEditor(
         if (detail == null) ui.saveNew(d, onClose, failed)
         else ui.save(detail.id, detail.templateId ?: detail.id.takeIf { detail.isTemplate }, d, s, onClose, failed)
     }
-    Sheet(if (detail == null) "~/tasks/new" else "~/tasks/${detail.title}", onClose) {
+    val frame: @Composable (String, () -> Unit, @Composable () -> Unit) -> Unit = { a, b, c -> if (pane) EditorPane(a, b, c) else Sheet(a, b, c) }
+    frame(if (detail == null) "~/tasks/new" else "~/tasks/${detail.title}", onClose) {
         BasicText("title", style = t.label, modifier = Modifier.padding(bottom = 4.dp))
         TermField(title, { title = it; error = null }, Modifier.focusRequester(titleFocus), onEnter = { if (scope == SaveScope.ASK) asking = true else save(scope) })
         BasicText("when", style = t.label, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
@@ -152,16 +166,16 @@ fun TaskEditor(
             BasicText("every ", style = t.small); Column(Modifier.width(80.dp)) { TermField(nText, { nText = it; error = null }) }; BasicText(" days", style = t.small)
         }
         BasicText("list", style = t.label, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Row {
+        FlowRow {
             Choice("inbox", listId == null) { listId = null }
             lists.filter { it.id != null }.forEach { l -> Choice("# ${l.name}", listId == l.id) { listId = l.id } }
             if (newList == null) Choice("+ list", false) { newList = "" }
         }
         newList?.let { nl ->
             Row(Modifier.padding(top = 6.dp)) { TermField(nl, { newList = it }, onEnter = {
-                if (nl.isNotBlank() && !listBusy) { listBusy = true; ui.newList(nl.trim(), { listBusy = false; newList = null }) { listBusy = false; error = it } }
+                if (nl.isNotBlank() && !listBusy) { listBusy = true; ui.newList(nl.trim(), { id -> listBusy = false; newList = null; listId = id }) { listBusy = false; error = it } }
             }) }
-            BasicText("enter makes the list; then pick it", style = t.label)
+            BasicText("enter makes the list and picks it", style = t.label)
         }
         if (detail != null) {
             BasicText("steps", style = t.label, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
@@ -187,5 +201,18 @@ fun TaskEditor(
             if (detail != null) BasicText(if (confirmDelete) "[sure? delete]" else "[delete]", style = t.small.copy(color = Fern.ember),
                 modifier = Modifier.clickable { if (confirmDelete) ui.delete(detail.id, onClose) else confirmDelete = true })
         }
+    }
+}
+
+/** The editor beside the list (~/tasks): the same content as the sheet, nothing dimmed. */
+@Composable
+private fun EditorPane(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val t = LocalType.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            BasicText(title, style = t.body.copy(color = Fern.hi), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            BasicText("[esc]", style = t.small, modifier = Modifier.clickable(onClick = onClose))
+        }
+        content()
     }
 }

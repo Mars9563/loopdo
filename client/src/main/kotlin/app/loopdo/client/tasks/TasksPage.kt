@@ -99,3 +99,9 @@ fun upcomingGroup(date: LocalDate, today: LocalDate): String = when {
     date < today.plusDays(14) -> "next week"
     else -> "later"
 } + " · " + date.short()
+
+/** A row's right side: its day, its time, and its list when the page isn't one list (`tomorrow @18:00 · # home`). */
+fun taskTag(t: TaskItem, today: LocalDate, day: Boolean, list: Boolean): String = listOfNotNull(
+    listOfNotNull(if (day) dueLabel(t, today) else null, t.dueTime?.let { "@$it" }).joinToString(" ").ifEmpty { null },
+    if (list) t.listName?.let { "# $it" } ?: "inbox" else null,
+).joinToString(" · ")

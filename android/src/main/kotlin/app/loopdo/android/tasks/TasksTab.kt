@@ -55,6 +55,7 @@ import app.loopdo.client.tasks.TaskView
 import app.loopdo.client.tasks.TasksPage
 import app.loopdo.client.tasks.TasksViewModel
 import app.loopdo.client.tasks.dueLabel
+import app.loopdo.client.tasks.taskTag
 import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayViewModel
 import kotlinx.coroutines.delay
@@ -158,11 +159,7 @@ private fun TasksList(
             all.lists.forEach { l -> ListChip("# ${l.name} ${all.only(TaskView.OneList(l.id)).open}", l.id == list?.id) { onView(TaskView.OneList(l.id)) } }
             ListChip("[done]", view == TaskView.Done) { onView(TaskView.Done) }
         }
-        /** Right side: the day (and time), and the list when the page isn't one list. */
-        fun tag(t: TaskItem, day: Boolean, listName: Boolean = !one): String = listOfNotNull(
-            (if (day) dueLabel(t, all.today) else null), t.dueTime?.let { "@$it" },
-            if (listName) "· " + (t.listName?.let { "# $it" } ?: "inbox") else null,
-        ).joinToString(" ").removePrefix("· ")
+        fun tag(t: TaskItem, day: Boolean) = taskTag(t, all.today, day, list = !one)
         if (p.late.isNotEmpty()) {
             Label("LATE ${p.late.size}", color = LoopDoColors.warn)
             p.late.forEach { t -> TaskRow(t, vm, extras) { TaskTag(tag(t, day = true), warn = true) } }

@@ -170,7 +170,7 @@ private fun ColumnScope.TasksColumn(m: TodayModel, ui: TodayUi, onAdd: (String) 
     if (m.lists.isNotEmpty()) {
         Spacer(Modifier.height(14.dp))
         Label("lists")
-        m.lists.forEach { l -> ListGroupRows(l, ui, onOpen, onDeleteList) }
+        m.lists.forEach { l -> ListGroupRows(l, m.date, ui, onOpen, onDeleteList) }
     }
 }
 
@@ -181,7 +181,7 @@ private fun TaskLine(task: TaskItem, ui: TodayUi, onOpen: (String) -> Unit, meta
 /** `# work 3 [>]`: click to open the list's tasks under it; right-click to delete the list (its tasks go to the inbox). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ListGroupRows(l: app.loopdo.client.today.ListGroup, ui: TodayUi, onOpen: (String) -> Unit, onDelete: (String) -> Unit) {
+private fun ListGroupRows(l: app.loopdo.client.today.ListGroup, today: java.time.LocalDate, ui: TodayUi, onOpen: (String) -> Unit, onDelete: (String) -> Unit) {
     val t = LocalType.current
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.ContextMenuArea(items = { listOf(androidx.compose.foundation.ContextMenuItem("delete list") { onDelete(l.id) }) }) {
@@ -189,7 +189,7 @@ private fun ListGroupRows(l: app.loopdo.client.today.ListGroup, ui: TodayUi, onO
             BasicText("${l.items.size} ${if (open) "[^]" else "[>]"}", style = t.small, modifier = Modifier.clickable { open = !open })
         }
     }
-    if (open) Column(Modifier.padding(start = 16.dp)) { l.items.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(task.due?.short().orEmpty(), style = t.small) } } }
+    if (open) Column(Modifier.padding(start = 16.dp)) { l.items.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(app.loopdo.client.tasks.dueLabel(task, today).orEmpty(), style = t.small.copy(color = if (task.lateSince != null) Fern.ember else Fern.lichen)) } } }
 }
 
 @Composable
