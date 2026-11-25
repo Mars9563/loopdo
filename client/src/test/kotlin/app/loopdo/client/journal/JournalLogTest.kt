@@ -58,4 +58,26 @@ class JournalLogTest {
         assertEquals(listOf("a", "b"), items.map { it.id })
         assertEquals("[13:00] ok", items.first().raw)
     }
+
+    @Test
+    fun photosAndLinesOfOneMinuteKeepTheirRealOrder() {
+        // Owner's #9: a photo, then text a few seconds later, showed the text first (order went by the minute).
+        fun ts(m: Int, s: Int) = LocalTime.of(19, m, s)
+        val after = dayLog(listOf(DayLine("l", ts(2, 40), "after")), listOf("p" to ts(2, 10)))
+        assertEquals(listOf("photo:p", "after"), after.flatMap(::lines))
+        val between = dayLog(listOf(DayLine("a", ts(2, 5), "first"), DayLine("b", ts(2, 50), "last")), listOf("p" to ts(2, 30)))
+        assertEquals(listOf("first", "photo:p", "last"), between.flatMap(::lines))
+        // Two photos around two lines, and across midnight (the day starts at 04:00).
+        val night = dayLog(
+            listOf(DayLine("a", LocalTime.of(23, 59, 58), "a"), DayLine("b", LocalTime.of(0, 0, 4), "b")),
+            listOf("p2" to LocalTime.of(0, 0, 2), "p1" to LocalTime.of(23, 59, 50)),
+        )
+        assertEquals(listOf("photo:p1", "a", "photo:p2", "b"), night.flatMap(::lines))
+    }
+
+    @Test
+    fun theGapIsCountedInShownMinutes() {
+        // [10:00] and [10:30] look 30 minutes apart, so they are, whatever the seconds.
+        assertEquals(2, dayLog(listOf(DayLine("a", LocalTime.of(10, 0, 50), "a"), DayLine("b", LocalTime.of(10, 30, 10), "b")), emptyList()).size)
+    }
 }

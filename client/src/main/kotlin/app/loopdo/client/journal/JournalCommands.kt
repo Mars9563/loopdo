@@ -11,6 +11,7 @@ interface JournalCommands {
     suspend fun editLine(date: LocalDate, lineId: String, newText: String)
     suspend fun deleteLine(date: LocalDate, lineId: String)
     suspend fun setMood(date: LocalDate, mood: Int?)
-    suspend fun addPhoto(date: LocalDate, photo: PreparedPhoto): UUID
+    /** [at] = when it was picked (compressing it takes a moment); null = now. */
+    suspend fun addPhoto(date: LocalDate, photo: PreparedPhoto, at: Instant? = null): UUID
     suspend fun deletePhoto(id: UUID)
 }

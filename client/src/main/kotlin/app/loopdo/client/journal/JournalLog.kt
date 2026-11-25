@@ -24,6 +24,7 @@ data class LogBlock(val items: List<LogItem>)
 
 /** Items at least this far apart start a new block (owner, 2026-11-17). */
 const val GAP_MINUTES = 30
+private const val DAY_NANOS = 24L * 60 * 60 * 1_000_000_000
 
 private val STAMP = Regex("""^\[(\d{2}):(\d{2})] ?(.*)$""")
 
@@ -59,7 +60,10 @@ fun dayLog(text: String, photos: List<Pair<String, LocalTime?>>, dayStart: Local
 
 /** The day as blocks, from its saved lines (in save order) and photos; see the text form above. */
 fun dayLog(dayLines: List<DayLine>, photos: List<Pair<String, LocalTime?>>, dayStart: LocalTime = LocalTime.of(4, 0)): List<LogBlock> {
-    fun key(t: LocalTime) = Math.floorMod(t.toSecondOfDay() / 60 - dayStart.toSecondOfDay() / 60, 24 * 60)
+    // The order goes by the real time, not the shown minute: a photo and a line seconds apart keep their order (#9).
+    fun key(t: LocalTime) = Math.floorMod(t.toNanoOfDay() - dayStart.toNanoOfDay(), DAY_NANOS)
+    // The gap goes by the shown minutes: [10:00] and [10:30] are 30 apart.
+    fun minute(t: LocalTime) = Math.floorMod(t.toSecondOfDay() / 60 - dayStart.toSecondOfDay() / 60, 24 * 60)
     val lines = dayLines.mapIndexed { i, l -> LogItem.Line(i, LogLine(l.time, l.text), shown(l.time, l.text), l.id) }
     val untimed = lines.filter { it.line.time == null }
     val timed = lines.filter { it.line.time != null }
@@ -73,7 +77,7 @@ fun dayLog(dayLines: List<DayLine>, photos: List<Pair<String, LocalTime?>>, dayS
         // Photos earlier than this line (and not later than any line before it) go before it.
         if (i == 0) pending.removeAll { p -> (key(p.time!!) < k).also { if (it) merged += p } }
         merged += line
-        val nextKey = timed.getOrNull(i + 1)?.let { key(it.line.time!!) } ?: Int.MAX_VALUE
+        val nextKey = timed.getOrNull(i + 1)?.let { key(it.line.time!!) } ?: Long.MAX_VALUE
         pending.removeAll { p -> key(p.time!!).let { pk -> pk >= k && (pk < nextKey || nextKey < k) }.also { if (it) merged += p } }
     }
     merged += pending // photos with no line around them (a day of photos only)
@@ -84,7 +88,7 @@ fun dayLog(dayLines: List<DayLine>, photos: List<Pair<String, LocalTime?>>, dayS
     var last: Int? = null
     for (item in merged) {
         val t = when (item) { is LogItem.Line -> item.line.time!!; is LogItem.Photo -> item.time!! }
-        val k = key(t)
+        val k = minute(t)
         if (last != null && k - last >= GAP_MINUTES && current.isNotEmpty()) { blocks += LogBlock(current); current = mutableListOf() }
         current += item
         last = maxOf(last ?: k, k)

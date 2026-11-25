@@ -135,10 +135,12 @@ class JournalActions(
      * Adds [photo] to [date] (≤ 4 a day). Today's photo carries its time; a photo added to an earlier day has
      * none (it shows last). The file waits in the queue until it reaches R2.
      */
-    override suspend fun addPhoto(date: LocalDate, photo: PreparedPhoto): UUID {
+    override suspend fun addPhoto(date: LocalDate, photo: PreparedPhoto, at: Instant?): UUID {
         val now = clock.now().instant
         val today = dateAt(now)
         require(date <= today) { "that day hasn't started yet." }
+        // Its time, if it was picked on that day (a photo picked just before the day end keeps its time).
+        val picked = (at ?: now).takeIf { dateAt(it) == date }
         val user = user()
         val id = entryId(date)
         db.oneTransaction { tx ->
@@ -149,7 +151,7 @@ class JournalActions(
                 "INSERT INTO journal_photos (id, user_id, entry_id, r2_key, width, height, bytes, sort_order, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(
                     photo.id.toString(), user.toString(), id, "u/$user/$id/${photo.id}.webp",
-                    photo.width, photo.height, photo.bytes, tx.nextPhotoOrder(id), now.toString().takeIf { date == today },
+                    photo.width, photo.height, photo.bytes, tx.nextPhotoOrder(id), picked?.toString(),
                 ),
             )
             tx.execute("INSERT INTO photo_files (id, path, uploaded) VALUES (?, ?, 0)", listOf(photo.id.toString(), photo.path))

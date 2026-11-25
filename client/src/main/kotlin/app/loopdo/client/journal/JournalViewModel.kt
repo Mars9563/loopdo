@@ -129,9 +129,10 @@ class JournalViewModel(
 
     /** Compresses ([prepare], off the main thread) and adds a photo to [date]; then asks for an upload. */
     fun addPhoto(date: LocalDate, afterSaved: () -> Unit = {}, prepare: suspend () -> PreparedPhoto) = run {
+        val at = now() // when it was picked: a line saved while it is compressed comes after it (#9)
         val p = withContext(Dispatchers.IO) { prepare() }
         try {
-            actions.addPhoto(date, p)
+            actions.addPhoto(date, p, at)
         } catch (e: Exception) {
             File(p.path).delete() // refused (e.g. a fifth photo): no stray compressed copy; the original is kept
             throw e
