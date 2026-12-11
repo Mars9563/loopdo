@@ -20,6 +20,8 @@ data class TaskDraft(
     val time: LocalTime?,
     val listId: UUID?,
     val repeat: RepeatRule?,
+    /** M12: a repeating task's switch: a day that ends untouched is skipped (stamped), never late. Only means something with [repeat]. */
+    val skipIfMissed: Boolean = false,
 )
 
 /** What the task screens ask of the database (a fake in JVM tests). */
@@ -74,6 +76,7 @@ class TaskActions(
                 if (d.repeat == null) tx.insertTask(d, null).also { return@oneTransaction it }
                 val t = tx.insertTask(d.copy(due = d.due ?: today), d.repeat)
                 tx.template(t)?.let { tx.createInstances(it, today, user()) }
+                tx.stampSkips(today)
                 return@oneTransaction t
             }
             val row = tx.existing(id) ?: throw IllegalStateException("that task is gone.")
@@ -181,9 +184,9 @@ class TaskActions(
             require(start >= old.start || through == null || through <= today) { "the first one is set for ${through!!.short()}. move that one, or pick that day or later." }
             val newDays = rule != old.rule || start != old.start
             tx.execute(
-                "UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, list_id = ?, repeat_rule = ?, generated_through = ? WHERE id = ?",
+                "UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, list_id = ?, repeat_rule = ?, skip_if_missed = ?, generated_through = ? WHERE id = ?",
                 listOf(
-                    d.title, d.notes, start.toString(), d.time?.toString(), d.listId?.toString(), rule.toJson(),
+                    d.title, d.notes, start.toString(), d.time?.toString(), d.listId?.toString(), rule.toJson(), if (d.skipIfMissed) 1 else null,
                     // New days never fill in the past.
                     (if (newDays) maxOf(through ?: LocalDate.MIN, today.minusDays(1)) else through)?.toString(), templateId.toString(),
                 ),
@@ -193,6 +196,7 @@ class TaskActions(
             }
             tx.updateCopies(templateId, d, from, openedId)
             tx.template(templateId)?.let { tx.createInstances(it, today, user()) }
+            tx.stampSkips(today)
             templateId
         }
     }
@@ -258,19 +262,34 @@ class TaskActions(
 
     /** Creates every series' missing occurrences up to [today] (app start, day rollover, widget redraw). */
     override suspend fun ensureInstances(today: LocalDate) {
-        db.oneTransaction { tx -> tx.openTemplates(today).forEach { tx.createInstances(it, today, user()) } }
+        db.oneTransaction { tx ->
+            tx.openTemplates(today).forEach { tx.createInstances(it, today, user()) }
+            tx.stampSkips(today)
+        }
     }
 
     // --- inside a transaction ------------------------------------------------
+
+    /**
+     * M12 "skip if missed": stamps `skipped_on = due_date` on every open copy of a series with the switch on whose day
+     * ended (due before [today]). Idempotent, and two devices write the same value, so they never conflict. A ticked
+     * copy is never stamped (completion wins), and a plain task is not a copy. Turning the switch on stamps the whole
+     * late pile of that series here, at once; turning it off stamps nothing new and leaves old stamps (history).
+     */
+    private fun PowerSyncTransaction.stampSkips(today: LocalDate) = execute(
+        "UPDATE tasks SET skipped_on = due_date WHERE skipped_on IS NULL AND completed_at IS NULL AND repeat_rule IS NULL AND due_date IS NOT NULL AND due_date < ? " +
+            "AND template_id IN (SELECT id FROM tasks WHERE skip_if_missed = 1)",
+        listOf(today.toString()),
+    )
 
     private fun PowerSyncTransaction.insertTask(d: TaskDraft, repeat: RepeatRule?, generatedThrough: LocalDate? = null): UUID {
         val id = UUID.randomUUID()
         val order = get("SELECT coalesce(max(sort_order), 0) + 1 FROM tasks") { it.getLong(0)!! }
         execute(
-            "INSERT INTO tasks (id, user_id, list_id, title, notes, due_date, due_time, repeat_rule, generated_through, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (id, user_id, list_id, title, notes, due_date, due_time, repeat_rule, generated_through, sort_order, skip_if_missed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             listOf(
                 id.toString(), user(), d.listId?.toString(), d.title, d.notes, d.due?.toString(), d.time?.toString(),
-                repeat?.toJson(), generatedThrough?.toString(), order,
+                repeat?.toJson(), generatedThrough?.toString(), order, if (repeat != null && d.skipIfMissed) 1 else null,
             ),
         )
         return id
