@@ -60,6 +60,8 @@ fun saveScope(isTemplate: Boolean, isInstance: Boolean): SaveScope = when {
 data class TemplateRow(
     val id: String, val title: String, val rule: RepeatRule, val start: LocalDate, val generatedThrough: LocalDate?,
     val listId: String? = null, val time: java.time.LocalTime? = null,
+    /** M12: the series' switch (a day that ends untouched is skipped, never late). */
+    val skipIfMissed: Boolean = false,
 )
 
 /** `pay rent · next tue 1 dec`. */

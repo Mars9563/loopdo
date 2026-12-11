@@ -39,6 +39,8 @@ data class TaskDetail(
     /** Server-owned: the first day this task was late, kept when it was moved. */
     val lateSince: LocalDate?,
     val generatedThrough: LocalDate?,
+    /** M12: a series' switch (read from the series' own row). */
+    val skipIfMissed: Boolean = false,
 ) {
     val isTemplate: Boolean get() = repeat != null
     val isInstance: Boolean get() = templateId != null
@@ -53,10 +55,10 @@ private fun SqlCursor.date(i: Int) = getString(i)?.let { LocalDate.parse(it.take
 
 /** Watched reads for the task screens (the today screen keeps its own TodayData). */
 class TaskData(private val db: PowerSyncDatabase) {
-    private val columns = "id, title, notes, due_date, due_time, list_id, repeat_rule, template_id, completed_on, late_since, generated_through"
+    private val columns = "id, title, notes, due_date, due_time, list_id, repeat_rule, template_id, completed_on, late_since, generated_through, skip_if_missed"
     private fun detail(c: SqlCursor) = TaskDetail(
         c.getString(0)!!, c.getString(1)!!, c.getString(2), c.date(3), c.getString(4)?.let(LocalTime::parse), c.getString(5),
-        c.getString(6)?.let(::parseRepeatRule), c.getString(7), c.date(8), c.date(9), c.date(10),
+        c.getString(6)?.let(::parseRepeatRule), c.getString(7), c.date(8), c.date(9), c.date(10), (c.getLong(11) ?: 0L) != 0L,
     )
 
     fun task(id: String): Flow<TaskDetail?> = db.watch("SELECT $columns FROM tasks WHERE id = ?", listOf(id)) { detail(it) }.map { it.firstOrNull() }
@@ -75,10 +77,10 @@ class TaskData(private val db: PowerSyncDatabase) {
     ) { ListInfo(it.getString(0), it.getString(1)!!, (it.getLong(2) ?: 0L).toInt()) }
 
     fun templates(): Flow<List<TemplateRow>> =
-        db.watch("SELECT id, title, repeat_rule, due_date, generated_through, list_id, due_time FROM tasks WHERE repeat_rule IS NOT NULL") { c ->
+        db.watch("SELECT id, title, repeat_rule, due_date, generated_through, list_id, due_time, skip_if_missed FROM tasks WHERE repeat_rule IS NOT NULL") { c ->
             val rule = c.getString(2)?.let(::parseRepeatRule)
             val start = c.date(3)
-            listOfNotNull(if (rule == null || start == null) null else TemplateRow(c.getString(0)!!, c.getString(1)!!, rule, start, c.date(4), c.getString(5), c.getString(6)?.let(LocalTime::parse)))
+            listOfNotNull(if (rule == null || start == null) null else TemplateRow(c.getString(0)!!, c.getString(1)!!, rule, start, c.date(4), c.getString(5), c.getString(6)?.let(LocalTime::parse), (c.getLong(7) ?: 0L) != 0L))
         }.map { it.flatten() }
 }
 

@@ -85,6 +85,7 @@ class TaskActions(
             check(!row.done || (d.due == row.due && d.time == row.time)) { DONE_DATE }
             val series = row.template?.let { tx.template(it) }?.takeIf { it.generatedThrough != STOPPED }
             if (series != null) require(d.repeat != null && sameRepeat(series.rule, d.repeat)) { "the repeat belongs to the whole series. choose \"this and future\" to change it." }
+            if (series != null) require(d.skipIfMissed == series.skipIfMissed) { "skip if missed belongs to the whole series. choose \"this and future\" to change it." }
             tx.updateOne(id, row, d, today)
             if (d.repeat != null && series == null) tx.startSeriesFrom(id, row, d, d.repeat, today)
             id

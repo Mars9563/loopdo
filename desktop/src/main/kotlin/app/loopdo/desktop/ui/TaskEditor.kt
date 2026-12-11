@@ -77,6 +77,8 @@ fun TaskEditor(
     startList: String? = null,
     /** True while something typed isn't saved yet. */
     onDirty: (Boolean) -> Unit = {},
+    /** M12: the copy's series has "skip if missed" on (the series itself shows its own, [TaskDetail.skipIfMissed]). */
+    seriesSkip: Boolean = false,
     onClose: () -> Unit,
 ) {
     val t = LocalType.current
@@ -85,6 +87,7 @@ fun TaskEditor(
     var dayText by remember { mutableStateOf(detail?.due?.toString().orEmpty()) }
     var time by remember { mutableStateOf(detail?.time?.toString().orEmpty()) }
     var rule by remember { mutableStateOf(detail?.repeat ?: seriesRule) }
+    var skip by remember { mutableStateOf(detail?.skipIfMissed == true || seriesSkip) }
     var nText by remember { mutableStateOf(((rule as? RepeatRule.EveryNDays)?.n ?: 2).toString()) }
     var listId by remember { mutableStateOf(if (detail == null) startList else detail.listId) }
     var notes by remember { mutableStateOf(detail?.notes.orEmpty()) }
@@ -98,8 +101,9 @@ fun TaskEditor(
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
     // A copy's series rule can arrive after the copy (the phone does the same): adopt it, so "this and future" never
     // saves a series without its repeat (that would end it).
+    androidx.compose.runtime.LaunchedEffect(seriesSkip) { if (seriesSkip) skip = true } // the series can arrive after its copy
     androidx.compose.runtime.LaunchedEffect(seriesRule) { if (detail?.repeat == null && seriesRule != null && rule == null) { rule = seriesRule; nText = ((seriesRule as? RepeatRule.EveryNDays)?.n ?: 2).toString() } }
-    val dirty = title != detail?.title.orEmpty() || due != detail?.due || time != detail?.time?.toString().orEmpty() || rule != (detail?.repeat ?: seriesRule) ||
+    val dirty = title != detail?.title.orEmpty() || due != detail?.due || time != detail?.time?.toString().orEmpty() || rule != (detail?.repeat ?: seriesRule) || skip != (detail?.skipIfMissed == true || seriesSkip) ||
         listId != (if (detail == null) startList else detail.listId) || notes != detail?.notes.orEmpty() || step.isNotBlank()
     androidx.compose.runtime.LaunchedEffect(dirty) { onDirty(dirty) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDirty(false) } }
@@ -113,7 +117,7 @@ fun TaskEditor(
             is RepeatRule.EveryNDays -> x.copy(n = nText.trim().toIntOrNull()?.takeIf { it >= 2 } ?: throw IllegalArgumentException("every n days needs n of 2 or more."), anchor = due ?: today)
             else -> x
         }
-        return TaskDraft(title.trim(), notes.trim().takeIf { it.isNotEmpty() }, due, tm, listId?.let(UUID::fromString), r)
+        return TaskDraft(title.trim(), notes.trim().takeIf { it.isNotEmpty() }, due, tm, listId?.let(UUID::fromString), r, skipIfMissed = skip && r != null)
     }
     // One write at a time per action: Enter again (or held) while it ran made a second task/list/step (ultrareview).
     var saving by remember { mutableStateOf(false) }
@@ -165,6 +169,8 @@ fun TaskEditor(
         if (rule is RepeatRule.EveryNDays) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText("every ", style = t.small); Column(Modifier.width(80.dp)) { TermField(nText, { nText = it; error = null }) }; BasicText(" days", style = t.small)
         }
+        // M12: one dim line, only with a repeat (the owner's medicine: a missed day is skipped, never late).
+        if (rule != null) BasicText((if (skip) "[x]" else "[ ]") + " skip if missed · no carry-over", style = t.label, modifier = Modifier.padding(top = 6.dp).clickable { skip = !skip })
         BasicText("list", style = t.label, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         FlowRow {
             Choice("inbox", listId == null) { listId = null }

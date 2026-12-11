@@ -16,9 +16,11 @@ val STOPPED: LocalDate = LocalDate.of(9999, 12, 31)
 class Template(
     val id: UUID, val rule: RepeatRule, val start: LocalDate, val generatedThrough: LocalDate?,
     val title: String, val notes: String?, val listId: String?, val time: String?,
+    /** M12: a day that ends untouched is skipped (stamped), never late. */
+    val skipIfMissed: Boolean = false,
 )
 
-private const val TEMPLATE_COLUMNS = "id, repeat_rule, due_date, generated_through, title, notes, list_id, due_time"
+private const val TEMPLATE_COLUMNS = "id, repeat_rule, due_date, generated_through, title, notes, list_id, due_time, skip_if_missed"
 
 private fun PowerSyncTransaction.templates(where: String, args: List<Any?>): List<Template> =
     getAll("SELECT $TEMPLATE_COLUMNS FROM tasks WHERE repeat_rule IS NOT NULL AND $where", args) { c ->
@@ -26,7 +28,7 @@ private fun PowerSyncTransaction.templates(where: String, args: List<Any?>): Lis
         val start = c.getString(2)?.let { LocalDate.parse(it.take(10)) }
         listOfNotNull(if (rule == null || start == null) null else Template(
             UUID.fromString(c.getString(0)!!), rule, start, c.getString(3)?.let { LocalDate.parse(it.take(10)) },
-            c.getString(4)!!, c.getString(5), c.getString(6), c.getString(7),
+            c.getString(4)!!, c.getString(5), c.getString(6), c.getString(7), (c.getLong(8) ?: 0L) != 0L,
         ))
     }.flatten()
 

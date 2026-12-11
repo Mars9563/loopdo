@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +93,8 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
     var time by rememberSaveable(taskId) { mutableStateOf(t.time?.toString()) }
     var listId by rememberSaveable(taskId) { mutableStateOf(t.listId) }
     var repeat by rememberSaveable(taskId) { mutableStateOf(seriesRule?.toJson()) }
+    // M12: null = untouched, so the stored switch (this series', or the copy's series') shows until the owner flips it.
+    var skipEdit by rememberSaveable(taskId) { mutableStateOf<Boolean?>(null) }
     var error by rememberSaveable(taskId) { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +107,8 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
 
     val rule = repeat?.let(::parseRepeatRule)
     val dueDate = due?.let(LocalDate::parse)
-    val draft = TaskDraft(title, notes, dueDate, time?.let(LocalTime::parse), listId?.let(UUID::fromString), rule)
+    val skip = skipEdit ?: (t.skipIfMissed || (series?.skipIfMissed == true && !stopped))
+    val draft = TaskDraft(title, notes, dueDate, time?.let(LocalTime::parse), listId?.let(UUID::fromString), rule, skipIfMissed = skip && rule != null)
     val scope = saveScope(t.isTemplate, t.isInstance && !stopped)
     /** A done task keeps its date (re-dating a late one would make it on time) and can't be deleted. */
     val done = t.completedOn != null
@@ -147,6 +151,7 @@ fun TaskEditorScreen(taskId: String, today: LocalDate, vm: TasksViewModel, onClo
             Chip("every n days", rule is RepeatRule.EveryNDays) { repeat = RepeatRule.EveryNDays(2, dueDate ?: today).toJson() }
         }
         rule?.let { RepeatDetails(it, from = maxOf(dueDate ?: today, today)) { r -> repeat = r.toJson() } }
+        if (rule != null) SkipSwitch(skip) { skipEdit = it }
 
         if (!t.isTemplate) {
             Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 2.dp)) {
@@ -297,3 +302,15 @@ internal fun TimePick(initial: LocalTime?, onPick: (LocalTime) -> Unit, onClose:
     )
 }
 
+/**
+ * M12: the one dim line under a repeat. On: a day that ends untouched is skipped (kept in the data), never late and
+ * never carried over (the owner's medicine). Shown only with a repeat; the same line in the add sheet and the laptop editor.
+ */
+@Composable
+fun SkipSwitch(on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    Text(
+        (if (on) "[x]" else "[ ]") + " skip if missed · no carry-over",
+        style = LoopDoType.small.copy(color = LoopDoColors.dim),
+        modifier = modifier.clickable { onChange(!on) }.padding(vertical = 12.dp),
+    )
+}

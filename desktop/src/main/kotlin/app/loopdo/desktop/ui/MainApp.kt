@@ -212,7 +212,7 @@ private fun OpenTaskEditor(
         if (id.isEmpty() || d != null) {
             val series = templates.firstOrNull { it.id == d?.templateId }
             val stopped = series?.generatedThrough == app.loopdo.client.tasks.STOPPED
-            TaskEditor(d, series?.rule?.takeIf { !stopped }, steps, lists, today, ui, stopped, pane, startList, onDirty, onClose)
+            TaskEditor(d, series?.rule?.takeIf { !stopped }, steps, lists, today, ui, stopped, pane, startList, onDirty, seriesSkip = series?.skipIfMissed == true && !stopped, onClose = onClose)
         }
     }
 }
