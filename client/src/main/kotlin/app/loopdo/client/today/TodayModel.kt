@@ -36,7 +36,12 @@ data class LogRow(val habitId: String, val date: LocalDate, val count: Int, val 
 data class TaskRow(
     val id: String, val listId: String?, val title: String, val dueDate: LocalDate?, val dueTime: LocalTime?, val completedOn: LocalDate?, val sortOrder: Int,
     val templateId: String? = null, val occurrence: LocalDate? = null, val seriesDoneThrough: LocalDate? = null,
+    /** M12 "skip if missed": this copy's stored skip (its due day), and whether its series has the switch on. */
+    val skippedOn: LocalDate? = null, val skipIfMissed: Boolean = false,
 )
+
+/** A copy whose day ended untouched in a skip series (or that carries a stored skip): kept in the data, never shown. */
+fun TaskRow.isSkipped(today: LocalDate): Boolean = taskState(dueDate, completedOn, today, skippedOn, skipIfMissed) == TaskState.SKIPPED
 data class ListRow(val id: String, val name: String, val sortOrder: Int)
 
 // What the today screen shows (docs/design/app, screen 1).
@@ -135,7 +140,7 @@ fun buildToday(
 
     val item = taskItems(lists, focus, today)
     val ordered = tasks.sortedWith(taskClockOrder)
-    val states = ordered.associateWith { taskState(it.dueDate, it.completedOn, today) }
+    val states = ordered.associateWith { taskState(it.dueDate, it.completedOn, today, it.skippedOn, it.skipIfMissed) }
 
     val journal = computeStreak(journalOutcomes(journalDays, since, today))
     return TodayModel(
@@ -156,7 +161,7 @@ fun buildToday(
         inbox = ordered.filter { it.dueDate == null && it.listId == null && it.completedOn == null }.map(item),
         lists = lists.sortedBy { it.sortOrder }.map { l ->
             // Owner, 2026-11-25: all the list's open tasks, with their dates (one due today also shows under TODAY).
-            val open = ordered.filter { it.listId == l.id && it.completedOn == null }
+            val open = ordered.filter { it.listId == l.id && it.completedOn == null && states[it] != TaskState.SKIPPED }
             val (late, rest) = open.partition { states[it] == TaskState.LATE }
             ListGroup(l.id, l.name, lateTasks(late, item) + rest.sortedWith(compareBy(nullsLast()) { it.dueDate }).map(item))
         },
@@ -170,7 +175,7 @@ fun taskItems(lists: List<ListRow>, focus: List<app.loopdo.shared.stats.Focus>, 
     val focusTasks = focus.filter { it.weekStart == app.loopdo.shared.stats.weekStart(today) && it.kind == app.loopdo.shared.stats.FocusKind.TASK }.map { it.itemId }.toSet()
     return { t ->
         TaskItem(
-            t.id, t.title, lateSince(t.dueDate, t.completedOn, today), t.listId?.let(listNames::get), t.dueTime, t.completedOn != null, t.listId, t.dueDate,
+            t.id, t.title, lateSince(t.dueDate, t.completedOn, today, t.skippedOn, t.skipIfMissed), t.listId?.let(listNames::get), t.dueTime, t.completedOn != null, t.listId, t.dueDate,
             focus = t.id in focusTasks, doneOn = t.completedOn,
         )
     }

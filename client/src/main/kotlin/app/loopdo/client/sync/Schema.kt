@@ -31,7 +31,7 @@ object LoopDoSchema {
         Table(
             "tasks",
             t("user_id", "list_id", "title", "notes", "due_date", "due_time", "repeat_rule", "template_id",
-                "occurrence_date", "completed_at", "completed_on", "evidence", "late_since", "generated_through") + i("verified", "sort_order") + stamps,
+                "occurrence_date", "completed_at", "completed_on", "evidence", "late_since", "generated_through", "skipped_on") + i("verified", "sort_order", "skip_if_missed") + stamps,
         ),
         Table("subtasks", t("user_id", "task_id", "title") + i("done", "sort_order") + stamps),
         Table("journal_entries", t("user_id", "loopdo_date", "text") + i("mood") + stamps),

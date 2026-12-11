@@ -48,8 +48,9 @@ class StatsData(private val db: PowerSyncDatabase) {
             db.watch("SELECT habit_id, loopdo_date, count, verified FROM habit_logs") {
                 it.getString(0)!! to HabitLog(it.date(1)!!, it.getLong(2)?.toInt() ?: 0, it.getLong(3) != 0L)
             },
-            // A repeating task's template is not a task of its own.
-            db.watch("SELECT id, title, due_date, completed_on, late_since FROM tasks WHERE repeat_rule IS NULL") {
+            // A repeating task's template is not a task of its own; a skipped day (M12) is not a task to pick or to count late,
+            // unless it was ticked after all (completion wins).
+            db.watch("SELECT id, title, due_date, completed_on, late_since FROM tasks WHERE repeat_rule IS NULL AND (skipped_on IS NULL OR completed_on IS NOT NULL)") {
                 StatTask(it.getString(0)!!, it.getString(1)!!, it.date(2), it.date(3), it.date(4))
             },
             db.watch(

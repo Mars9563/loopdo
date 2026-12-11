@@ -2,6 +2,7 @@ package app.loopdo.client.tasks
 
 import app.loopdo.client.today.ListRow
 import app.loopdo.client.today.TaskItem
+import app.loopdo.client.today.isSkipped
 import app.loopdo.client.today.TodayRows
 import app.loopdo.client.today.lateTasks
 import app.loopdo.client.today.short
@@ -60,7 +61,7 @@ data class TasksPage(
 fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): TasksPage {
     val item = taskItems(rows.lists, rows.focus, today)
     val ordered = rows.tasks.sortedWith(app.loopdo.client.today.taskClockOrder)
-    val open = ordered.filter { it.completedOn == null }
+    val open = ordered.filter { it.completedOn == null && !it.isSkipped(today) }
     val future = open.filter { it.dueDate != null && it.dueDate > today }
     val listNames = rows.lists.associate { it.id to it.name }
     // Owner, 2026-11-25: one row per series, with its next day. A future copy that is a row already stands for it.
