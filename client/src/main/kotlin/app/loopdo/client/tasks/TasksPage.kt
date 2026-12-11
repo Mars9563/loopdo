@@ -59,7 +59,7 @@ data class TasksPage(
 
 fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): TasksPage {
     val item = taskItems(rows.lists, rows.focus, today)
-    val ordered = rows.tasks.sortedWith(compareBy({ it.sortOrder }, { it.title }))
+    val ordered = rows.tasks.sortedWith(app.loopdo.client.today.taskClockOrder)
     val open = ordered.filter { it.completedOn == null }
     val future = open.filter { it.dueDate != null && it.dueDate > today }
     val listNames = rows.lists.associate { it.id to it.name }
@@ -74,7 +74,7 @@ fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): 
         today = today,
         late = lateTasks(open.filter { it.dueDate != null && it.dueDate < today }, item),
         dueToday = ordered.filter { it.dueDate != null && (it.completedOn == today || (it.completedOn == null && it.dueDate == today)) }.map(item).sortedBy { it.done },
-        upcoming = (future.map { UpcomingRow(item(it), it.dueDate!!) } + series).sortedWith(compareBy({ it.date }, { it.item.dueTime }, { it.item.title })),
+        upcoming = (future.map { UpcomingRow(item(it), it.dueDate!!) } + series).sortedWith(compareBy<UpcomingRow> { it.date }.then(app.loopdo.client.today.clockOrder({ it.item.dueTime }, { 0 }, { it.item.title }))),
         noDate = open.filter { it.dueDate == null }.map(item),
         done = ordered.filter { it.completedOn != null }.sortedByDescending { it.completedOn }.map(item),
         lists = rows.lists.sortedWith(compareBy({ it.sortOrder }, { it.name })),

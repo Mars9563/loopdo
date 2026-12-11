@@ -79,6 +79,15 @@ data class TodayModel(
 )
 
 /**
+ * Clock order (owner, 2026-12-11): what has a time first, earliest first; what has none after, in the order it was
+ * added. [added] is `sort_order`, which is only a creation counter (there is no manual reordering).
+ */
+internal fun <T> clockOrder(time: (T) -> LocalTime?, added: (T) -> Int, title: (T) -> String): Comparator<T> =
+    compareBy(nullsLast<LocalTime>(), time).thenBy(added).thenBy(title)
+
+internal val taskClockOrder: Comparator<TaskRow> = clockOrder(TaskRow::dueTime, TaskRow::sortOrder, TaskRow::title)
+
+/**
  * Today's sections, using only the shared rules (the server judges with the same ones).
  * [dateAt] resolves the user's LoopDo date at any instant from their synced settings
  * history; [dayEndAt] is when today ends; [since] is the day the user started.
@@ -125,7 +134,7 @@ fun buildToday(
     }
 
     val item = taskItems(lists, focus, today)
-    val ordered = tasks.sortedWith(compareBy({ it.sortOrder }, { it.title }))
+    val ordered = tasks.sortedWith(taskClockOrder)
     val states = ordered.associateWith { taskState(it.dueDate, it.completedOn, today) }
 
     val journal = computeStreak(journalOutcomes(journalDays, since, today))
@@ -179,5 +188,6 @@ fun lateTasks(late: List<TaskRow>, item: (TaskRow) -> TaskItem): List<TaskItem> 
         val newest = series.maxBy { it.dueDate!! }
         newest to item(newest).copy(missed = series.size - 1)
     }
-    return (single.map { it to item(it) } + collapsed).sortedBy { it.first.dueDate }.map { it.second }
+    return (single.map { it to item(it) } + collapsed)
+        .sortedWith(compareBy<Pair<TaskRow, TaskItem>> { it.first.dueDate }.then { a, b -> taskClockOrder.compare(a.first, b.first) }).map { it.second }
 }
