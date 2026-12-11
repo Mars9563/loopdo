@@ -37,12 +37,17 @@ import app.loopdo.desktop.shell.socketFor
 import app.loopdo.desktop.shell.lockFor
 
 /**
- * What Skia should draw with, or null to leave it. Quick add is a transparent window, and through NVIDIA's OpenGL on
- * KDE/Wayland (XWayland) it is a pure black box: no frame reaches the screen (2026-11-25; 1.0.0 too). Drawn in software
- * it is right, and this app's screens are light. SKIKO_RENDER_API or -Dskiko.renderApi still decides.
+ * What Skia should draw with, or null to leave it. Quick add is a transparent window, and through NVIDIA's own GLX on
+ * KDE/Wayland (XWayland) no frame of it reaches the screen (2026-11-25; 1.0.0 too). Through Mesa's GLX it is right, and
+ * the launcher (`install-local.sh`) selects that with `__GLX_VENDOR_LIBRARY_NAME=mesa`; then OpenGL is smooth (165 fps
+ * on the 2560x1440 / 165 Hz panel). Software is the fallback for any other start, but only about 27 fps there (measured
+ * 2026-12-11). SKIKO_RENDER_API or -Dskiko.renderApi still decides.
  */
-fun renderApiToSet(env: Map<String, String>, property: String?): String? =
-    if (property.isNullOrBlank() && env["SKIKO_RENDER_API"].isNullOrBlank()) "SOFTWARE" else null
+fun renderApiToSet(env: Map<String, String>, property: String?): String? = when {
+    !property.isNullOrBlank() || !env["SKIKO_RENDER_API"].isNullOrBlank() -> null
+    env["__GLX_VENDOR_LIBRARY_NAME"] == "mesa" -> "OPENGL"
+    else -> "SOFTWARE"
+}
 
 fun main(args: Array<String>) {
     // Before any window exists: Skia reads it once.

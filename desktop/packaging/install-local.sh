@@ -16,6 +16,11 @@ cp "$jar" "$opt/loopdo.jar.new" && mv "$opt/loopdo.jar.new" "$opt/loopdo.jar"
 cp "$here/loopdo.png" "$icons/loopdo.png"
 cat > "$bin/loopdo" <<SH
 #!/usr/bin/env bash
+# Mesa's GLX draws the window smoothly on any GPU and shows the transparent quick-add window; NVIDIA's own GLX hides it,
+# and the software fallback is about 6x slower (see renderApiToSet in Main.kt). A value you set yourself is kept.
+if [ -z "\${__GLX_VENDOR_LIBRARY_NAME:-}" ] && ldconfig -p 2>/dev/null | grep -q 'libGLX_mesa\.so\.0'; then
+  export __GLX_VENDOR_LIBRARY_NAME=mesa
+fi
 exec java --enable-native-access=ALL-UNNAMED -jar "$opt/loopdo.jar" "\$@"
 SH
 chmod +x "$bin/loopdo"
