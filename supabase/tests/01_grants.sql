@@ -26,8 +26,8 @@ begin
   if pg_has_role('loopdo_api', 'loopdo_user', 'usage') then
     raise exception 'FAIL grants: loopdo_api must not inherit loopdo_user rights (NOINHERIT)';
   end if;
-  if (select count(*) from pg_publication_tables where pubname = 'powersync') <> 12 then
-    raise exception 'FAIL grants: powersync publication should list 12 tables';
+  if (select count(*) from pg_publication_tables where pubname = 'powersync') <> 13 then
+    raise exception 'FAIL grants: powersync publication should list 13 tables';
   end if;
   -- M9: only the API itself may claim or wipe accounts; a signed-in user may only ask/keep for their own.
   if has_function_privilege('loopdo_user', 'public.claim_due_accounts()', 'execute')
