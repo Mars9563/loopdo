@@ -189,6 +189,18 @@ class Applier(
         // Nor re-dated, which would turn "done late" into "done on time"; reopening it first is the way (its own rules).
         val reopening = "completed_at" in data && data["completed_at"] is JsonNull
         if (completed && !reopening && "due_date" in data && data.date("due_date") != existing!!.first) throw Rejected("FORBIDDEN", i)
+        // M12 "skip if missed": a stored skip (skipped_on) belongs on an OPEN copy of a series, on its OWN day. There is
+        // deliberately no "before today" check: a device whose clock runs a second ahead at the day boundary must never
+        // have a stamp rejected (a rejected op would hold up that device's whole upload queue).
+        if (data["skipped_on"].let { it != null && it !is JsonNull }) {
+            val stored = queryOne("select template_id::text, due_date from public.tasks where id = ?::uuid", id.toString()) {
+                it.getString(1) to it.getObject(2, LocalDate::class.java)
+            }
+            val ofSeries = (data.text("template_id") ?: stored?.first) != null
+            val due = if ("due_date" in data) data.date("due_date") else stored?.second
+            val ticked = completed || ("completed_at" in data && data["completed_at"] !is JsonNull)
+            if (!ofSeries || ticked || due == null || data.date("skipped_on") != due) throw Rejected("BAD_OP", i)
+        }
         val template = data.text("template_id")
         val occurrence = data.date("occurrence_date")
         // An occurrence that already exists is not created again by another device: its edits (PATCHes) stay.

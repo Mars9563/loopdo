@@ -34,7 +34,8 @@ val TABLES: Map<String, TableSpec> = listOf(
         "list_id" to Col.UUID, "title" to Col.TEXT, "notes" to Col.TEXT, "due_date" to Col.DATE,
         "due_time" to Col.TIME, "repeat_rule" to Col.JSONB, "template_id" to Col.UUID,
         "occurrence_date" to Col.DATE, "completed_at" to Col.TIMESTAMPTZ, "evidence" to Col.JSONB,
-        "sort_order" to Col.INT, "generated_through" to Col.DATE)),
+        "sort_order" to Col.INT, "generated_through" to Col.DATE,
+        "skip_if_missed" to Col.BOOL, "skipped_on" to Col.DATE)), // M12: the series' switch; a copy's stored skip (see Apply.taskRules)
     TableSpec("subtasks", ALL, mapOf(
         "task_id" to Col.UUID, "title" to Col.TEXT, "done" to Col.BOOL, "sort_order" to Col.INT)),
     TableSpec("journal_entries", ALL, mapOf("loopdo_date" to Col.DATE, "text" to Col.TEXT, "mood" to Col.INT)),
