@@ -67,20 +67,32 @@ fun uuidV5(namespace: UUID, name: String): UUID {
  */
 fun instanceId(templateId: UUID, date: LocalDate): UUID = uuidV5(templateId, date.toString())
 
-enum class TaskState { INBOX, UPCOMING, DUE_TODAY, LATE, DONE_ON_TIME, DONE_LATE }
+enum class TaskState { INBOX, UPCOMING, DUE_TODAY, LATE, DONE_ON_TIME, DONE_LATE, SKIPPED }
 
-/** [completedOn] is the LoopDo date the task was completed (frozen on completion). */
-fun taskState(dueDate: LocalDate?, completedOn: LocalDate?, today: LocalDate): TaskState = when {
+/**
+ * [completedOn] is the LoopDo date the task was completed (frozen on completion).
+ * M12 #1, "skip if missed": a copy whose day ended untouched is SKIPPED, not LATE, when it carries a stored skip
+ * ([skippedOn], the permanent record, which outlives the switch and the series) or its series has the switch on
+ * ([skipIfMissed], so it hides at once, before any device has stamped it). A completed task is DONE whatever else holds.
+ */
+fun taskState(
+    dueDate: LocalDate?, completedOn: LocalDate?, today: LocalDate,
+    skippedOn: LocalDate? = null, skipIfMissed: Boolean = false,
+): TaskState = when {
     completedOn != null -> if (dueDate == null || completedOn <= dueDate) TaskState.DONE_ON_TIME else TaskState.DONE_LATE
     dueDate == null -> TaskState.INBOX
     dueDate > today -> TaskState.UPCOMING
     dueDate == today -> TaskState.DUE_TODAY
+    skippedOn != null || skipIfMissed -> TaskState.SKIPPED
     else -> TaskState.LATE
 }
 
-/** The original due date of a task that was or is late (the miss stays on record). */
-fun lateSince(dueDate: LocalDate?, completedOn: LocalDate?, today: LocalDate): LocalDate? =
-    when (taskState(dueDate, completedOn, today)) {
+/** The original due date of a task that was or is late (the miss stays on record). A skipped day is not late. */
+fun lateSince(
+    dueDate: LocalDate?, completedOn: LocalDate?, today: LocalDate,
+    skippedOn: LocalDate? = null, skipIfMissed: Boolean = false,
+): LocalDate? =
+    when (taskState(dueDate, completedOn, today, skippedOn, skipIfMissed)) {
         TaskState.LATE, TaskState.DONE_LATE -> dueDate
         else -> null
     }
