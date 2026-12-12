@@ -141,4 +141,18 @@ class ReadsTest {
             }
         }
     }
+
+    @Test
+    fun `a list's open count is what get_today shows for it, a missed series counted once`() = runBlocking {
+        engine().use { t ->
+            val home = t.engine.tasks.saveList(null, "home")
+            t.engine.tasks.saveTask(null, TaskDraft("call bank", null, TODAY.minusDays(4), null, home, RepeatRule.Daily, false))
+            t.engine.tasks.saveTask(null, TaskDraft("fix tap", null, null, null, home, null, false))
+            val tools = readTools(t.engine)
+            val shown = tools.call("get_today").data().jsonObject.getValue("lists").jsonArray.single().jsonObject.getValue("tasks").jsonArray
+            val count = tools.call("list_lists").data().jsonArray.single().jsonObject.getValue("open").jsonPrimitive.content.toInt()
+            assertEquals(shown.size, count)
+            assertEquals(3, count, "the late copy (missed 3), today's copy and the plain task")
+        }
+    }
 }

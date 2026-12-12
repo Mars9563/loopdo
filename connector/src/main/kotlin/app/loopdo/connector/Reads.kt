@@ -43,13 +43,10 @@ fun readTools(e: Engine): List<Tool> = listOf(
         mapOf("list_id" to string("only this list"), "inbox" to bool("only tasks without a list"), "date" to string("only this day, YYYY-MM-DD")),
     ) { a -> tasks(e, a) },
     read(e, "list_habits", "Every habit with its id, days, target, streak and last 7 days.") { habits(e) },
-    read(e, "list_lists", "The task lists with their ids.") {
-        json(
-            e.db.getAll(
-                """SELECT l.id, l.name, (SELECT count(*) FROM tasks t WHERE t.list_id = l.id AND t.completed_at IS NULL AND t.repeat_rule IS NULL AND t.skipped_on IS NULL)
-                   FROM lists l ORDER BY l.sort_order, l.name""",
-            ) { obj("id" to it.getString(0), "name" to it.getString(1), "open" to it.getLong(2)) },
-        )
+    read(e, "list_lists", "The task lists with their ids and how many open tasks each has (a missed repeating task counts once).") {
+        // Counted from the same view as get_today, so the two never disagree.
+        val model = todayRows(e).toModel(e.clock.now().instant)!!.first
+        json(model.lists.map { obj("id" to it.id, "name" to it.name, "open" to it.items.size) })
     },
     read(e, "get_stats", "This week's numbers and how often each habit is done.") { stats(e) },
     read(

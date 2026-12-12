@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import app.loopdo.client.files.FileAnchorStore
+import app.loopdo.client.tasks.STOPPED
 import app.loopdo.client.files.LinuxDeviceClocks
 import app.loopdo.client.journal.JournalActions
 import app.loopdo.client.sync.KtorUploadApi
@@ -58,6 +59,13 @@ class LiveTest {
         val tools = tools(a.engine, write = true)
         suspend fun saved(name: String, vararg args: Pair<String, Any?>): JsonElement =
             tools.call(name, *args).also { assertEquals("saved", it.field("status"), "$name: $it") }
+
+        // Leftovers of an earlier run that stopped half way (the test user's rows only, by their test names).
+        suspend fun ids(sql: String) = a.engine.db.getAll(sql) { it.getString(0)!! }
+        ids("SELECT id FROM tasks WHERE title LIKE 'drops %' AND repeat_rule IS NOT NULL AND generated_through IS NOT '$STOPPED'").forEach { saved("stop_repeating", "series_id" to it) }
+        ids("SELECT id FROM tasks WHERE title LIKE 'drops %' AND repeat_rule IS NULL AND completed_at IS NULL").forEach { saved("delete_task", "id" to it) }
+        ids("SELECT id FROM lists WHERE name LIKE 'conn %'").forEach { saved("delete_list", "id" to it) }
+        ids("SELECT id FROM habits WHERE title LIKE 'conn %' AND archived_on IS NULL AND deleted_at IS NULL").forEach { saved("archive_habit", "id" to it) }
 
         val list = saved("save_list", "name" to "conn $tag").field("id")!!
         val series = saved("add_task", "title" to "drops $tag", "list_id" to list, "repeat" to mapOf("type" to "daily"), "steps" to listOf("left eye"), "skip_if_missed" to true).field("id")!!
