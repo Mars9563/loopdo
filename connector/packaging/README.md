@@ -1,7 +1,7 @@
 # loopdo_ connector
 
 Lets Claude read your tasks, habits and stats, and (when turned on) add and change them. It can never tick
-anything and can't see the journal. Speaks MCP over HTTP at `/mcp`, behind a key.
+anything, and the journal is never synced to it (`CONNECTOR_STREAMS` in `Live.kt`; add new tables there). Speaks MCP over HTTP at `/mcp`, behind a key.
 
 ## Run it on the laptop
 

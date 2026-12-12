@@ -6,6 +6,24 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import app.loopdo.client.files.FileAnchorStore
+import app.loopdo.client.files.LinuxDeviceClocks
+import app.loopdo.client.journal.JournalActions
+import app.loopdo.client.sync.KtorUploadApi
+import app.loopdo.client.sync.LoopDoConnector
+import app.loopdo.client.sync.LoopDoSchema
+import app.loopdo.client.sync.PowerSyncDraftStore
+import app.loopdo.client.sync.PowerSyncUploadState
+import app.loopdo.client.sync.Uploader
+import app.loopdo.client.time.TrustedClock
+import app.loopdo.client.today.TodayData
+import app.loopdo.shared.day.dateResolver
+import app.loopdo.shared.day.settingsAt
+import com.powersync.DatabaseDriverFactory
+import com.powersync.PowerSyncDatabase
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import java.time.Instant
 import java.io.File
 import java.nio.file.Files
 import java.time.DayOfWeek
@@ -81,5 +99,49 @@ class LiveTest {
         tidy("archive_habit", "id" to habit)
         a.engine.write { a.engine.habits.hideHabit(UUID.fromString(habit)) }
         a.close()
+    }
+
+    @Test
+    fun `the journal is never sent to the connector, not even to its disk`() = runBlocking {
+        LiveTestUser.assumeLive()
+        val dirs = listOf("app", "conn").map { Files.createTempDirectory("loopdo-c-$it").toFile() }
+        Runtime.getRuntime().addShutdownHook(Thread { dirs.forEach { it.deleteRecursively() } })
+        val (appDir, connDir) = dirs
+        val marker = "journal-marker-" + UUID.randomUUID()
+
+        // A normal app (everything syncs) writes a journal line. It needs a signed-in session: borrow a connector's.
+        val signIn = start(Files.createTempDirectory(appDir.toPath(), "s").toFile())
+        val app = PowerSyncDatabase(DatabaseDriverFactory(), LoopDoSchema.schema, dbFilename = "app.db", dbDirectory = appDir.path)
+        val http = HttpClient(OkHttp)
+        val uploader = Uploader(KtorUploadApi(http) { signIn.auth.freshToken() }, PowerSyncDraftStore(app), PowerSyncUploadState(app), { error("refused: ${it.code}") }, Instant::now)
+        app.connect(LoopDoConnector(signIn.auth, uploader))
+        val today = TodayData(app)
+        withTimeout(90_000) { while (app.currentStatus.lastSyncedAt == null || today.versionsNow().isEmpty()) delay(300) }
+        val clocks = LinuxDeviceClocks()
+        val journal = JournalActions(
+            app, TrustedClock(clocks, FileAnchorStore(File(appDir, "anchor.json"))),
+            dateAt = { t -> dateResolver(today.versionsNow())(t) },
+            settingsAt = { t -> settingsAt(today.versionsNow(), t) },
+            userId = { UUID.fromString(LiveTestUser.userId) },
+        )
+        val date = dateResolver(today.versionsNow())(Instant.now())
+        journal.addLines(date, marker)
+        withTimeout(60_000) { while (app.get("SELECT count(*) FROM ps_crud") { it.getLong(0)!! } > 0) delay(300) }
+
+        val connector = start(connDir)
+        for (table in listOf("journal_entries", "journal_lines", "journal_photos")) {
+            assertEquals(0L, connector.engine.db.get("SELECT count(*) FROM $table") { it.getLong(0)!! }, table)
+        }
+        // The rest did arrive.
+        assertTrue(connector.engine.db.get("SELECT count(*) FROM day_settings_versions") { it.getLong(0)!! } > 0)
+        connector.close()
+        val onDisk = connDir.walk().filter { it.isFile }.any { marker in it.readBytes().toString(Charsets.ISO_8859_1) }
+        assertFalse(onDisk, "the journal text is in the connector's files")
+
+        // tidy: the test user's line
+        app.getAll("SELECT id FROM journal_lines WHERE text LIKE 'journal-marker-%' AND deleted_at IS NULL") { it.getString(0)!! }
+            .forEach { journal.deleteLine(date, it) }
+        withTimeout(60_000) { while (app.get("SELECT count(*) FROM ps_crud") { it.getLong(0)!! } > 0) delay(300) }
+        app.disconnect(); app.close(); http.close(); signIn.close()
     }
 }

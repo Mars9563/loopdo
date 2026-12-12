@@ -6,6 +6,7 @@ on:
     paths:
       - "connector/**"
       - "client/**"
+      - "powersync/**"
       - "shared/**"
       - "gradle/**"
       - "*.gradle.kts"

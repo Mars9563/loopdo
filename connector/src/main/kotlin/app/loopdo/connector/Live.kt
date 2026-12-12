@@ -20,6 +20,8 @@ import app.loopdo.client.time.KtorTimeApi
 import app.loopdo.client.time.TrustedClock
 import com.powersync.DatabaseDriverFactory
 import com.powersync.PowerSyncDatabase
+import com.powersync.sync.SyncOptions
+import com.powersync.sync.SyncStreamSubscription
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.createSupabaseClient
@@ -52,6 +54,14 @@ internal fun privateDir(dir: File): File {
         .onFailure { app.loopdo.client.log.logW("loopdo_connector", "could not change the permissions of ${dir.path}: ${it.message}") }
     return dir
 }
+
+/**
+ * What the connector syncs, by stream name (powersync/sync-config.yaml). It asks for these and nothing else, so the
+ * journal is never sent to it and is never on its disk. A new table must be added here to reach it.
+ */
+internal val CONNECTOR_STREAMS = listOf(
+    "profile", "day_settings_versions", "habits", "habit_schedules", "habit_logs", "lists", "tasks", "subtasks", "weekly_focus",
+)
 
 /** The browser sign-in comes back to this port; Supabase already allows it for the laptop app. */
 private const val CALLBACK_PORT = 36584
@@ -92,6 +102,9 @@ class Live(val dataDir: File, private val user: UUID?) {
     private val startedAt = Instant.now()
     private val confirmer by lazy { QueueConfirmer(db) }
 
+    /** Held so they stay subscribed. */
+    private var subscriptions: List<SyncStreamSubscription> = emptyList()
+
     private fun signedInAs(): UUID? = (auth.session.value as? AuthState.SignedIn)?.userId
 
     val sync = object : SyncState {
@@ -127,7 +140,9 @@ class Live(val dataDir: File, private val user: UUID?) {
         val who = checkNotNull(awaitUser()) { "not signed in. run: connector login" }
         check(who == wanted) { "the saved sign-in is for another account than LOOPDO_CONNECTOR_USER." }
         val uploader = Uploader(KtorUploadApi(http) { auth.freshToken() }, PowerSyncDraftStore(db), PowerSyncUploadState(db), confirmer::add, Instant::now)
-        db.connect(LoopDoConnector(auth, uploader))
+        // Subscribed before connecting, so the first sync already holds all of them.
+        subscriptions = CONNECTOR_STREAMS.map { db.syncStream(it).subscribe() }
+        db.connect(LoopDoConnector(auth, uploader), options = SyncOptions(includeDefaultStreams = false))
         val time = AnchorRefresher(KtorTimeApi(http) { auth.freshToken() }, anchors, clocks)
         scope.launch {
             while (isActive) {
