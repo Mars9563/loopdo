@@ -1,0 +1,7 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><pattern>%d{ISO8601} %-5level %logger{20} - %msg%n</pattern></encoder>
+  </appender>
+  <!-- INFO: the HTTP server's DEBUG lines would print request headers, and with them the key. -->
+  <root level="INFO"><appender-ref ref="STDOUT"/></root>
+</configuration>
