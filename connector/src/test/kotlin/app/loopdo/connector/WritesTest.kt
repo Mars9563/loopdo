@@ -180,4 +180,15 @@ class WritesTest {
             )
         }
     }
+
+    @Test
+    fun `a series cannot be left without a start date while the answer says saved`() = runBlocking {
+        monday().use { t ->
+            val all = writeTools(t.engine)
+            val series = all.call("add_task", "title" to "drops", "repeat" to mapOf("type" to "daily")).jsonObject.getValue("id").jsonPrimitive.content
+            val before = t.rows("SELECT count(*) FROM ps_crud")
+            assertFailsWith<Refusal> { all.call("edit_task", "id" to series, "date" to null) }
+            assertEquals(before, t.rows("SELECT count(*) FROM ps_crud"))
+        }
+    }
 }

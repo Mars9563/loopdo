@@ -96,6 +96,8 @@ internal fun taskWrites(e: Engine): List<Tool> = listOf(
             else -> null
         }
         if (wholeSeries && series == null) throw Refusal("that task doesn't repeat.")
+        // The app would keep the old start date and say nothing.
+        if (wholeSeries && a.has("date") && a.date("date") == null) throw Refusal("a repeating task keeps a start date. give a day, or stop it with stop_repeating.")
         val today = e.date()
         val date = if (a.has("date")) a.date("date") else opened.due
         if (date != null && date != opened.due && date < today) throw Refusal("pick today or a later day.")

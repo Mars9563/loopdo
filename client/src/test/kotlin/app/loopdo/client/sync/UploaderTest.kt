@@ -110,7 +110,7 @@ class UploaderTest {
         val up = Uploader(FakeApi { HttpResult(422, """{"code":"INVALID_EVIDENCE","opIndex":0}""") }, MemoryDrafts(), MemoryState(), { reports += it }) { now }
         up.upload(FakeTx(5, listOf(PendingOp("PATCH", "habit_logs", "l-1", mapOf("count" to 1L, "evidence" to "{}")))))
         up.upload(FakeTx(6, listOf(journalOp)))
-        assertEquals(listOf(SetAside("INVALID_EVIDENCE", keptDraft = false), SetAside("INVALID_EVIDENCE", keptDraft = true)), reports)
+        assertEquals(listOf(SetAside("INVALID_EVIDENCE", keptDraft = false, txId = 5), SetAside("INVALID_EVIDENCE", keptDraft = true, txId = 6)), reports)
     }
 
     @Test

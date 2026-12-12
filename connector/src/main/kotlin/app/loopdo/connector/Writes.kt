@@ -30,7 +30,10 @@ internal fun write(
             Outcome.Pending -> "not confirmed yet" to "it is queued and will be sent when the server answers. don't report it as done, and don't repeat it."
         }
         e.log.add(name, a.raw, listOfNotNull(status, message.takeIf { outcome is Outcome.Refused }).joinToString(": "), prior)
-        obj("saved" to (outcome == Outcome.Saved), "status" to status, "id" to (id as? UUID)?.toString(), "message" to message)
+        obj(
+            "saved" to (outcome == Outcome.Saved), "status" to status, "id" to (id as? UUID)?.toString(), "message" to message,
+            "refused_since_last_answer" to e.heard().ifEmpty { null },
+        )
     } catch (r: Refusal) {
         e.log.add(name, a.raw, "refused: ${r.message}", prior)
         throw r

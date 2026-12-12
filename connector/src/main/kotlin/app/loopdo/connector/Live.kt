@@ -13,7 +13,6 @@ import app.loopdo.client.sync.LoopDoConnector
 import app.loopdo.client.sync.LoopDoSchema
 import app.loopdo.client.sync.PowerSyncDraftStore
 import app.loopdo.client.sync.PowerSyncUploadState
-import app.loopdo.client.sync.SetAsideNotices
 import app.loopdo.client.sync.Uploader
 import app.loopdo.client.time.AnchorRefresher
 import app.loopdo.client.time.EvidenceFactory
@@ -91,7 +90,7 @@ class Live(val dataDir: File, private val user: UUID?) {
         PowerSyncDatabase(DatabaseDriverFactory(), LoopDoSchema.schema, dbFilename = "loopdo.db", dbDirectory = dataDir.path)
     }
     private val startedAt = Instant.now()
-    private val notices = SetAsideNotices()
+    private val confirmer by lazy { QueueConfirmer(db) }
 
     private fun signedInAs(): UUID? = (auth.session.value as? AuthState.SignedIn)?.userId
 
@@ -106,7 +105,7 @@ class Live(val dataDir: File, private val user: UUID?) {
     }
 
     val engine by lazy {
-        Engine(db, clock, EvidenceFactory(clocks, anchors), userId = ::signedInAs, sync, QueueConfirmer(db, notices), ChangeLog(File(dataDir, "changes.jsonl")))
+        Engine(db, clock, EvidenceFactory(clocks, anchors), userId = ::signedInAs, sync, confirmer, ChangeLog(File(dataDir, "changes.jsonl")))
     }
 
     /** Waits for the saved session to load. True if there is one. */
@@ -127,7 +126,7 @@ class Live(val dataDir: File, private val user: UUID?) {
         restore()
         val who = checkNotNull(awaitUser()) { "not signed in. run: connector login" }
         check(who == wanted) { "the saved sign-in is for another account than LOOPDO_CONNECTOR_USER." }
-        val uploader = Uploader(KtorUploadApi(http) { auth.freshToken() }, PowerSyncDraftStore(db), PowerSyncUploadState(db), notices::add, Instant::now)
+        val uploader = Uploader(KtorUploadApi(http) { auth.freshToken() }, PowerSyncDraftStore(db), PowerSyncUploadState(db), confirmer::add, Instant::now)
         db.connect(LoopDoConnector(auth, uploader))
         val time = AnchorRefresher(KtorTimeApi(http) { auth.freshToken() }, anchors, clocks)
         scope.launch {

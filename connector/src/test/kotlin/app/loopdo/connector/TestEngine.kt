@@ -23,6 +23,7 @@ class TestEngine(now: String = "2026-03-10T12:00:00Z", dayEnd: String = "04:00")
     var syncedAt: Instant? = this.now
     var online = true
     var notReady: String? = null
+    val late = mutableListOf<String>()
 
     val db = PowerSyncDatabase(DatabaseDriverFactory(), LoopDoSchema.schema, dbFilename = "t.db", dbDirectory = dir.path)
 
@@ -48,8 +49,9 @@ class TestEngine(now: String = "2026-03-10T12:00:00Z", dayEnd: String = "04:00")
             override fun connected() = online
         },
         confirmer = object : Confirmer {
-            override suspend fun confirm() = outcome
-            override fun takeLate(): List<String> = emptyList()
+            override suspend fun mark() = 0L
+            override suspend fun confirm(mark: Long) = outcome
+            override fun takeLate(): List<String> = late.toList().also { late.clear() }
         },
         log = log,
     )

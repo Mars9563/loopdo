@@ -10,6 +10,7 @@ import app.loopdo.shared.day.dateResolver
 import com.powersync.PowerSyncDatabase
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -53,20 +54,27 @@ class Engine(
 
     private val writing = Mutex()
 
+    /** Refusals nobody has been told about yet: logged, and put in the next answer. */
+    fun heard(): List<String> = confirmer.takeLate().onEach { log.add("late_refusal", JsonObject(emptyMap()), it, null) }
+
     suspend fun versions() = today.versionsNow().ifEmpty { throw Refusal(NOT_SYNCED) }
 
     /** The loopdo_ date now (the owner's own day end). */
     suspend fun date(): LocalDate = dateAt(clock.now().instant)
 
     /** Every answer says which day it is about and how old the data is. */
-    suspend fun envelope(data: JsonElement) = JsonObject(
-        mapOf(
-            "date" to JsonPrimitive(date().toString()),
-            "synced_at" to (sync.syncedAt()?.let { JsonPrimitive(it.toString()) } ?: JsonNull),
-            "stale" to JsonPrimitive(!sync.connected()),
-            "data" to data,
-        ),
-    )
+    suspend fun envelope(data: JsonElement): JsonObject {
+        val late = heard()
+        return JsonObject(
+            listOfNotNull(
+                "date" to JsonPrimitive(date().toString()),
+                "synced_at" to (sync.syncedAt()?.let { JsonPrimitive(it.toString()) } ?: JsonNull),
+                "stale" to JsonPrimitive(!sync.connected()),
+                ("refused_since_last_answer" to JsonArray(late.map(::JsonPrimitive))).takeIf { late.isNotEmpty() },
+                "data" to data,
+            ).toMap(),
+        )
+    }
 
     /** What opening the app does: today's copies of repeating tasks and "skip if missed" stamps. */
     suspend fun housekeeping() {
@@ -80,7 +88,7 @@ class Engine(
      */
     suspend fun <T> write(block: suspend () -> T): Pair<T, Outcome> = writing.withLock {
         if (!sync.ready()) throw Refusal(sync.notReady())
-        confirmer.takeLate().forEach { log.add("late_refusal", JsonObject(emptyMap()), it, null) }
+        val mark = confirmer.mark()
         val value = try {
             block()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -90,6 +98,6 @@ class Engine(
         } catch (e: IllegalStateException) {
             throw Refusal(e.message ?: "that isn't allowed.")
         }
-        value to confirmer.confirm()
+        value to confirmer.confirm(mark)
     }
 }

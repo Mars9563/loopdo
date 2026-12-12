@@ -1,6 +1,6 @@
 package app.loopdo.connector
 
-import app.loopdo.client.sync.SetAsideNotices
+import app.loopdo.client.sync.SetAside
 import app.loopdo.client.sync.message
 import com.powersync.PowerSyncDatabase
 import kotlinx.coroutines.delay
@@ -17,36 +17,53 @@ sealed interface Outcome {
 }
 
 interface Confirmer {
-    /** Waits for the queued change to reach the server and says what it answered. */
-    suspend fun confirm(): Outcome
-    /** Refusals that arrived after their write had already answered "not confirmed yet". */
+    /** Taken before a write: it tells that write's transactions apart from all others. */
+    suspend fun mark(): Long
+
+    /** Waits for the transactions made since [mark] to reach the server and says what it answered for THEM. */
+    suspend fun confirm(mark: Long): Outcome
+
+    /** Refusals of anything else (an earlier "not confirmed yet" change, housekeeping), each heard once. */
     fun takeLate(): List<String>
 }
 
-/** The upload queue is drained by PowerSync; a refusal shows up in [notices] (the app's own set-aside path). */
+/**
+ * The upload queue is drained by PowerSync, one transaction at a time; a refusal arrives through [add] with the
+ * number of the transaction it undid. PowerSync numbers transactions in order (`ps_tx.next_tx`).
+ */
 class QueueConfirmer(
     private val db: PowerSyncDatabase,
-    private val notices: SetAsideNotices,
     private val timeout: Duration = 20.seconds,
 ) : Confirmer {
-    override suspend fun confirm(): Outcome {
+    private val refusals = mutableListOf<SetAside>()
+
+    fun add(n: SetAside) {
+        synchronized(refusals) { refusals += n }
+    }
+
+    private fun take(which: (SetAside) -> Boolean): List<String> = synchronized(refusals) {
+        val found = refusals.filter(which)
+        refusals.removeAll(found)
+        found.map { it.message() }
+    }
+
+    override suspend fun mark(): Long = db.get("SELECT next_tx FROM ps_tx WHERE id = 1") { it.getLong(0)!! }
+
+    override suspend fun confirm(mark: Long): Outcome {
+        val end = mark()
         val drained = withTimeoutOrNull(timeout) {
-            while (db.get("SELECT count(*) FROM ps_crud") { it.getLong(0)!! } > 0) delay(200.milliseconds)
+            while (db.get("SELECT count(*) FROM ps_crud WHERE tx_id >= ? AND tx_id < ?", listOf(mark, end)) { it.getLong(0)!! } > 0) delay(200.milliseconds)
             true
         } ?: false
-        // The uploader empties the queue just before it posts the notice: give that line time to run.
+        // The uploader empties the queue just before it reports the refusal: give that a moment.
         delay(250.milliseconds)
-        val refused = takeLate()
+        val mine = take { n -> n.txId.let { it != null && it >= mark && it < end } }
         return when {
-            refused.isNotEmpty() -> Outcome.Refused(refused.joinToString(" "))
+            mine.isNotEmpty() -> Outcome.Refused(mine.distinct().joinToString(" "))
             drained -> Outcome.Saved
             else -> Outcome.Pending
         }
     }
 
-    override fun takeLate(): List<String> {
-        val list = notices.pending.value
-        notices.consume(list)
-        return list.map { it.message() }
-    }
+    override fun takeLate(): List<String> = take { true }
 }

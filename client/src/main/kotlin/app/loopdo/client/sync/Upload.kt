@@ -139,8 +139,8 @@ object OpMapper {
  * applied → complete; 422 → keep typed text as drafts, then complete (discard);
  * 503/network → retry; 500 → retry, and after 24 h set it aside like a refusal.
  */
-/** A transaction the server refused and the phone undid; [keptDraft] = typed text was saved as a draft. */
-data class SetAside(val code: String, val keptDraft: Boolean)
+/** A transaction the server refused and the phone undid; [keptDraft] = typed text was saved as a draft, [txId] = which one. */
+data class SetAside(val code: String, val keptDraft: Boolean, val txId: Int? = null)
 
 /** What the snackbar says (spec: plain-language explanation of a rejected upload). */
 fun SetAside.message(): String {
@@ -207,7 +207,7 @@ class Uploader(
         drafts.save("transaction", OpMapper.batch(tx).toString(), reason)
         state.clear(tx.id)
         tx.complete() // the next sync checkpoint then restores the server's version locally
-        onSetAside(SetAside(reason, kept))
+        onSetAside(SetAside(reason, kept, tx.id))
     }
 
     companion object {

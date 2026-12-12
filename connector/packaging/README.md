@@ -44,8 +44,8 @@ Order matters: pushing `main` makes CI build the image and Argo CD apply `k8s/`,
 3. Push `main`. This also rebuilds and redeploys the API, because shared build files changed.
 4. Make the new GHCR package `loopdo-connector` public (first push creates it private; the image holds no secrets).
    The pod now starts, says "not signed in" and restarts. That is expected.
-5. Copy `session.json` from the laptop folder into the pod's volume, then `chown 10001:10001`, `chmod 600`, and delete
-   the pod. The volume's path:
+5. Copy `session.json` from the laptop folder into the **`state/`** folder of the pod's volume (the pod made it),
+   then `chown 10001:10001`, `chmod 600`, and delete the pod. The volume's path:
    `sudo k3s kubectl get pv -o custom-columns=CLAIM:.spec.claimRef.name,LOCAL:.spec.local.path,HOST:.spec.hostPath.path`.
    Then delete the laptop folder and every copy of the file: one session must have one holder.
 6. Check inside the server: `curl -s localhost:30085/health` gives `ok`.
@@ -61,12 +61,18 @@ Order matters: pushing `main` makes CI build the image and Argo CD apply `k8s/`,
    ```
 8. Check from the laptop: `curl -s -o /dev/null -w '%{http_code}' -X POST https://loopdo.mrsdev.in/mcp` gives
    **403** (your address isn't Anthropic's). 401 would mean the address filter is not working.
-9. claude.ai → Settings → Connectors → add custom connector, URL `https://loopdo.mrsdev.in/mcp`, header
-   `Authorization: Bearer <key>`. Set the delete, stop and archive tools to "needs approval".
+9. claude.ai → Settings → Connectors → Add → Add custom connector. URL `https://loopdo.mrsdev.in/mcp`,
+   **Continue**, then whichever the dialog offers:
+   - **API key**, sent as `Authorization: Bearer`: paste the key alone.
+   - **No sign-in** plus **Request headers** (maybe under **Advanced**): header `authorization`, value `Bearer <key>`,
+     with the word `Bearer` and the space typed by you; the value is sent exactly as typed.
+
+   Click **Add**, then set the delete, stop and archive tools to "needs approval".
 10. Read-only for a few days. Then `LOOPDO_CONNECTOR_WRITE=true` in the env file, recreate the secret, restart.
 
 Record each step in the server knowledge base.
 
-**Off:** remove the connector in claude.ai; or change the key (edit the env file, recreate the secret, restart);
+**Off:** remove the connector in claude.ai; or change the key (edit the env file, recreate the secret, restart, and then **remove the connector in claude.ai and
+add it again**: its key cannot be edited);
 or remove the Traefik router; or `replicas: 0` in `k8s/connector.yaml`.
 **Undo:** remove the router, `k8s/connector.yaml`, the secret and the volume, `/etc/loopdo/connector.env`.
