@@ -73,4 +73,16 @@ class EngineTest {
             assertEquals(1, ChangeLog(file).recent(1).size)
         }
     }
+
+    @Test
+    fun `when it cannot act it says why, not always that it is syncing`() = kotlinx.coroutines.runBlocking {
+        TestEngine().use { t ->
+            t.syncedAt = null
+            t.notReady = "signed out. sign it in again."
+            for ((tool, args) in listOf("get_today" to emptyArray<Pair<String, Any?>>(), "add_task" to arrayOf<Pair<String, Any?>>("title" to "x"))) {
+                val r = kotlin.test.assertFailsWith<Refusal> { tools(t.engine, write = true).call(tool, *args) }
+                kotlin.test.assertEquals("signed out. sign it in again.", r.message, tool)
+            }
+        }
+    }
 }

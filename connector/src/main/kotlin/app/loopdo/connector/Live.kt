@@ -98,6 +98,9 @@ class Live(val dataDir: File, private val user: UUID?) {
     val sync = object : SyncState {
         override fun syncedAt(): Instant? = db.currentStatus.lastSyncedAt?.let { Instant.ofEpochMilli(it.toEpochMilliseconds()) }
         override fun connected() = db.currentStatus.connected
+        // Signed out (the session was revoked, say) never fixes itself by waiting.
+        override fun notReady() = if (user != null && signedInAs() == user) super.notReady()
+        else "the connector is signed out of loopdo_, so nothing can be read or changed. it needs signing in again where it runs."
         // A sync stored by an earlier run doesn't count: the copy may be days old until this one finishes.
         override fun ready() = user != null && signedInAs() == user && syncedAt()?.let { it >= startedAt } == true
     }

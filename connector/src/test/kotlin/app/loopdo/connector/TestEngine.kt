@@ -22,6 +22,7 @@ class TestEngine(now: String = "2026-03-10T12:00:00Z", dayEnd: String = "04:00")
     var outcome: Outcome = Outcome.Saved
     var syncedAt: Instant? = this.now
     var online = true
+    var notReady: String? = null
 
     val db = PowerSyncDatabase(DatabaseDriverFactory(), LoopDoSchema.schema, dbFilename = "t.db", dbDirectory = dir.path)
 
@@ -42,6 +43,7 @@ class TestEngine(now: String = "2026-03-10T12:00:00Z", dayEnd: String = "04:00")
         db, TrustedClock(clocks, anchors), EvidenceFactory(clocks, anchors), userId = { user },
         sync = object : SyncState {
             override fun ready() = syncedAt != null
+            override fun notReady() = notReady ?: super.notReady()
             override fun syncedAt() = syncedAt
             override fun connected() = online
         },

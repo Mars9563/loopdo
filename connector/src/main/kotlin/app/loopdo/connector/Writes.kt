@@ -19,6 +19,7 @@ internal fun write(
 ) = Tool(name, description, params, required, readOnly = false, destructive = destructive) { a ->
     var prior: JsonElement? = null
     try {
+        if (!e.sync.ready()) throw Refusal(e.sync.notReady())
         e.versions()
         e.housekeeping()
         prior = before(a)

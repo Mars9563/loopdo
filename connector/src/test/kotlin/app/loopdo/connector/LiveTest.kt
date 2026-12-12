@@ -63,6 +63,7 @@ class LiveTest {
         val other = Live(dirA, UUID.randomUUID())
         assertFailsWith<IllegalStateException> { other.start() }
         assertFalse(other.sync.ready())
+        assertTrue("signed out" in other.sync.notReady())
         other.close()
         a = start(dirA)
         val again = tools(a.engine, write = true)

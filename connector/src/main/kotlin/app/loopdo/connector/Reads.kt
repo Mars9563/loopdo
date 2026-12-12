@@ -64,7 +64,7 @@ fun readTools(e: Engine): List<Tool> = listOf(
 
 private fun read(e: Engine, name: String, description: String, params: Map<String, kotlinx.serialization.json.JsonObject> = emptyMap(), body: suspend (Args) -> JsonElement) =
     Tool(name, description, params, emptyList(), readOnly = true, destructive = false) { a ->
-        if (!e.sync.ready()) throw Refusal("loopdo_ hasn't finished syncing yet. try again in a moment.")
+        if (!e.sync.ready()) throw Refusal(e.sync.notReady())
         e.versions()
         e.housekeeping()
         e.envelope(body(a))

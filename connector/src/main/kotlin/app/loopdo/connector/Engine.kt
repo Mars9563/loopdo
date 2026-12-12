@@ -26,7 +26,11 @@ interface SyncState {
     fun ready(): Boolean
     fun syncedAt(): Instant?
     fun connected(): Boolean
+    /** What Claude is told while [ready] is false. */
+    fun notReady(): String = NOT_SYNCED
 }
+
+private const val NOT_SYNCED = "loopdo_ hasn't finished syncing yet. try again in a moment."
 
 /**
  * loopdo_ without a screen: the apps' own actions on the connector's copy of the data. It deliberately has no
@@ -49,7 +53,7 @@ class Engine(
 
     private val writing = Mutex()
 
-    suspend fun versions() = today.versionsNow().ifEmpty { throw Refusal("loopdo_ hasn't finished syncing yet. try again in a moment.") }
+    suspend fun versions() = today.versionsNow().ifEmpty { throw Refusal(NOT_SYNCED) }
 
     /** The loopdo_ date now (the owner's own day end). */
     suspend fun date(): LocalDate = dateAt(clock.now().instant)
@@ -75,7 +79,7 @@ class Engine(
      * answer. A rule of the app that says no becomes a [Refusal] with nothing written.
      */
     suspend fun <T> write(block: suspend () -> T): Pair<T, Outcome> = writing.withLock {
-        if (!sync.ready()) throw Refusal("loopdo_ hasn't finished syncing yet. try again in a moment.")
+        if (!sync.ready()) throw Refusal(sync.notReady())
         confirmer.takeLate().forEach { log.add("late_refusal", JsonObject(emptyMap()), it, null) }
         val value = try {
             block()
