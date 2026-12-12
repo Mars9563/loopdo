@@ -1,5 +1,6 @@
 package app.loopdo.desktop.store
 
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.client.log.logW
 import app.loopdo.client.popup.PopupDrafts
 import app.loopdo.client.sync.accountTag

@@ -2,7 +2,7 @@ package app.loopdo.desktop
 
 import app.loopdo.desktop.lock.PinLock
 import app.loopdo.desktop.lock.Unlock
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import java.io.File
 import java.nio.file.Files
 import java.time.Duration

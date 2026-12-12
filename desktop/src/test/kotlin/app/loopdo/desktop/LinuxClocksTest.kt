@@ -1,6 +1,6 @@
 package app.loopdo.desktop
 
-import app.loopdo.desktop.time.LinuxDeviceClocks
+import app.loopdo.client.files.LinuxDeviceClocks
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

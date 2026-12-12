@@ -8,7 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.desktop.lock.PinLock
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.desktop.ui.LockedScreen
 import app.loopdo.desktop.ui.LoopDoTheme
 import java.io.File

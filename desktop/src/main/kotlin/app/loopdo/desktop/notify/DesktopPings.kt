@@ -89,7 +89,7 @@ class DesktopPings(
      * never write presence). Its device id is made once and kept in dataDir/presence.json.
      */
     private val presence: app.loopdo.desktop.presence.LaptopPresence? = session?.let { conn ->
-        val kv = app.loopdo.desktop.store.FileKeyValue(java.io.File(g.dataDir, "presence.json"))
+        val kv = app.loopdo.client.files.FileKeyValue(java.io.File(g.dataDir, "presence.json"))
         val device = kv.getString("device_id")?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() }
             ?: java.util.UUID.randomUUID().also { kv.putString("device_id", it.toString()) }
         val actions = app.loopdo.client.presence.PresenceActions(g.sync.db, { (g.auth.session.value as? AuthState.SignedIn)?.userId }, device)

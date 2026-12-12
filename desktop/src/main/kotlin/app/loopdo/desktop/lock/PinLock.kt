@@ -1,6 +1,6 @@
 package app.loopdo.desktop.lock
 
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.MessageDigest

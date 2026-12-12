@@ -1,6 +1,6 @@
 package app.loopdo.desktop
 
-import app.loopdo.desktop.auth.FileSessionManager
+import app.loopdo.client.files.FileSessionManager
 import io.github.jan.supabase.auth.user.UserSession
 import kotlinx.coroutines.runBlocking
 import java.io.File

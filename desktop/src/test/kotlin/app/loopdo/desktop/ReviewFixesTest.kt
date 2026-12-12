@@ -6,7 +6,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.client.time.SignedAnchor
 import app.loopdo.desktop.shell.SingleInstance
-import app.loopdo.desktop.store.FileAnchorStore
+import app.loopdo.client.files.FileAnchorStore
 import app.loopdo.desktop.ui.BlockedScreen
 import app.loopdo.desktop.ui.LoopDoTheme
 import app.loopdo.shared.time.TimeAnchor

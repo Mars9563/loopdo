@@ -9,7 +9,7 @@ import app.loopdo.desktop.notify.DbusNotifier
 import app.loopdo.desktop.notify.FileReminderStore
 import app.loopdo.desktop.notify.NotifyApi
 import app.loopdo.desktop.notify.TimerAlarms
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.shared.remind.Ping
 import app.loopdo.shared.remind.Reminder
 import app.loopdo.shared.remind.ReminderKind

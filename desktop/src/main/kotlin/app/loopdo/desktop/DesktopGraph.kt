@@ -14,10 +14,10 @@ import app.loopdo.client.time.TrustedClock
 import app.loopdo.client.today.Actions
 import app.loopdo.client.today.TodayData
 import app.loopdo.client.today.TodayViewModel
-import app.loopdo.desktop.auth.FileSessionManager
-import app.loopdo.desktop.store.FileAnchorStore
+import app.loopdo.client.files.FileSessionManager
+import app.loopdo.client.files.FileAnchorStore
 import app.loopdo.desktop.sync.DesktopSync
-import app.loopdo.desktop.time.LinuxDeviceClocks
+import app.loopdo.client.files.LinuxDeviceClocks
 import app.loopdo.shared.day.dateResolver
 import app.loopdo.shared.day.settingsAt
 import io.github.jan.supabase.auth.Auth
@@ -118,7 +118,7 @@ class DesktopGraph(val dataDir: File) {
         sync.db, userId = { userId()?.toString() }, today = { dateResolver(todayData.versionsNow())(trustedClock.now().instant) }, evidence = evidence,
     )
     /** Laptop reminder state (D6 reads it): opening the review on a Sunday marks that Sunday as reviewed (phone parity). */
-    val reminderKeys = app.loopdo.desktop.store.FileKeyValue(File(dataDir, "reminders.json"))
+    val reminderKeys = app.loopdo.client.files.FileKeyValue(File(dataDir, "reminders.json"))
 
     /** The pings (set by Main once made): ~/settings switches them, and hands them back on sign-out. */
     @Volatile var pings: app.loopdo.desktop.notify.DesktopPings? = null
@@ -138,7 +138,7 @@ class DesktopGraph(val dataDir: File) {
             )
         }.map { it.firstOrNull() },
         versions = todayData.versionsFlow(),
-        waiting = app.loopdo.client.settings.DataSafety(sync.db, app.loopdo.desktop.store.FileKeyValue(File(dataDir, "data.json"))) { trustedClock.now().instant }.waiting(),
+        waiting = app.loopdo.client.settings.DataSafety(sync.db, app.loopdo.client.files.FileKeyValue(File(dataDir, "data.json"))) { trustedClock.now().instant }.waiting(),
         db = sync.db,
         daySettings = app.loopdo.client.onboarding.KtorSettingsApi(http, token),
         account = app.loopdo.client.settings.KtorAccountApi(http, token),
@@ -149,7 +149,7 @@ class DesktopGraph(val dataDir: File) {
     )
 
     /** The laptop's light pin lock (owner, 2026-11-19; off by default). */
-    val pinLock = app.loopdo.desktop.lock.PinLock(app.loopdo.desktop.store.FileKeyValue(File(dataDir, "lock.json")))
+    val pinLock = app.loopdo.desktop.lock.PinLock(app.loopdo.client.files.FileKeyValue(File(dataDir, "lock.json")))
 
     /** Set by the pings (D6): the review was just opened, so its Sunday ping can go away. */
     @Volatile var onReviewOpened: () -> Unit = {}

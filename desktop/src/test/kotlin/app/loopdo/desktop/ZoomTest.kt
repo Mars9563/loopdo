@@ -1,6 +1,6 @@
 package app.loopdo.desktop
 
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.desktop.ui.UiZoom
 import app.loopdo.desktop.ui.zoomFor
 import java.io.File

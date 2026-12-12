@@ -13,7 +13,7 @@ import app.loopdo.client.sync.PowerSyncSessionDb
 import app.loopdo.client.sync.SessionSync
 import app.loopdo.client.sync.Uploader
 import app.loopdo.client.time.AnchorRefresher
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import com.powersync.DatabaseDriverFactory
 import com.powersync.PowerSyncDatabase
 import io.ktor.client.HttpClient

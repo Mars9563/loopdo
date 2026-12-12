@@ -1,8 +1,8 @@
 package app.loopdo.desktop
 
 import app.loopdo.client.time.SignedAnchor
-import app.loopdo.desktop.store.FileAnchorStore
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileAnchorStore
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.shared.time.TimeAnchor
 import java.io.File
 import java.nio.file.Files

@@ -11,7 +11,7 @@ import app.loopdo.client.notify.Shown
 import app.loopdo.client.notify.decodeReminder
 import app.loopdo.client.notify.encodeReminder
 import app.loopdo.client.notify.keepShownFrom
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.shared.remind.Reminder
 import app.loopdo.shared.remind.ReminderKind
 import kotlinx.coroutines.CoroutineScope

@@ -1,4 +1,4 @@
-package app.loopdo.desktop.auth
+package app.loopdo.client.files
 
 import io.github.jan.supabase.auth.SessionManager
 import io.github.jan.supabase.auth.user.UserSession

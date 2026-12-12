@@ -1,4 +1,4 @@
-package app.loopdo.desktop.store
+package app.loopdo.client.files
 
 import app.loopdo.client.store.KeyValueStore
 import app.loopdo.client.time.AnchorStore

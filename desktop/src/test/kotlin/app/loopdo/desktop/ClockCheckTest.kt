@@ -3,7 +3,7 @@ package app.loopdo.desktop
 import app.loopdo.client.time.AnchorStore
 import app.loopdo.client.time.SignedAnchor
 import app.loopdo.client.time.TrustedClock
-import app.loopdo.desktop.time.LinuxDeviceClocks
+import app.loopdo.client.files.LinuxDeviceClocks
 import app.loopdo.shared.day.DaySettings
 import app.loopdo.shared.day.loopDoDate
 import app.loopdo.shared.time.TimeAnchor

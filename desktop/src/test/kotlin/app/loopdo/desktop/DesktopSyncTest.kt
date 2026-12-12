@@ -4,7 +4,7 @@ import app.loopdo.client.auth.AuthBackend
 import app.loopdo.client.auth.AuthRepository
 import app.loopdo.client.auth.BackendStatus
 import app.loopdo.client.sync.hasUnsyncedWork
-import app.loopdo.desktop.store.FileKeyValue
+import app.loopdo.client.files.FileKeyValue
 import app.loopdo.desktop.sync.DesktopSync
 import app.loopdo.desktop.sync.openDatabase
 import kotlinx.coroutines.CoroutineScope
