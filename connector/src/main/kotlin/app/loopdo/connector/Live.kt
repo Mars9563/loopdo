@@ -50,7 +50,7 @@ internal fun privateDir(dir: File): File {
     dir.mkdirs()
     // A volume on the server may not be ours to re-permission; its own mount settings keep others out there.
     runCatching { Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------")) }
-        .onFailure { app.loopdo.client.log.logE("loopdo_connector", "could not make ${dir.path} private", it) }
+        .onFailure { app.loopdo.client.log.logW("loopdo_connector", "could not change the permissions of ${dir.path}: ${it.message}") }
     return dir
 }
 

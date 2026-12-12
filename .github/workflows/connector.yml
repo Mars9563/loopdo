@@ -1,0 +1,73 @@
+name: connector
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "connector/**"
+      - "client/**"
+      - "shared/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - ".github/workflows/connector.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: deploy-connector
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mars9563/loopdo-connector
+
+jobs:
+  test-build-deploy:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Test and build
+        run: ./gradlew :connector:test :connector:installDist --console=plain
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: connector/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+      - name: Bump the image tag in k8s/connector.yaml
+        run: |
+          set -eu
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+            sed -i -E "s#(image: ghcr\.io/mars9563/loopdo-connector:).*#\1${GITHUB_SHA}#" k8s/connector.yaml
+            git add k8s/connector.yaml
+            if git diff --cached --quiet; then
+              echo "already at ${GITHUB_SHA}"; exit 0
+            fi
+            git commit --quiet -m "cd: deploy loopdo-connector @ ${GITHUB_SHA} [skip ci]"
+            if git push origin HEAD:main; then
+              echo "deployed loopdo-connector @ ${GITHUB_SHA}"; exit 0
+            fi
+            echo "push race on attempt ${attempt}; retrying"; sleep $(( (RANDOM % 4) + 1 ))
+          done
+          echo "could not push the bump after 5 attempts"; exit 1
