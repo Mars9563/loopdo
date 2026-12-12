@@ -49,16 +49,9 @@ Order matters: pushing `main` makes CI build the image and Argo CD apply `k8s/`,
    `sudo k3s kubectl get pv -o custom-columns=CLAIM:.spec.claimRef.name,LOCAL:.spec.local.path,HOST:.spec.hostPath.path`.
    Then delete the laptop folder and every copy of the file: one session must have one holder.
 6. Check inside the server: `curl -s localhost:30085/health` gives `ok`.
-7. Traefik: in `/data/coolify/proxy/dynamic/loopdo.yaml` add a router for ``Host(`loopdo.mrsdev.in`) && Path(`/mcp`)``
-   with a higher priority than the API's router, the same entry point and certificate resolver as that one,
-   a service pointing at port 30085, and this middleware (Anthropic's addresses only; check the current list at
-   platform.claude.com/docs/en/api/ip-addresses):
-   ```yaml
-   middlewares:
-     anthropic-only:
-       ipAllowList:
-         sourceRange: [160.79.104.0/21, 153.61.208.0/20]
-   ```
+7. Traefik: copy `deploy/traefik/loopdo.yaml` over `/data/coolify/proxy/dynamic/loopdo.yaml` (keep a copy of the old
+   one). It adds the `/mcp` router, open to Anthropic's addresses only (check the current list at
+   platform.claude.com/docs/en/api/ip-addresses).
 8. Check from the laptop: `curl -s -o /dev/null -w '%{http_code}' -X POST https://loopdo.mrsdev.in/mcp` gives
    **403** (your address isn't Anthropic's). 401 would mean the address filter is not working.
 9. claude.ai → Settings → Connectors → Add → Add custom connector. URL `https://loopdo.mrsdev.in/mcp`,

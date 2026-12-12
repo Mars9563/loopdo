@@ -4,6 +4,11 @@ http:
     loopdo-redirect-to-https:
       redirectScheme:
         scheme: https
+    # Anthropic's outbound addresses: platform.claude.com/docs/en/api/ip-addresses. Claude.ai connectors come from
+    # these. It narrows who can try; the connector's key is what actually locks the door.
+    loopdo-anthropic-only:
+      ipAllowList:
+        sourceRange: [160.79.104.0/21, 153.61.208.0/20]
   routers:
     loopdo-api-http:
       entryPoints: [http]
@@ -16,7 +21,20 @@ http:
       service: loopdo-api
       tls:
         certResolver: letsencrypt
+    # The Claude connector: only this exact path, ahead of the API's router for the same host.
+    loopdo-mcp-https:
+      entryPoints: [https]
+      rule: Host(`loopdo.mrsdev.in`) && Path(`/mcp`)
+      priority: 1000
+      middlewares: [loopdo-anthropic-only]
+      service: loopdo-connector
+      tls:
+        certResolver: letsencrypt
   services:
+    loopdo-connector:
+      loadBalancer:
+        servers:
+          - url: 'http://host.docker.internal:30085'
     loopdo-api:
       loadBalancer:
         servers:
