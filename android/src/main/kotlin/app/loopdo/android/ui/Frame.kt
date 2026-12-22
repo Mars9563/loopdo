@@ -126,7 +126,7 @@ fun Page(
             )
             val up by animateDpAsState(if (say != null) 66.dp else 0.dp, label = "add key")
             if (add != null) AddKey(add, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 18.dp + up), onAdd)
-            say?.let { s -> Tell(s.text.sentence(), Modifier.align(Alignment.BottomCenter).padding(13.dp), s.bad, s.undo?.let { "Undo" }) { s.undo?.invoke() } }
+            say?.let { s -> Tell(if (s.undo == null) s.text.sentence() else s.text, Modifier.align(Alignment.BottomCenter).padding(13.dp), s.bad, s.undo?.let { "Undo" }) { s.undo?.invoke() } }
         }
         foot?.let { Box(Modifier.fillMaxWidth().plate().padding(horizontal = 13.dp, vertical = 11.dp)) { it() } }
     }

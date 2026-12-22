@@ -1,5 +1,9 @@
 package app.loopdo.screens
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -144,6 +148,8 @@ fun TaskEditor(
     var step by rememberSaveable(id) { mutableStateOf("") }
     var newList by rememberSaveable(id) { mutableStateOf<String?>(null) }
     var error by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    /** Saved without a title: said right under it, where it is missing. */
+    var untitled by rememberSaveable(id) { mutableIntStateOf(0) }
     var asking by rememberSaveable(id) { mutableStateOf(false) }
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     var pickDate by rememberSaveable(id) { mutableStateOf(false) }
@@ -166,7 +172,6 @@ fun TaskEditor(
     var stepBusy by remember { mutableStateOf(false) }
     fun save(s: SaveScope) {
         if (saving) return
-        if (title.isBlank()) { error = "why don't you give the task a title."; return }
         // "Every few days" counts from the task's own day unless nothing about it was touched.
         val r = if (rule is RepeatRule.EveryNDays && (rule != firstRule || due != firstDue)) rule.copy(anchor = due ?: today) else rule
         val d = TaskDraft(title.trim(), notes.trim().ifEmpty { null }, due, time, listId?.let(UUID::fromString), r, skipIfMissed = skip && r != null)
@@ -174,7 +179,6 @@ fun TaskEditor(
         val failed = { e: String -> saving = false; error = e }
         if (detail == null) ui.saveNew(d, onClose, failed) else ui.save(detail.id, detail.templateId ?: detail.id.takeIf { detail.isTemplate }, d, s, onClose, failed)
     }
-    val submit = { if (scope == SaveScope.ASK) asking = true else save(scope) }
     fun makeList() {
         val name = newList?.trim().orEmpty()
         if (name.isEmpty() || listBusy) return
@@ -182,11 +186,31 @@ fun TaskEditor(
         ui.newList(name, { made -> listBusy = false; newList = null; listId = made; error = null }) { listBusy = false; error = it }
     }
     val focus = remember { FocusRequester() }
+    var adding by remember { mutableStateOf(false) }
+    /** Saves; a list name or checklist item that was typed but not added yet goes in first, so nothing typed is dropped. */
+    fun submit() {
+        if (saving || adding || listBusy || stepBusy) return
+        if (title.isBlank()) { untitled++; runCatching { focus.requestFocus() }; return }
+        val failed = { e: String -> adding = false; error = e }
+        val list = newList?.trim().orEmpty()
+        when {
+            list.isNotEmpty() -> { adding = true; ui.newList(list, { made -> adding = false; newList = null; listId = made; submit() }, failed) }
+            detail != null && step.isNotBlank() -> { adding = true; ui.addStep(detail.id, step.trim(), { adding = false; step = ""; submit() }, failed) }
+            scope == SaveScope.ASK -> asking = true
+            else -> save(scope)
+        }
+    }
     if (detail == null) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Field("Task") {
-        Well(title, { title = it; error = null }, "What needs doing?", field = Modifier.focusRequester(focus), lines = 1, label = "Task",
-            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = submit)
+        Well(title, { title = it; error = null; untitled = 0 }, "What needs doing?", field = Modifier.focusRequester(focus), lines = 1, label = "Task",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = ::submit)
+        if (untitled > 0) {
+            // Each try brings it into sight: Save is at the other end of the editor.
+            val sight = remember { BringIntoViewRequester() }
+            LaunchedEffect(untitled) { withFrameNanos { }; sight.bringIntoView() }
+            Note("Why don't you give the task a title.", Modifier.bringIntoViewRequester(sight).padding(top = 8.dp), Look.hot)
+        }
     }
     Field("When") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,7 +269,7 @@ fun TaskEditor(
         }
         Spacer(Modifier.weight(1f))
         if (series != null && detail?.isTemplate == false) Key("Stop repeating", kind = Kind.TEXT) { ui.stopRepeating(series, onClose) }
-        Key(if (detail == null) "Add" else "Save", kind = Kind.PALE, enabled = !saving, onClick = submit)
+        Key(if (detail == null) "Add" else "Save", kind = Kind.PALE, enabled = !saving && !adding, onClick = ::submit)
     }
 
     if (asking) Sheet("Change which ones?", { asking = false }) {

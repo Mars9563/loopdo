@@ -1,5 +1,7 @@
 package app.loopdo.screens
 
+import androidx.compose.foundation.layout.Column
+import app.loopdo.look.LocalNarrow
 import app.loopdo.look.Steady
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -175,9 +177,15 @@ private fun Movable(habits: List<HabitLine>, open: String?, onOpen: (String) -> 
                 .heightIn(min = 54.dp).padding(horizontal = if (lifted) 10.dp else 0.dp),
             Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
         ) {
-            Txt(h.title, Modifier.weight(1f).padding(vertical = 6.dp), color = if (h.id == open) Look.lit else Look.ink, maxLines = 3)
-            Lamps(h.strip.map(::lamp))
-            Txt(h.streak.toString(), Modifier.width(STREAK), type.small.copy(fontWeight = FontWeight.SemiBold), align = TextAlign.End, maxLines = 1)
+            val name = @Composable { m: Modifier -> Txt(h.title, m, color = if (h.id == open) Look.lit else Look.ink, maxLines = 3) }
+            val week = @Composable {
+                Lamps(h.strip.map(::lamp))
+                Txt(h.streak.toString(), Modifier.width(STREAK), type.small.copy(fontWeight = FontWeight.SemiBold), align = TextAlign.End, maxLines = 1)
+            }
+            if (LocalNarrow.current) Column(Modifier.weight(1f).padding(vertical = 9.dp), Arrangement.spacedBy(5.dp)) {
+                name(Modifier)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(13.dp, Alignment.End), Alignment.CenterVertically) { week() }
+            } else { name(Modifier.weight(1f).padding(vertical = 6.dp)); week() }
         }
     } }
 }

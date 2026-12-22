@@ -63,9 +63,9 @@ class D5FixesTest {
         for ((undo, ms) in listOf(null to 4_000L, {} to 7_000L)) runComposeUiTest {
             var gone = false
             mainClock.autoAdvance = false
-            setContent { LoopDoTheme { Box { Message(Said("pick at most 2.", 1, undo = undo) { gone = true }) } } }
+            setContent { LoopDoTheme { Box { Message(Said("iPad case done", 1, undo = undo) { gone = true }) } } }
             mainClock.advanceTimeBy(ms - 500)
-            onNodeWithText("Pick at most 2.").assertExists()
+            onNodeWithText(if (undo == null) "IPad case done" else "iPad case done").assertExists()
             assertTrue(!gone)
             mainClock.advanceTimeBy(1_000)
             assertTrue(gone)

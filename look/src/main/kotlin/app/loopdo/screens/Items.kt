@@ -1,5 +1,7 @@
 package app.loopdo.screens
 
+import androidx.compose.foundation.layout.Column
+import app.loopdo.look.LocalNarrow
 import app.loopdo.look.rightClick
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -77,6 +79,8 @@ fun TaskLine(
 ) = Row(modifier.fillMaxWidth().groove(!first).heightIn(min = 52.dp), Arrangement.Start, Alignment.CenterVertically) {
     if (series) Box(Modifier.size(46.dp, 48.dp), Alignment.CenterStart) { Icon(Icons.repeat, Look.dim, Modifier.padding(start = 3.dp), 20.dp, "Repeats") }
     else Socket(t.done, late, t.title, onTick = onTick)
+    val narrow = LocalNarrow.current
+    val details = @Composable { m: Modifier, align: TextAlign -> if (meta.isNotEmpty()) Txt(meta, m, type.meta, if (late) Look.hot else Look.dim, align, 3) }
     Row(
         Modifier.weight(1f).heightIn(min = 52.dp).rightClick(onHold).combinedClickable(
             remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = onOpen,
@@ -86,8 +90,11 @@ fun TaskLine(
     ) {
         Row(Modifier.weight(1f).padding(vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             if (t.focus) FocusLamp()
-            Txt(t.title, Modifier.weight(1f), color = if (t.done) Look.dim else if (open) Look.lit else Look.ink, maxLines = 4)
+            Column(Modifier.weight(1f)) {
+                Txt(t.title, color = if (t.done) Look.dim else if (open) Look.lit else Look.ink, maxLines = 4)
+                if (narrow) details(Modifier, TextAlign.Start)
+            }
         }
-        if (meta.isNotEmpty()) Txt(meta, Modifier.widthIn(max = 168.dp), type.meta, if (late) Look.hot else Look.dim, TextAlign.End, 3)
+        if (!narrow) details(Modifier.widthIn(max = 168.dp), TextAlign.End)
     }
 }

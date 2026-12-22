@@ -1,5 +1,8 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.look.LocalNarrow
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -139,11 +142,12 @@ fun Page(top: @Composable () -> Unit, columns: @Composable RowScope.() -> Unit) 
 fun RowScope.Pocket(share: Float, scroll: ScrollState? = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = PocketBox(Modifier.weight(share).fillMaxHeight(), scroll, content)
 
 @Composable
-fun PocketBox(modifier: Modifier, scroll: ScrollState? = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = Box(modifier.plate().padding(6.dp)) {
-    Column(
+fun PocketBox(modifier: Modifier, scroll: ScrollState? = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(modifier.plate().padding(6.dp)) {
+    val narrow = maxWidth < 300.dp
+    CompositionLocalProvider(LocalNarrow provides narrow) { Column(
         Modifier.fillMaxSize().pocket(14.dp).clip(RoundedCornerShape(14.dp)).then(if (scroll == null) Modifier.padding(horizontal = 19.dp) else Modifier.verticalScroll(scroll).padding(19.dp, 19.dp, 19.dp, 22.dp)),
         content = content,
-    )
+    ) }
 }
 
 /** Room between two parts. */
@@ -154,5 +158,5 @@ fun Gap(h: Int) = Spacer(Modifier.height(h.dp))
 @Composable
 fun BoxScope.Message(s: Said?, above: Dp = 0.dp) {
     LaunchedEffect(s?.id) { s?.let { delay(if (it.undo != null || it.bad) 7_000 else 4_000); it.gone() } }
-    s?.let { Tell(it.text.sentence(), Modifier.align(Alignment.BottomEnd).padding(bottom = above).padding(22.dp).widthIn(min = 304.dp, max = 460.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max), it.bad, "Undo".takeIf { _ -> it.undo != null }) { it.undo?.invoke() } }
+    s?.let { Tell(if (it.undo == null) it.text.sentence() else it.text, Modifier.align(Alignment.BottomEnd).padding(bottom = above).padding(22.dp).widthIn(min = 304.dp, max = 460.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max), it.bad, "Undo".takeIf { _ -> it.undo != null }) { it.undo?.invoke() } }
 }

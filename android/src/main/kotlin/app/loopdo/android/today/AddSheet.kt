@@ -98,13 +98,13 @@ fun AddSheet(
     }
 
     Selector(listOf(false to "Task", true to "Journal line"), journal, onChoose = onJournal)
-    Gap(16.dp)
+    Gap(12.dp)
     Well(
         text, onText, if (journal) "A line for today" else "What needs doing?", field = Modifier.focusRequester(focus), label = if (journal) "A line for today" else "Task",
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = ::submit,
     )
     error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
-    if (!journal) Column(Modifier.padding(top = 18.dp)) {
+    if (!journal) Column(Modifier.padding(top = 12.dp)) {
         Field("When") {
             Keys {
                 Key("Today", on = day == When.TODAY) { day = When.TODAY }

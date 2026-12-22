@@ -70,3 +70,6 @@ fun Modifier.rightClick(act: (() -> Unit)?): Modifier = composed {
         }
     }
 }
+
+/** A narrow column (the laptop's small window): rows put their details under the name, so the name keeps its room. */
+val LocalNarrow = staticCompositionLocalOf { false }

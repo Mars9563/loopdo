@@ -150,7 +150,7 @@ private fun ColumnScope.Display(m: TodayModel, line: DayLine?, say: Say?, links:
                     type.date, maxLines = 1,
                 )
                 Txt(
-                    say?.text?.sentence() ?: left, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    say?.let { if (it.undo == null) it.text.sentence() else it.text } ?: left, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     type.meta, if (say == null) Look.say else Look.green, TextAlign.End, 2,
                 )
                 say?.undo?.let { Key("Undo", kind = Kind.TEXT, onClick = it) }

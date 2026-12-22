@@ -1,5 +1,6 @@
 package app.loopdo.screens
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,9 +61,18 @@ fun parseTime(s: String): LocalTime? = Regex("""^(\d{1,2})[:. ]?(\d{2})?$""").ma
     runCatching { LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].ifEmpty { "0" }.toInt()) }.getOrNull()
 }
 
+/** The phone's pickers need the room the keyboard takes (it covered their keys). */
+@Composable
+private fun HideKeyboard() {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val desk = LocalDesk.current
+    LaunchedEffect(Unit) { if (!desk) keyboard?.hide() }
+}
+
 /** One day, or with [onRange] a first and a last day, from [earliest] on. */
 @Composable
 fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit, end: LocalDate? = null, onRange: ((LocalDate, LocalDate) -> Unit)? = null) = Sheet(title, onClose) {
+    HideKeyboard()
     var month by rememberSaveable { mutableStateOf(YearMonth.from(maxOf(start ?: earliest, earliest)).toString()) }
     var a by rememberSaveable { mutableStateOf(start?.toString()) }
     var b by rememberSaveable { mutableStateOf(end?.toString()) }
@@ -100,6 +110,7 @@ fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: Loca
  */
 @Composable
 fun TimeSheet(title: String, start: LocalTime?, onPick: (LocalTime) -> Unit, onClose: () -> Unit, onNone: (() -> Unit)? = null, fallback: LocalTime = LocalTime.of(18, 0)) = Sheet(title, onClose) {
+    HideKeyboard()
     var typed by rememberSaveable { mutableStateOf(start?.toString().orEmpty()) }
     val dial = LocalTimeDial.current
     val time = if (dial == null) parseTime(typed) else LocalTime.parse(typed.ifEmpty { fallback.toString() })

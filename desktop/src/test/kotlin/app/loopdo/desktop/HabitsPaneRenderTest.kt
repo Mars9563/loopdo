@@ -19,6 +19,13 @@ import kotlin.test.assertTrue
 
 /** D4: ~/habits renders the locked desktop-screens-v1 F with sample history (PNG kept for a look). */
 class HabitsPaneRenderTest {
+    @Test
+    fun `habits renders in the smallest window`() {
+        val out = File("build/renders/habits-small.png")
+        selfCheck(out, 1000, 640) { Shell(Place.HABITS, {}, app.loopdo.desktop.ui.Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}, {}) } }
+        assertTrue(out.length() > 10_000)
+    }
+
     object NoList : app.loopdo.screens.HabitListUi { override fun reorder(ids: List<String>) {}; override fun restore(id: String) {}; override fun deleteForever(id: String) {} }
 
     companion object {
