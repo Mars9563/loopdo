@@ -184,7 +184,7 @@ class RemindersTest {
         scheduler.replan()
         now = Instant.parse("2026-11-18T12:50:00Z") // 18:20 IST: both pings passed while the phone was off
         scheduler.replan()
-        assertEquals(listOf("gym · now"), poster.posted.values.map { it.title })
+        assertEquals(listOf("gym, now"), poster.posted.values.map { it.title })
         poster.posted.clear()
         scheduler.replan()
         assertTrue(poster.posted.isEmpty())
@@ -270,7 +270,7 @@ class RemindersTest {
         scheduler.replan() // the reminder's time has passed: its button must still work
         scheduler.act("plus", key(water), 1)
         val shown = poster.posted.values.single()
-        assertEquals("water · 4/8", shown.title)
+        assertEquals("water, 4 of 8", shown.title)
         assertTrue(shown.silentUpdate)
     }
 
@@ -298,7 +298,7 @@ class RemindersTest {
         db.execute("INSERT INTO tasks (id, title, due_date, due_time, sort_order) VALUES (?, 'pay rent', '2026-11-18', '18:00', 0)", listOf(t))
         val k = reminderKey(ReminderKind.TASK, t, d18, Ping.AT)
         shownAt1820(k)
-        assertEquals("pay rent · 18:00", poster.posted.values.single().title)
+        assertEquals("pay rent, 18:00", poster.posted.values.single().title)
         scheduler.act("done", k, 1)
         assertEquals(WidgetTap(TapKind.TASK, t, d18, done = false), taps.single())
         assertTrue(poster.posted.isEmpty())
@@ -318,7 +318,7 @@ class RemindersTest {
         assertEquals(elapsed + 30 * 60_000L, alarms.set[snooze])
         now = now.plusSeconds(1800)
         scheduler.fire(snooze)
-        assertEquals("now", poster.posted.values.single().body)
+        assertEquals("Now", poster.posted.values.single().body)
     }
 
     @Test
