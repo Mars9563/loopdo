@@ -1,33 +1,37 @@
 package app.loopdo.desktop.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import app.loopdo.client.settings.SettingsUi
-import app.loopdo.client.settings.leadLabel
-import app.loopdo.client.settings.nextLead
+import app.loopdo.look.Actions
+import app.loopdo.look.Fact
+import app.loopdo.look.Key
+import app.loopdo.look.Kind
+import app.loopdo.look.Label
+import app.loopdo.look.Line
+import app.loopdo.look.Look
+import app.loopdo.look.Note
+import app.loopdo.look.Sheet
+import app.loopdo.look.SheetTitle
+import app.loopdo.look.Switch
+import app.loopdo.look.Txt
+import app.loopdo.look.sentence
+import app.loopdo.look.type
+import app.loopdo.screens.NameSheet
+import app.loopdo.screens.ReminderRows
 import app.loopdo.shared.remind.ReminderPrefs
-import java.time.LocalTime
 
 /** This laptop's own switches (not synced). */
 data class LaptopSettings(val pingsOn: Boolean, val autostartOn: Boolean, val pinOn: Boolean, val email: String)
@@ -43,140 +47,74 @@ interface SettingsActions {
     fun signOut()
 }
 
-/** Where the pin row is: idle, or one of the steps of turning it on / changing it / turning it off. */
-private enum class PinStep(val prompt: String) { NEW("new pin"), AGAIN("once more"), OLD_FOR_CHANGE("your pin"), OLD_FOR_OFF("your pin") }
-
-/**
- * ~/settings (laptop), as locked in desktop-screens-v1: name and reminders (the phone's synced profile), this
- * laptop's switches (+ the owner's pin lock row, desktop-pin-v1), and the phone-only things read-only.
- */
+/** What is shared with the phone on the left, what belongs to this laptop on the right. */
 @Composable
 fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions) {
-    val t = LocalType.current
-    val p = s.prefs
-    var editing by remember { mutableStateOf<String?>(null) } // "name" | "journalAt" | "weekAt"
-    var pinStep by remember { mutableStateOf<PinStep?>(null) }
-    var firstPin by remember { mutableStateOf("") }
-    var pinLine by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf<PinStep?>(null) }
+    var how by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
-
-    fun pinTyped(pin: String) {
-        when (pinStep) {
-            PinStep.NEW -> { firstPin = pin; pinStep = PinStep.AGAIN }
-            PinStep.AGAIN -> if (pin == firstPin) { act.setPin(pin); pinStep = null; pinLine = "pin lock on: it asks after an hour away." }
-                else { pinStep = PinStep.NEW; pinLine = "they didn't match. once more from the start." }
-            PinStep.OLD_FOR_CHANGE -> if (act.checkPin(pin)) { pinStep = PinStep.NEW; pinLine = null } else pinLine = "that's not the pin."
-            PinStep.OLD_FOR_OFF -> if (act.checkPin(pin)) { act.clearPin(); pinStep = null; pinLine = "pin lock off." } else pinLine = "that's not the pin."
-            null -> Unit
+    Page({ PageTop("Settings") { Txt(s.version, style = type.meta) } }) {
+        Pocket(1f) {
+            Label("You", first = true)
+            Line("Name", first = true) { Key(s.name.ifBlank { "Not set" }, say = "Name: ${s.name.ifBlank { "not set" }}. Changes it.") { naming = true } }
+            Label("Reminders", "shared with the phone")
+            ReminderRows(s.prefs, act::setPrefs)
+            Label("Day", "change it on the phone")
+            Fact("Ends at", s.dayEnd.toString(), first = true)
+            Fact("Time zone", s.zone.id.replace('_', ' '))
+            s.pending?.let { Note(it.sentence(), Modifier.padding(top = 6.dp), Look.amber) }
+        }
+        Pocket(1f) {
+            Label("This laptop", first = true)
+            Line("Reminders here", first = true) { Switch(laptop.pingsOn, "Reminders on this laptop", onChange = act::setPings) }
+            Line("Start at login") { Switch(laptop.autostartOn, "Start at login", onChange = act::setAutostart) }
+            Line("Quick add", note = "Meta + J") { Key("How", on = how, say = "How to set up quick add") { how = !how } }
+            if (how) Note("System Settings, Keyboard, Shortcuts, Add new, Command. Use ~/.local/bin/loopdo --quick, then press Meta + J.", Modifier.padding(bottom = 12.dp))
+            Line("Pin lock", note = "after an hour") {
+                if (laptop.pinOn) Key("Change pin") { pin = PinStep.OLD_FOR_CHANGE }
+                Switch(laptop.pinOn, "Pin lock") { pin = if (laptop.pinOn) PinStep.OLD_FOR_OFF else PinStep.NEW }
+            }
+            Label("Data")
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Txt(s.data.first.sentence(), Modifier.weight(1f), type.small, if (s.waitingNow) Look.amber else Look.green); s.data.second?.let { Txt(it.sentence(), style = type.small) } }
+            Fact("Export, delete account", "on the phone")
+            Label("Account")
+            Line(laptop.email, first = true) { Key(if (sure) "Sure? Sign out" else "Sign out", kind = Kind.HOT) { if (sure) { sure = false; act.signOut() } else sure = true } }
+            Note("Signing out keeps everything that is waiting to upload.", Modifier.padding(top = 4.dp))
         }
     }
-
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("~/settings", style = t.title.copy(color = Fern.mint))
-            Spacer(Modifier.width(12.dp))
-            BasicText("v${s.version}", style = t.small)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                Label("you")
-                if (editing == "name") EditLine(s.name, onDone = { v -> if (v.isNotBlank() && v != s.name) act.rename(v.trim()); editing = null })
-                else SettingRow("name") { Value(s.name.ifBlank { "—" }); Link("[edit]") { editing = "name" } }
-
-                Gap(); Label("reminders · shared with the phone")
-                SettingRow("habits + tasks", onClick = { val on = !(p.habits || p.tasks); act.setPrefs(p.copy(habits = on, tasks = on)) }) {
-                    Value("10 min before + at"); Switch(p.habits || p.tasks)
-                }
-                if (editing == "journalAt") EditLine(p.journalAt.toString(), hint = "hh:mm, enter saves", onDone = { v -> parseTime(v)?.let { act.setPrefs(p.copy(journalAt = it)) }; editing = null })
-                else SettingRow("journal nudge", onClick = { act.setPrefs(p.copy(journal = !p.journal)) }) {
-                    Link(p.journalAt.toString(), value = true) { editing = "journalAt" }; Switch(p.journal)
-                }
-                SettingRow("day-end warning", onClick = { act.setPrefs(p.copy(dayEnd = !p.dayEnd)) }) {
-                    Link("${leadLabel(p.dayEndLead)} before", value = true) { act.setPrefs(p.copy(dayEndLead = nextLead(p.dayEndLead))) }; Switch(p.dayEnd)
-                }
-                if (editing == "weekAt") EditLine(p.weekReviewAt.toString(), hint = "hh:mm, enter saves", onDone = { v -> parseTime(v)?.let { act.setPrefs(p.copy(weekReviewAt = it)) }; editing = null })
-                else SettingRow("sunday review", onClick = { act.setPrefs(p.copy(weekReview = !p.weekReview)) }) {
-                    Link(p.weekReviewAt.toString(), value = true) { editing = "weekAt" }; Switch(p.weekReview)
-                }
-
-                Gap(); Label("this laptop")
-                SettingRow("pings on this laptop", onClick = { act.setPings(!laptop.pingsOn) }) { Switch(laptop.pingsOn) }
-                SettingRow("start at login", onClick = { act.setAutostart(!laptop.autostartOn) }) { Switch(laptop.autostartOn) }
-                var how by remember { mutableStateOf(false) }
-                SettingRow("quick add") { Value("meta+j"); Link("[how]") { how = !how } }
-                if (how) BasicText(
-                    "system settings → keyboard → shortcuts → add new → command:\n~/.local/bin/loopdo --quick, then press meta+j.",
-                    style = t.label.copy(lineHeight = t.label.fontSize * 1.6), modifier = Modifier.padding(bottom = 6.dp),
-                )
-                SettingRow("pin lock", onClick = { pinLine = null; pinStep = if (laptop.pinOn) PinStep.OLD_FOR_OFF else PinStep.NEW }) {
-                    if (laptop.pinOn) { Value("asks after 1h"); Switch(true); Link("[change pin]") { pinLine = null; pinStep = PinStep.OLD_FOR_CHANGE } }
-                    else Switch(false)
-                }
-                pinStep?.let { step ->
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(step.prompt, style = t.body.copy(color = Fern.lichen), modifier = Modifier.width(110.dp))
-                        // A fresh field per step (a reused one kept the last step's digits inside it).
-                        androidx.compose.runtime.key(step) {
-                            var digits by remember { mutableStateOf("") }
-                            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-                            androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                            TermField(digits, { v -> digits = v.filter { it in '0'..'9' }.take(4); if (digits.length == 4) pinTyped(digits) },
-                                Modifier.width(120.dp).focusRequester(focus), password = true)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Link("[cancel]") { pinStep = null; pinLine = null }
-                    }
-                }
-                pinLine?.let { BasicText(it, style = t.small, modifier = Modifier.padding(top = 4.dp)) }
-                if (pinStep == PinStep.NEW || pinStep == PinStep.AGAIN) BasicText("4 digits. this laptop only (the phone keeps its own lock).", style = t.label, modifier = Modifier.padding(top = 4.dp))
-            }
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                Label("day", "change on the phone")
-                SettingRow("day ends") { Value(s.dayEnd.toString()) }
-                SettingRow("time zone") { Value(s.zone.id.lowercase()) }
-                s.pending?.let { BasicText(it, style = t.small.copy(color = Fern.pollen), modifier = Modifier.padding(bottom = 4.dp)) }
-
-                Gap(); Label("data")
-                SettingRow(if (s.waitingNow) s.data.first else "✓ ${s.data.first}") { s.data.second?.let { Value(it) } }
-                SettingRow("export · delete account") { BasicText("on the phone", style = t.small) }
-
-                Gap(); Label("account")
-                SettingRow("signed in as ${laptop.email}") {
-                    Link(if (sure) "[sign out: sure?]" else "[sign out]", color = Fern.ember) { if (sure) { sure = false; act.signOut() } else sure = true }
-                }
-                if (sure) BasicText("signing out keeps everything waiting to upload; signing in again sends it.", style = t.label, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-    }
+    if (naming) NameSheet(s.name, { act.rename(it.trim()) }) { naming = false }
+    pin?.let { PinSheet(it, act) { pin = null } }
 }
 
-private fun parseTime(v: String): LocalTime? = runCatching { LocalTime.parse(v.trim().let { if (it.length == 4) "0$it" else it }) }.getOrNull()
-
-@Composable private fun Gap() = Spacer(Modifier.height(14.dp))
-
-/** One settings row: its name on the left; the whole row toggles when [onClick] is given. */
-@Composable
-private fun SettingRow(name: String, onClick: (() -> Unit)? = null, right: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().height(34.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(name, style = LocalType.current.body, modifier = Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { right() }
-    }
+/** Turning the pin lock on, changing it, or turning it off. */
+private enum class PinStep(val title: String, val note: String) {
+    NEW("New pin", "4 digits, for this laptop only. The phone keeps its own lock."), AGAIN("Once more", "Type the same 4 digits again."),
+    OLD_FOR_CHANGE("Your pin now", "Then you type the new one twice."), OLD_FOR_OFF("Your pin", "Then the lock is off."),
 }
 
-@Composable private fun Value(v: String) = BasicText(v, style = LocalType.current.small.copy(color = Fern.ink))
-
-@Composable private fun Switch(on: Boolean) = BasicText(if (on) "[on]" else "[off]", style = LocalType.current.small.copy(color = if (on) Fern.mint else Fern.moss))
-
 @Composable
-private fun Link(label: String, value: Boolean = false, color: androidx.compose.ui.graphics.Color = if (value) Fern.ink else Fern.lichen, onClick: () -> Unit) =
-    BasicText(AnnotatedString(label), style = LocalType.current.small.copy(color = color), modifier = Modifier.clickable(onClick = onClick))
-
-@Composable
-private fun EditLine(initial: String, hint: String = "enter saves · esc keeps it", onDone: (String) -> Unit) {
-    var v by remember { mutableStateOf(initial) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TermField(v, { v = it }, Modifier.weight(1f), onEnter = { onDone(v) })
-        Spacer(Modifier.width(10.dp))
-        BasicText(hint, style = LocalType.current.label)
+private fun PinSheet(start: PinStep, act: SettingsActions, onClose: () -> Unit) = Sheet("Pin lock", onClose) {
+    var step by remember { mutableStateOf(start) }
+    var chosen by remember { mutableStateOf("") }
+    var line by remember { mutableStateOf<String?>(null) }
+    fun typed(pin: String) {
+        line = null
+        when (step) {
+            PinStep.NEW -> { chosen = pin; step = PinStep.AGAIN }
+            PinStep.AGAIN -> if (pin == chosen) { act.setPin(pin); onClose() } else { step = PinStep.NEW; line = "They didn't match. Once more from the start." }
+            PinStep.OLD_FOR_CHANGE -> if (act.checkPin(pin)) step = PinStep.NEW else line = "That's not the pin."
+            PinStep.OLD_FOR_OFF -> if (act.checkPin(pin)) { act.clearPin(); onClose() } else line = "That's not the pin."
+        }
     }
+    SheetTitle(step.title)
+    // A fresh field for each step (one used again kept the last step's digits).
+    key(step) {
+        var digits by remember { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        PinWells(digits, focus) { digits = it; if (it.length == 4) { digits = ""; typed(it) } }
+    }
+    Note(line ?: step.note, Modifier.padding(top = 14.dp), if (line == null) Look.dim else Look.hot)
+    Actions { Spacer(Modifier.weight(1f)); Key("Cancel", kind = Kind.TEXT, onClick = onClose) }
 }

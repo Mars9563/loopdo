@@ -15,7 +15,7 @@ fun shouldAskBattery(unrestricted: Boolean, askedBefore: Boolean, otherAskShowin
     !unrestricted && !askedBefore && !otherAskShowing
 
 /** The [⚙] row's state. */
-fun batteryLine(unrestricted: Boolean): String = if (unrestricted) "unrestricted ✓" else "optimised"
+fun batteryLine(unrestricted: Boolean): String = if (unrestricted) "unrestricted" else "optimised"
 
 fun batteryUnrestricted(context: Context): Boolean =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)

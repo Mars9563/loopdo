@@ -1,5 +1,8 @@
 package app.loopdo.desktop
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
@@ -8,7 +11,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onFirst
@@ -23,8 +28,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.client.tasks.TaskDetail
 import app.loopdo.client.tasks.TaskDraft
 import app.loopdo.desktop.ui.LoopDoTheme
-import app.loopdo.desktop.ui.TaskBinding
-import app.loopdo.desktop.ui.TaskEditor
+import app.loopdo.screens.TaskBinding
+import app.loopdo.screens.TaskEditor
 import app.loopdo.desktop.ui.sheetEsc
 import app.loopdo.shared.task.RepeatRule
 import java.time.DayOfWeek
@@ -50,7 +55,7 @@ class D4FixesTest {
 
     @Test
     fun `the task editor opens with the cursor in its title`() = runComposeUiTest {
-        setContent { LoopDoTheme { TaskEditor(null, null, emptyList(), emptyList(), today, TaskEditorTest.Rec()) {} } }
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(null, null, emptyList(), emptyList(), today, TaskEditorTest.Rec()) {} } } }
         waitForIdle()
         onAllNodes(hasSetTextAction()).onFirst().assert(isFocused())
     }
@@ -58,12 +63,12 @@ class D4FixesTest {
     @Test
     fun `a day in the past is refused, today's and an unchanged day are fine`() = runComposeUiTest {
         val rec = TaskEditorTest.Rec()
-        setContent { LoopDoTheme { TaskEditor(null, null, emptyList(), emptyList(), today, rec) {} } }
-        val fields = onAllNodes(hasSetTextAction())
-        fields[0].performTextInput("call bank")
-        fields[1].performTextInput("2026-11-01")
-        onNodeWithText("[save ↵]").performClick()
-        onNodeWithText("pick today or a later day.").assertExists()
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(null, null, emptyList(), emptyList(), today, rec) {} } } }
+        onAllNodes(hasSetTextAction())[0].performTextInput("call bank")
+        onNodeWithText("Pick a date").performClick(); waitForIdle()
+        onNode(hasSetTextAction() and hasContentDescription("Date")).performTextInput("2026-11-01")
+        onNode(hasSetTextAction() and hasContentDescription("Date")).performKeyInput { pressKey(Key.Enter) }; waitForIdle()
+        onNodeWithText("Pick today or a later day.").assertExists()
         assertTrue(rec.saves.isEmpty())
     }
 
@@ -79,9 +84,9 @@ class D4FixesTest {
     fun `a series rule that loads late is adopted`() = runComposeUiTest {
         val copy = TaskDetail("c1", "gym bag", null, today, null, null, null, templateId = "s1", completedOn = null, lateSince = null, generatedThrough = null)
         val rule = mutableStateOf<RepeatRule?>(null)
-        setContent { LoopDoTheme { TaskEditor(copy, rule.value, emptyList(), emptyList(), today, TaskEditorTest.Rec()) {} } }
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(copy, rule.value, emptyList(), emptyList(), today, TaskEditorTest.Rec()) {} } } }
         runOnIdle { rule.value = RepeatRule.Weekly(setOf(DayOfWeek.THURSDAY)) }
         waitForIdle()
-        onNodeWithText("[th]").assertExists() // the weekly day row shows: the rule arrived
+        assertEquals(2, onAllNodes(hasText("T")).fetchSemanticsNodes().size, "the weekday keys show: the rule arrived")
     }
 }

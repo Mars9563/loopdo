@@ -2,7 +2,7 @@ package app.loopdo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -36,8 +36,8 @@ class LockedScreenTest {
         onNode(hasSetTextAction()).performTextInput("1111")
         waitForIdle()
         assertTrue(l.needed.value)
-        onNodeWithText("wrong pin · 4 tries left").assertExists()
-        assertEquals(0, onAllNodes(hasText("●")).fetchSemanticsNodes().size, "cleared")
+        onNodeWithText("Wrong pin, 4 tries left").assertExists()
+        onNode(hasContentDescription("Pin, 0 of 4 digits")).assertExists()
         onNode(hasSetTextAction()).performTextInput("4821")
         waitForIdle()
         assertFalse(l.needed.value, "opens on the 4th digit, no enter")
@@ -47,7 +47,7 @@ class LockedScreenTest {
     fun `forgot signs out`() = runComposeUiTest {
         var forgot = 0
         setContent { LoopDoTheme { LockedScreen(locked()) { forgot++; true } } }
-        onNodeWithText("[forgot? sign in again]").performClick()
+        onNodeWithText("Forgot it? Sign in again").performClick()
         waitForIdle()
         assertEquals(1, forgot)
     }
@@ -57,18 +57,18 @@ class LockedScreenTest {
         val l = locked()
         var calls = 0
         setContent { LoopDoTheme { LockedScreen(l, onForgot = { calls++; false }) } }
-        onNodeWithText("[forgot? sign in again]").performClick()
+        onNodeWithText("Forgot it? Sign in again").performClick()
         waitForIdle()
         assertEquals(1, calls)
         assertTrue(l.isSet && l.needed.value, "a failed sign-out never removes the pin (that would open the app)")
-        onNodeWithText("signing out needs the internet. try again when you're online.").assertExists()
+        onNodeWithText("Signing out needs the internet. Try again when you're online.").assertExists()
     }
 
     @Test
     fun `forgot that signed out removes the pin`() = runComposeUiTest {
         val l = locked()
         setContent { LoopDoTheme { LockedScreen(l, onForgot = { true }) } }
-        onNodeWithText("[forgot? sign in again]").performClick()
+        onNodeWithText("Forgot it? Sign in again").performClick()
         waitForIdle()
         assertFalse(l.isSet)
     }

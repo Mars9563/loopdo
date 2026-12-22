@@ -26,14 +26,14 @@ class SettingsModelTest {
 
     @Test fun pendingChangeLine() {
         assertNull(pendingLine(listOf(current), now))
-        assertEquals("from thu 19 nov 04:00: day ends 06:00", pendingLine(listOf(current, waiting), now))
+        assertEquals("From Thu 19 Nov, 04:00: day ends 06:00", pendingLine(listOf(current, waiting), now))
         val moved = DaySettingsVersion(waiting.effectiveAt, DaySettings(ZoneId.of("Asia/Tokyo"), LocalTime.of(4, 0)), null)
-        assertEquals("from thu 19 nov 04:00: time zone asia/tokyo", pendingLine(listOf(current, moved), now))
+        assertEquals("From Thu 19 Nov, 04:00: time zone Asia/Tokyo", pendingLine(listOf(current, moved), now))
     }
 
     @Test fun keepRestoresCurrent() {
         assertEquals(current.settings, inForceNow(listOf(current, waiting), now))
-        assertEquals("keep 04:00", keepLabel(listOf(current, waiting), now))
+        assertEquals("Keep 04:00", keepLabel(listOf(current, waiting), now))
         assertNull(keepLabel(listOf(current), now))
     }
 
@@ -66,8 +66,8 @@ class SettingsModelTest {
     @Test fun leadChoicesCycle() {
         assertEquals(Duration.ofMinutes(120), nextLead(Duration.ofMinutes(60)))
         assertEquals(Duration.ofMinutes(30), nextLead(Duration.ofMinutes(120)))
-        assertEquals("1h", leadLabel(Duration.ofMinutes(60)))
-        assertEquals("30m", leadLabel(Duration.ofMinutes(30)))
+        assertEquals("1 hour", leadLabel(Duration.ofMinutes(60)))
+        assertEquals("30 minutes", leadLabel(Duration.ofMinutes(30)))
     }
 
     @Test fun aWaitingChangeEqualToTheCurrentIsNoChange() {

@@ -18,7 +18,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.desktop.ui.LockLayer
 import app.loopdo.desktop.ui.LoopDoTheme
-import app.loopdo.desktop.ui.TermField
+import app.loopdo.look.Well
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,15 +30,15 @@ class LockLayerTest {
         var locked by mutableStateOf(false)
         setContent {
             LoopDoTheme {
-                LockLayer(locked, lockScreen = { BasicText("~/locked") }) {
+                LockLayer(locked, lockScreen = { BasicText("Locked") }) {
                     var note by remember { mutableStateOf("") }
-                    TermField(note, { note = it })
+                    Well(note, { note = it }, "")
                 }
             }
         }
         onNode(hasSetTextAction()).performTextInput("landlord asked before the 5th")
         locked = true; waitForIdle()
-        onNodeWithText("~/locked").assertExists()
+        onNodeWithText("Locked").assertExists()
         locked = false; waitForIdle()
         onNode(hasText("landlord asked before the 5th")).assertExists()
     }
@@ -49,8 +49,8 @@ class LockLayerTest {
         var keys = 0
         setContent {
             LoopDoTheme {
-                LockLayer(locked, lockScreen = { BasicText("~/locked") }) {
-                    TermField("", {}, Modifier.onKeyEvent { keys++; false })
+                LockLayer(locked, lockScreen = { BasicText("Locked") }) {
+                    Well("", {}, "", field = Modifier.onKeyEvent { keys++; false })
                 }
             }
         }

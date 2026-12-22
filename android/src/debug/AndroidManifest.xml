@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: shows the widget inside the test app, so it can be tried without touching a home screen. -->
+        <activity android:name=".widget.WidgetHostActivity" android:exported="true" android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+</manifest>

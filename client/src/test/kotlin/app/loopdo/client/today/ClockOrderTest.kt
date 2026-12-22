@@ -27,12 +27,12 @@ class ClockOrderTest {
     )
 
     @Test
-    fun todayRunsInClockOrderUntimedAfterTickedLast() {
+    fun todayRunsInClockOrderUntimedAfterTickedInPlace() {
         val m = today(listOf(
             t("evening", time = at(21)), t("loose-1"), t("morning", time = at(8)), t("loose-2"), t("noon", time = at(12, 30)),
             t("ticked-early", time = at(7), done = today),
         ))
-        assertEquals(listOf("morning", "noon", "evening", "loose-1", "loose-2", "ticked-early"), m.dueToday.map { it.id })
+        assertEquals(listOf("ticked-early", "morning", "noon", "evening", "loose-1", "loose-2"), m.dueToday.map { it.id })
     }
 
     @Test

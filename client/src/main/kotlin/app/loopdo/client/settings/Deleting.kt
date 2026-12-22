@@ -8,7 +8,7 @@ import java.util.Locale
 
 /** M9 (design §3.4): the account asked to be deleted; [canKeep] is false once the server started the wipe. */
 data class Deleting(val deleteOn: LocalDate, val canKeep: Boolean) {
-    val deleteOnLabel: String get() = deleteOn.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)).lowercase()
+    val deleteOnLabel: String get() = deleteOn.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
 }
 
 /** Null = no deletion asked: the app shows as usual. */

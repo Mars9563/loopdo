@@ -75,7 +75,7 @@ class AuthRepositoryTest {
     @Test
     fun wrongPasswordShowsReadableError() = runTest(UnconfinedTestDispatcher()) {
         val r = repo(FakeBackend(), this).signIn("kaze@example.com", "nope")
-        assertEquals("wrong email or password. try again or [reset].", r.exceptionOrNull()?.message)
+        assertEquals("wrong email or password. try again, or reset the password.", r.exceptionOrNull()?.message)
     }
 
     @Test
@@ -83,7 +83,7 @@ class AuthRepositoryTest {
         val b = FakeBackend(); val auth = repo(b, this)
         assertTrue(auth.signUp("kaze@example.com", "a-long-password").isSuccess)
         assertIs<AuthState.SignedOut>(auth.session.value) // not signed in until the code is entered
-        assertEquals("that code is wrong or expired. check it, or tap [resend].", auth.verifyCode("kaze@example.com", "000000").exceptionOrNull()?.message)
+        assertEquals("that code is wrong or expired. check it, or ask for a new one.", auth.verifyCode("kaze@example.com", "000000").exceptionOrNull()?.message)
         assertTrue(auth.verifyCode("kaze@example.com", "481516").isSuccess)
         assertEquals(AuthState.SignedIn(b.userId, "token-${b.userId}"), auth.session.first { it is AuthState.SignedIn })
     }

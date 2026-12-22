@@ -1,5 +1,9 @@
 package app.loopdo.desktop
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -10,11 +14,12 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.client.habits.HabitDraft
 import app.loopdo.client.tasks.TaskDraft
-import app.loopdo.desktop.ui.HabitEditor
+import app.loopdo.screens.HabitEditor
+import app.loopdo.screens.HabitEditorUi
 import app.loopdo.desktop.ui.LoopDoTheme
 import app.loopdo.client.tasks.SaveScope
-import app.loopdo.desktop.ui.TaskEditor
-import app.loopdo.desktop.ui.TaskEditorUi
+import app.loopdo.screens.TaskEditor
+import app.loopdo.screens.TaskEditorUi
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +34,12 @@ class SaveOnceTest {
         val saves = mutableListOf<HabitDraft>()
         var fail: ((String) -> Unit)? = null
         // The save never finishes on its own (a busy database): it only records the call.
-        setContent { LoopDoTheme { HabitEditor(null, today, false, { d, onError -> saves += d; fail = onError }, {}, {}, {}) } }
+        setContent { LoopDoTheme { HabitEditor(null, null, today, object : HabitEditorUi {
+            override fun save(draft: HabitDraft, pause: ClosedRange<LocalDate>?, onSaved: () -> Unit, onError: (String) -> Unit) { saves += draft; fail = onError }
+            override fun endPause() {}
+            override fun cancelPause() {}
+            override fun archive() {}
+        }) {} } }
         val name = onAllNodes(hasSetTextAction()).onFirst()
         name.performTextInput("read 20 pages")
         name.performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter); pressKey(Key.Enter) }
@@ -55,7 +65,7 @@ class SaveOnceTest {
             override fun deleteStep(id: String) {}
             override fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit) { calls += "list" }
         }
-        setContent { LoopDoTheme { TaskEditor(null, null, emptyList(), emptyList(), today, ui) {} } }
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(null, null, emptyList(), emptyList(), today, ui) {} } } }
         val title = onAllNodes(hasSetTextAction()).onFirst()
         title.performTextInput("pay rent")
         title.performKeyInput { pressKey(Key.Enter); pressKey(Key.Enter) }

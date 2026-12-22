@@ -57,7 +57,7 @@ class Onboarding(
             Result.success(Unit)
         } catch (e: IOException) {
             logFailure(e)
-            Result.failure(IOException("setup needs a connection once. connect and tap [start] again."))
+            Result.failure(IOException("setup needs a connection once. connect and tap Start again."))
         } catch (e: IllegalArgumentException) {
             logFailure(e)
             Result.failure(e)
@@ -70,11 +70,11 @@ class Onboarding(
 
         /** The live sentence under the day-end choice (locked setup mockup). */
         fun example(now: Instant, zone: ZoneId, dayEnd: LocalTime): String {
-            val today = loopDoDate(now, DaySettings(zone, dayEnd)).format(day).lowercase()
+            val today = loopDoDate(now, DaySettings(zone, dayEnd)).format(day)
             val clock = now.atZone(zone).toLocalTime().format(hm)
-            if (dayEnd == LocalTime.MIDNIGHT) return "your day ends at midnight, like the calendar. right now ($clock) it is $today."
+            if (dayEnd == LocalTime.MIDNIGHT) return "Your day ends at midnight, like the calendar. Right now ($clock) it is $today."
             val sample = if (dayEnd >= LocalTime.of(2, 0)) dayEnd.minusHours(2) else LocalTime.MIDNIGHT
-            return "late nights count as the same day. right now ($clock) it is $today; at ${sample.format(hm)} tonight it will still be $today."
+            return "Late nights count as the same day. Right now ($clock) it is $today; at ${sample.format(hm)} tonight it will still be $today."
         }
     }
 }

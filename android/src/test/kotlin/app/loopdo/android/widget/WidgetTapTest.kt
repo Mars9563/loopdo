@@ -49,5 +49,25 @@ class WidgetTapTest {
         assertEquals(plus5, parseWidgetTap(plus5.toUri()))
         assertNotEquals(plus5.toUri(), WidgetTap(TapKind.PLUS, "k", sat, done = false, step = 1).toUri())
     }
-}
 
+    @Test
+    fun aNameOpensItsItemAndNothingElse() {
+        val id = "6f1d6c1a-1111-4c55-9d8e-3f0a1b2c3d4e"
+        assertEquals(true to id, openedItem(openUri(true, id)))
+        assertEquals(false to id, openedItem(openUri(false, id)))
+        assertNull(openedItem(WidgetTap(TapKind.TICK, id, sat, false).toUri()))
+        assertNull(parseWidgetTap(openUri(true, id)))
+        assertNull(openedItem("loopdo-widget://open/habit/not-an-id"))
+        assertNull(openedItem(null))
+    }
+
+    /** Undo on a count habit goes back to the count before the tap; its mark doesn't change what it means. */
+    @Test
+    fun undoRoundTrips() {
+        val undo = WidgetTap(TapKind.SET, "k", sat, done = false, step = 5)
+        assertEquals(undo, parseWidgetTap(undo.toUri()))
+        assertEquals(undo, parseWidgetTap(undo.toUri() + "&undo=1"))
+        val zero = undo.copy(step = 0)
+        assertEquals(zero, parseWidgetTap(zero.toUri()))
+    }
+}

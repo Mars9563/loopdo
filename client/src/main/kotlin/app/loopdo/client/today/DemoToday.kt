@@ -65,7 +65,7 @@ fun demoToday(): TodayModel {
 object DemoUi : TodayUi {
     override fun tick(h: HabitItem) = Unit
     override fun untick(h: HabitItem) = Unit
-    override fun decrement(h: HabitItem) = Unit
+    override fun add(h: HabitItem, by: Int) = Unit
     override fun complete(h: HabitItem) = Unit
     override fun setCount(h: HabitItem, count: Int) = Unit
     override fun toggleTask(t: TaskItem) = Unit
@@ -74,3 +74,6 @@ object DemoUi : TodayUi {
     override fun undo(s: Snack) = Unit
     override fun dismissSnack(id: Long) = Unit
 }
+
+/** The demo day's line of dots: a few ticks through a day that is nearly over. */
+fun demoLine(): DayLine = DayLine(.86f, listOf(.14f to .5f, .16f to .8f, .31f to .5f, .38f to 1f, .55f to .5f, .62f to .8f, .74f to .5f).map { (at, much) -> DayMark(at, much) })

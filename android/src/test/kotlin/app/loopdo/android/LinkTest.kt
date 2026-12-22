@@ -1,6 +1,6 @@
 package app.loopdo.android
 
-import app.loopdo.android.ui.nav.Tab
+import app.loopdo.android.ui.Tab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

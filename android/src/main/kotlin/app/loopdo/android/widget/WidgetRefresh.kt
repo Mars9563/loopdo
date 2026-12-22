@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import app.loopdo.android.LoopDoApp
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -45,8 +44,8 @@ class WidgetRefresher(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    suspend fun schedule(dayEndAt: Instant?, trustedNow: Instant) {
-        if (GlanceAppWidgetManager(context).getGlanceIds(LoopDoWidget::class.java).isEmpty()) return cancel()
+    fun schedule(dayEndAt: Instant?, trustedNow: Instant) {
+        if (LoopDoWidget.ids(context).isEmpty()) return cancel()
         val elapsed = SystemClock.elapsedRealtime()
         alarms.setWindow(AlarmManager.ELAPSED_REALTIME, elapsed + REFRESH_EVERY.toMillis(), WINDOW_MS, pending(CODE_REFRESH))
         val dayEndAlarm = dayEndAt?.plusSeconds(1)?.takeIf { it > trustedNow }?.let { toElapsed(trustedNow, elapsed, it) }

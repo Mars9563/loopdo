@@ -62,29 +62,29 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
             val h = state as? ItemState.Habit ?: return null
             if (h.done || !h.dueToday) return null
             val soon = r.ping == Ping.BEFORE
-            if (h.yesNo) Shown(CH_HABITS, if (soon) "${h.title} in 10 min" else "${h.title} · now", "", listOf(Button("[tick]", "tick")))
+            if (h.yesNo) Shown(CH_HABITS, if (soon) "${h.title} in 10 min" else "${h.title}, now", "", listOf(Button("Done", "tick")))
             else Shown( // spec sketch: "water · 3/8"
-                CH_HABITS, (if (soon) "${h.title} in 10 min" else h.title) + " · ${h.count}/${h.target}", "",
-                listOf(Button("[+${h.step}]", "plus", h.step)),
+                CH_HABITS, (if (soon) "${h.title} in 10 min" else h.title) + ", ${h.count} of ${h.target}", "",
+                listOf(Button("+${h.step}", "plus", h.step)),
             )
         }
         ReminderKind.TASK -> {
             val t = state as? ItemState.Task ?: return null
             if (t.done) return null
             Shown(
-                CH_TASKS, "${t.title} · ${t.time}", if (r.ping == Ping.BEFORE) "in 10 min" else "now",
-                listOf(Button("[done]", "done"), Button("[snooze 30m]", "snooze")),
+                CH_TASKS, "${t.title}, ${t.time}", if (r.ping == Ping.BEFORE) "In 10 min" else "Now",
+                listOf(Button("Done", "done"), Button("Snooze 30 min", "snooze")),
             )
         }
         ReminderKind.JOURNAL -> {
             val d = state as? ItemState.Day ?: return null
-            if (d.journalWritten) null else Shown(CH_JOURNAL, "nothing written today.", "", listOf(Button("[write]", "write")))
+            if (d.journalWritten) null else Shown(CH_JOURNAL, "Nothing written today", "", listOf(Button("Write", "write")))
         }
         ReminderKind.WEEK_REVIEW -> {
             val w = state as? ItemState.Week ?: return null
             if (w.opened) null else Shown(
-                CH_STATS, "week ${w.number} review: ${w.done}/${w.total} done",
-                (w.focus + "pick next week's focus").joinToString(" · "), listOf(Button("[review >]", "review")),
+                CH_STATS, "Week ${w.number}: ${w.done} of ${w.total} done",
+                (w.focus + "Pick next week's focus").joinToString(", "), listOf(Button("Review", "review")),
             )
         }
         ReminderKind.DAY_END -> {
@@ -95,7 +95,7 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
                 if (d.journalWritten) null else "journal",
             )
             if (parts.isEmpty()) null
-            else Shown(if (quiet) CH_DAY_END_NIGHT else CH_DAY_END, "1h left: ${parts.joinToString(" + ")} not done", d.undoneHabits.joinToString(", "), emptyList())
+            else Shown(if (quiet) CH_DAY_END_NIGHT else CH_DAY_END, "The day ends soon: ${parts.joinToString(" and ")} not done", d.undoneHabits.joinToString(", "), emptyList())
         }
     }
 }

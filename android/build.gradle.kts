@@ -19,8 +19,8 @@ android {
         applicationId = "app.loopdo"
         minSdk = 33 // SystemClock.currentNetworkTimeClock()
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -38,12 +38,19 @@ android {
 
     buildTypes {
         // A separate app ("loopdo_ dev") next to the real one: testing never uninstalls it or touches its data.
-        debug { applicationIdSuffix = ".dev" }
+        debug {
+            applicationIdSuffix = ".dev"
+            // -Ploopdo.fast=1: built like the release, for measuring how smooth it is (a debug build is always slower).
+            if (providers.gradleProperty("loopdo.fast").isPresent) { isDebuggable = false; optimization { enable = true } }
+        }
         release {
             optimization { enable = true }
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
+
+    // The look kit (colours, material, keys, display): one source folder, compiled into the phone and the laptop app.
+    sourceSets["main"].kotlin.directories.add("../look/src/main/kotlin")
 
     buildFeatures {
         compose = true
@@ -66,7 +73,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.biometric)

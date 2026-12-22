@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_panel" android:orientation="vertical" android:padding="8dp">
+<FrameLayout android:id="@+id/w_display" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/widget_display">
+    <LinearLayout android:id="@+id/w_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingTop="9dp" android:paddingEnd="12dp" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="true" android:orientation="horizontal">
+            <TextView android:id="@+id/w_date" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="" android:textStyle="bold" android:textColor="#E8ECF6" android:textSize="16sp" />
+            <TextView android:id="@+id/w_left" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="" android:textColor="#A7B7D2" android:textSize="14.5sp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_streaks" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
+            <TextView android:id="@+id/w_s1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:id="@+id/w_s2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:id="@+id/w_s3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:id="@+id/w_s4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="12.5sp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_pieces" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp" android:layout_marginEnd="-3dp" android:orientation="horizontal"></LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_said" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="fill" android:background="@drawable/widget_display" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="4dp" android:visibility="gone">
+        <TextView android:id="@+id/w_said_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="2" android:ellipsize="end" android:textColor="#5FD394" android:textSize="14.5sp" />
+        <FrameLayout android:id="@+id/w_undo" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="76dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="38dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:singleLine="true" android:text="@string/widget_undo" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14sp" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="6dp" android:layout_marginBottom="6dp" android:layout_weight="1" android:background="@drawable/widget_well" android:clipToOutline="true">
+    <ListView android:id="@+id/w_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:cacheColorHint="@android:color/transparent" android:divider="@null" android:dividerHeight="0dp" android:fadingEdgeLength="18dp" android:listSelector="@android:color/transparent" android:overScrollMode="never" android:requiresFadingEdge="vertical" android:scrollbars="none" />
+    <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="16dp" android:text="@string/widget_empty" android:textColor="#9CA0AB" android:textSize="14.5sp" />
+</FrameLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:baselineAligned="false" android:orientation="horizontal">
+    <FrameLayout android:id="@+id/w_add" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="4dp" android:layout_weight="1" android:background="@drawable/widget_pale">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:singleLine="true" android:text="@string/widget_add" android:textStyle="bold" android:textColor="#17181C" android:textSize="14.5sp" />
+    </FrameLayout>
+    <LinearLayout android:id="@+id/w_journal" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:layout_weight="1" android:background="@drawable/widget_bar_key" android:gravity="center" android:orientation="horizontal">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="@string/widget_journal" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <ImageView android:id="@+id/w_lamp" android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:importantForAccessibility="no" android:src="@drawable/widget_lamp_unwritten" />
+    </LinearLayout>
+</LinearLayout>
+</LinearLayout>

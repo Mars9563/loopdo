@@ -1,217 +1,114 @@
 package app.loopdo.android.widget
 
-import app.loopdo.client.notify.TapKind
-import app.loopdo.client.notify.WidgetTap
-
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
 import android.content.Intent
 import android.net.Uri
-import androidx.glance.appwidget.action.actionSendBroadcast
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ColumnScope
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.layout.width
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
 import app.loopdo.android.LoopDoApp
 import app.loopdo.android.MainActivity
 import app.loopdo.android.R
-import java.time.LocalDate
+import app.loopdo.android.popup.AddPopupActivity
+import app.loopdo.android.popup.JournalPopupActivity
+import app.loopdo.client.notify.WidgetTap
+import kotlinx.coroutines.launch
 
-// The locked palette (docs/design/widget/README.md).
-internal val TEXT = Color(0xFFDBE6F5)
-internal val ACCENT = Color(0xFF9CC4FF)
-internal val DIM = Color(0xFF7F8DA3)
-internal val DONE = Color(0xFF5F6B7D)
-internal val WARN = Color(0xFFFF8A80)
-internal val SEPARATOR = Color(0xFF3F4B5E)
-internal val RULE = Color(0x2EBED7FF)
+/** Below this height the streak line is left out, so more rows fit. */
+private const val TALL_DP = 300f
 
-/** Height of a habit/task row; the checkbox and `[+1]` fill it. 48 dp = a full finger-sized target (owner, 2026-11-16). */
-internal const val ROW_DP = 48
-private val PAD = 16.dp
+/** The home-screen widget: plain Android views, so the rows are a real scrolling list and the keys show a press at once. */
+object LoopDoWidget {
+    fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, LoopDoWidgetReceiver::class.java))
 
-class LoopDoWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    fun draw(context: Context, state: WidgetState, said: WidgetSaid?) {
+        val ids = ids(context)
+        if (ids.isNotEmpty()) AppWidgetManager.getInstance(context).updateAppWidget(ids, views(context, state, said))
+    }
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+    fun views(context: Context, state: WidgetState, said: WidgetSaid?): RemoteViews = when (state) {
+        is WidgetState.Ready -> RemoteViews(mapOf(SizeF(120f, 100f) to day(context, state.model, said, tall = false), SizeF(120f, TALL_DP) to day(context, state.model, said, tall = true)))
+        WidgetState.SignedOut -> message(context, "Sign in to see your day")
+        WidgetState.Restoring -> message(context, "Restoring your data")
+        WidgetState.NeedsSetup -> message(context, "Finish the setup in the app")
+    }
+
+    /** No circles before the app is ready (ticks could collide with data still being restored). */
+    private fun message(context: Context, text: String) = RemoteViews(context.packageName, R.layout.widget_message).apply {
+        setTextViewText(R.id.w_message, text)
+        setOnClickPendingIntent(android.R.id.background, activity(context, MainActivity::class.java))
+        setOnClickPendingIntent(R.id.w_open, activity(context, MainActivity::class.java))
+    }
+
+    private fun day(context: Context, m: WidgetModel, said: WidgetSaid?, tall: Boolean) = RemoteViews(context.packageName, R.layout.widget_day).apply {
+        setTextViewText(R.id.w_date, m.dateLabel)
+        setTextViewText(R.id.w_left, m.left)
+        setViewVisibility(R.id.w_streaks, if (tall) View.VISIBLE else View.GONE)
+        listOf(R.id.w_s1, R.id.w_s2, R.id.w_s3, R.id.w_s4).forEachIndexed { i, id -> setTextViewText(id, m.streaks[i]) }
+        removeAllViews(R.id.w_pieces)
+        val (on, all) = pieces(m.done, m.rows.size)
+        repeat(all) { addView(R.id.w_pieces, RemoteViews(context.packageName, if (it < on) R.layout.widget_piece_on else R.layout.widget_piece_off)) }
+        setContentDescription(R.id.w_day, "${m.dateLabel}, ${m.left}, ${m.done} of ${m.rows.size} done")
+        setOnClickPendingIntent(R.id.w_display, activity(context, MainActivity::class.java))
+
+        setViewVisibility(R.id.w_said, if (said == null) View.GONE else View.VISIBLE)
+        // Under the message the day keeps its room, so the rows below never move.
+        setViewVisibility(R.id.w_day, if (said == null) View.VISIBLE else View.INVISIBLE)
+        if (said != null) {
+            setTextViewText(R.id.w_said_text, said.text)
+            setOnClickPendingIntent(R.id.w_undo, PendingIntent.getBroadcast(context, 0, tap(context).setData(Uri.parse(said.undo.toUri() + "&undo=1")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+
+        // Every row names its own item by a number that never depends on its place, and carries its own tap.
+        val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+        m.rows.forEachIndexed { i, r -> items.addItem(r.key, row(context, r, i == 0)) }
+        setRemoteAdapter(R.id.w_rows, items.build())
+        setEmptyView(R.id.w_rows, R.id.w_empty)
+        setPendingIntentTemplate(R.id.w_rows, PendingIntent.getBroadcast(context, 1, tap(context), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+
+        setOnClickPendingIntent(R.id.w_add, activity(context, AddPopupActivity::class.java))
+        setOnClickPendingIntent(R.id.w_journal, activity(context, JournalPopupActivity::class.java))
+        setImageViewResource(R.id.w_lamp, if (m.journalWritten) R.drawable.widget_lamp_written else R.drawable.widget_lamp_unwritten)
+        setContentDescription(R.id.w_journal, if (m.journalWritten) "Journal, written today" else "Journal, nothing written today")
+    }
+
+    /** A recycled row keeps nothing of the one before it: every part is set on every row. */
+    private fun row(context: Context, r: WidgetRow, first: Boolean) = RemoteViews(context.packageName, R.layout.widget_row).apply {
+        setViewVisibility(R.id.w_line, if (first || r.split) View.GONE else View.VISIBLE)
+        setViewVisibility(R.id.w_split, if (r.split) View.VISIBLE else View.GONE)
+        setImageViewResource(R.id.w_ring, when (r.ring) { Ring.OPEN -> R.drawable.widget_open; Ring.DONE -> R.drawable.widget_done; Ring.LATE -> R.drawable.widget_late })
+        setTextViewText(R.id.w_title, r.title)
+        setTextColor(R.id.w_title, if (r.ring == Ring.DONE) 0xFF7D818B.toInt() else 0xFFDCDFE6.toInt())
+        setTextViewText(R.id.w_right, r.right)
+        setTextColor(R.id.w_right, if (r.ring == Ring.LATE) 0xFFFF8A7D.toInt() else 0xFF9CA0AB.toInt())
+        val open = Intent().setData(Uri.parse(openUri(r.isHabit, r.id)))
+        setOnClickFillInIntent(R.id.w_name, open)
+        setOnClickFillInIntent(R.id.w_check, r.check?.let { Intent().setData(Uri.parse(it.toUri())) } ?: open)
+        setContentDescription(R.id.w_check, r.title + if (r.check == null) ", done, opens it" else if (r.ring == Ring.DONE) ", done" else ", not done")
+        setViewVisibility(R.id.w_step, if (r.plus == null) View.GONE else View.VISIBLE)
+        setTextViewText(R.id.w_step_text, r.plus?.let { "+${it.step}" }.orEmpty())
+        setOnClickFillInIntent(R.id.w_step, r.plus?.let { Intent().setData(Uri.parse(it.toUri())) } ?: open)
+        setContentDescription(R.id.w_step, r.plus?.let { "Add ${it.step} to ${r.title}" }.orEmpty())
+    }
+
+    private fun tap(context: Context) = Intent(context, WidgetTapReceiver::class.java)
+
+    private fun activity(context: Context, to: Class<*>) =
+        PendingIntent.getActivity(context, 0, Intent(context, to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+}
+
+/** The strip of lamps: one per row, or a share of 24 when there are more rows than that. */
+fun pieces(done: Int, all: Int): Pair<Int, Int> = if (all <= 24) done to all else (if (done == all) 24 else done * 24 / all) to 24
+
+/** Keeps its old name: a widget already on the home screen stays there through the update. */
+class LoopDoWidgetReceiver : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val graph = (context.applicationContext as LoopDoApp).graph
-        val first = graph.widgetSnapshot()
-        provideContent {
-            // Follow the data for as long as Glance keeps this session open.
-            val state by remember { graph.widgetStates() }.collectAsState(first)
-            WidgetContent(state)
-        }
-    }
-}
-
-class LoopDoWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = LoopDoWidget()
-}
-
-private val openApp: Action @Composable get() = actionStartActivity<MainActivity>()
-
-@Composable
-private fun WidgetContent(state: WidgetState) {
-    val size = LocalSize.current
-    Column(
-        GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_panel)).cornerRadius(24.dp)
-            .padding(horizontal = PAD, vertical = 14.dp),
-    ) {
-        when (state) {
-            is WidgetState.Ready -> Ready(state.model, size)
-            WidgetState.SignedOut -> NotReady("sign in to loopdo_")
-            WidgetState.Restoring -> NotReady("restoring your data...")
-            WidgetState.NeedsSetup -> NotReady("finish setup in the app")
-        }
-    }
-}
-
-/** No checkboxes before the app is ready (ticks could collide with data still being restored). */
-@Composable
-private fun NotReady(message: String) {
-    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        MonoText(message, DIM)
-        Box(GlanceModifier.height(48.dp).clickable(openApp), contentAlignment = Alignment.CenterStart) {
-            MonoText("[open app]", ACCENT, bold = true)
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.Ready(m: WidgetModel, size: DpSize) {
-    val inner = size.width - PAD * 2
-    // Header: ~/today sat 14 nov ............ ⏳ 3h18m
-    Row(GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-        MonoText("~/today", ACCENT, sizeSp = 12.5f)
-        MonoText(" " + m.dateLabel, TEXT, sizeSp = 12.5f)
-        Spacer(GlanceModifier.defaultWeight())
-        MonoText("⏳ " + m.countdown, DIM, sizeSp = 12f)
-    }
-    // Streak line: jrnl 34d · perfect 6d · active 51d ❄2
-    Row(GlanceModifier.padding(top = 4.dp, bottom = 8.dp)) {
-        val s = m.streaks
-        MonoText("jrnl", ACCENT, SMALL_SP); MonoText(" ${s.journal}d · ", TEXT, SMALL_SP)
-        MonoText("perfect", ACCENT, SMALL_SP); MonoText(" ${s.perfect}d · ", TEXT, SMALL_SP)
-        MonoText("active", ACCENT, SMALL_SP); MonoText(" ${s.active}d" + if (s.freezes > 0) " ❄${s.freezes}" else "", TEXT, SMALL_SP)
-    }
-    DashedRule(inner)
-
-    val scale = LocalContext.current.resources.configuration.fontScale
-    val hints = (if (m.habits.isEmpty()) 1 else 0) + (if (m.tasks.isEmpty()) 1 else 0)
-    val fit = fitRows(m.habits.size, m.tasks.size, rowSlots(size.height.value, scale) - hints)
-    // Plain rows, no scrolling list: each checkbox keeps its own tap target (see fitRows).
-    Column(GlanceModifier.defaultWeight().fillMaxWidth()) {
-        Label("HABITS", "${m.habitsDone}/${m.habitsTotal}")
-        if (m.habits.isEmpty()) Hint("no habits due today.")
-        RowGroups(m.habits.take(fit.habits), m.date, inner)
-        Label("TASKS", "${m.tasksOpen}")
-        if (m.tasks.isEmpty()) Hint("nothing due today.")
-        RowGroups(m.tasks.take(fit.tasks), m.date, inner)
-        if (fit.more > 0) Box(GlanceModifier.height(ROW_DP.dp).clickable(openApp), contentAlignment = Alignment.CenterStart) {
-            MonoText("+${fit.more} more", DIM)
-        }
-    }
-
-    // Bottom bar: [+ add]  |  [✎ journal]●  (both open pop-ups over the home screen)
-    DashedRule(inner, GlanceModifier.padding(top = 6.dp))
-    Row(GlanceModifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionStartActivity<app.loopdo.android.popup.AddPopupActivity>()), contentAlignment = Alignment.Center) {
-            MonoText("[+ add]", ACCENT, bold = true)
-        }
-        MonoText("|", SEPARATOR)
-        Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionStartActivity<app.loopdo.android.popup.JournalPopupActivity>()), contentAlignment = Alignment.Center) {
-            if (m.journalWritten) MonoText("[✓ journal]", TEXT)
-            else Row(verticalAlignment = Alignment.CenterVertically) { MonoText("[✎ journal]", TEXT); MonoText("●", WARN) }
-        }
-    }
-}
-
-/** Glance allows at most 10 children per Row/Column, so rows go in groups of 10. */
-@Composable
-private fun RowGroups(rows: List<WidgetRow>, date: LocalDate, inner: Dp) {
-    if (rows.isEmpty()) return
-    Column(GlanceModifier.fillMaxWidth()) {
-        rows.chunked(10).forEach { chunk -> Column(GlanceModifier.fillMaxWidth()) { chunk.forEach { RowView(it, date, inner) } } }
-    }
-}
-
-@Composable
-private fun Label(left: String, right: String) {
-    Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
-        MonoText(left, DIM, LABEL_SP, letterSpacingEm = 0.12f)
-        Spacer(GlanceModifier.defaultWeight())
-        MonoText(right, DIM, LABEL_SP, letterSpacingEm = 0.12f)
-    }
-}
-
-@Composable
-private fun Hint(text: String) = Box(GlanceModifier.height(ROW_DP.dp), contentAlignment = Alignment.CenterStart) { MonoText(text, DIM, SMALL_SP) }
-
-/** `[ ] title ........ right [+1]`: only the checkbox ticks; the name opens the app (item screens: M5). */
-@Composable
-private fun RowView(r: WidgetRow, date: LocalDate, inner: Dp) {
-    val color = if (r.done) DONE else TEXT
-    val scale = LocalContext.current.resources.configuration.fontScale
-    val charDp = BODY_SP * 0.6f * scale // JetBrains Mono advance ≈ 0.6 em
-    val rightDp = if (r.right.isEmpty()) 0f else (r.right.length + 1) * charDp
-    val titleMax = (inner.value - 48 - rightDp - if (r.plusStep != null) 56 else 0).coerceAtLeast(40f).dp
-    val ctx = LocalContext.current
-    fun tap(kind: TapKind) = actionSendBroadcast(
-        Intent(ctx, WidgetTapReceiver::class.java).setData(Uri.parse(WidgetTap(kind, r.id, date, r.done, r.plusStep ?: 1).toUri())),
-    )
-    val check = when {
-        !r.isHabit -> tap(TapKind.TASK)
-        r.done -> tap(TapKind.UNTICK)
-        r.plusStep != null -> tap(TapKind.COMPLETE) // [ ] on a count habit = all done (M5)
-        else -> tap(TapKind.TICK)
-    }
-    Row(GlanceModifier.fillMaxWidth().height(ROW_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(GlanceModifier.width(48.dp).fillMaxHeight().clickable(check), contentAlignment = Alignment.CenterStart) {
-            MonoText(if (r.done) "[x]" else "[ ]", color)
-        }
-        // The name opens that habit's detail or that task's editor (M5).
-        val open = actionStartActivity<MainActivity>(
-            androidx.glance.action.actionParametersOf(
-                androidx.glance.action.ActionParameters.Key<String>(if (r.isHabit) MainActivity.EXTRA_HABIT else MainActivity.EXTRA_TASK) to r.id,
-            ),
-        )
-        Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(open), contentAlignment = Alignment.CenterStart) {
-            MonoText(r.title, color, maxWidth = titleMax)
-        }
-        if (r.right.isNotEmpty()) MonoText(r.right, when (r.rightTone) { Tone.WARN -> WARN; Tone.DIM -> DIM; Tone.TEXT -> if (r.done) DONE else TEXT })
-        r.plusStep?.let { step ->
-            Box(GlanceModifier.width(56.dp).fillMaxHeight().clickable(tap(TapKind.PLUS)), contentAlignment = Alignment.CenterEnd) {
-                MonoText("[+$step]", ACCENT)
-            }
-        }
+        val done = goAsync()
+        graph.scope.launch { try { graph.redrawWidget() } finally { done.finish() } }
     }
 }

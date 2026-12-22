@@ -94,17 +94,19 @@ class TasksViewModel(
     fun task(id: String): Flow<TaskDetail?> = data.task(id)
     fun subtasks(id: String): Flow<List<Subtask>> = data.subtasks(id)
 
-    data class Snack(val text: String, val id: Long = System.nanoTime())
+    data class Snack(val text: String, val bad: Boolean = false, val id: Long = System.nanoTime())
     private val _message = MutableStateFlow<Snack?>(null)
     val message: StateFlow<Snack?> = _message.asStateFlow()
     fun dismiss(id: Long) { _message.compareAndSet(_message.value?.takeIf { it.id == id }, null) }
-    private fun show(text: String) { _message.value = Snack(text) }
+    private fun show(text: String, bad: Boolean = false) { _message.value = Snack(text, bad) }
+    /** A refusal the screen has no place of its own for. */
+    fun showMessage(text: String) = show(text, bad = true)
 
     /** One action; a rule's refusal (plain words) goes to [onError] and nothing was written. */
-    private fun run(done: String? = null, onError: (String) -> Unit = ::show, onDone: () -> Unit = {}, work: suspend () -> Unit) {
+    private fun run(done: String? = null, onError: (String) -> Unit = { show(it, bad = true) }, onDone: () -> Unit = {}, work: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                work(); done?.let(::show); onDone()
+                work(); done?.let { show(it) }; onDone()
             } catch (e: IllegalArgumentException) {
                 onError(e.message ?: GENERIC)
             } catch (e: IllegalStateException) {
@@ -125,7 +127,7 @@ class TasksViewModel(
     }
 
     fun move(id: String, due: LocalDate?) = run("moved.") { actions.moveTask(UUID.fromString(id), due) }
-    fun moveToList(id: String, listId: String?, name: String) = run("moved to # $name.") { actions.moveToList(UUID.fromString(id), listId?.let(UUID::fromString)) }
+    fun moveToList(id: String, listId: String?, name: String) = run("moved to $name.") { actions.moveToList(UUID.fromString(id), listId?.let(UUID::fromString)) }
     fun delete(id: String, onDone: () -> Unit = {}) = run("deleted.", onDone = onDone) { actions.deleteTask(UUID.fromString(id)) }
     fun stopRepeating(templateId: String, onDone: () -> Unit) = run("it won't repeat any more. the ones already made stay.", onDone = onDone) { actions.stopRepeating(UUID.fromString(templateId)) }
     fun addSubtask(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) = run(onError = onError, onDone = onDone) { actions.addSubtask(UUID.fromString(taskId), title) }

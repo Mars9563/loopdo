@@ -76,7 +76,7 @@ class HabitPingsLiveTest {
         // arrive as typed (final review I3).
         val day = pings.today()!!
         val text = "line from the laptop ping test $tag, it's \"fine\" 🏃‍♂️"
-        assertTrue(pings.notifier.post(9_001, Shown(CH_JOURNAL, "nothing written today.", "", listOf(Button("[write]", "write"))),
+        assertTrue(pings.notifier.post(9_001, Shown(CH_JOURNAL, "nothing written today.", "", listOf(Button("Write", "write"))),
             Reminder("journal:-:$day:at", ReminderKind.JOURNAL, null, day, now, Ping.AT)))
         val jId = api.posted.last().id
         withTimeout(30_000) { pings.handle(DbusEvent.Reply(jId, "  $text\n")) }

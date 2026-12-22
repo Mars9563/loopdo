@@ -22,7 +22,7 @@ class BatteryAskTest {
 
     @Test
     fun `the settings row says where it stands`() {
-        assertEquals("unrestricted ✓", batteryLine(unrestricted = true))
+        assertEquals("unrestricted", batteryLine(unrestricted = true))
         assertEquals("optimised", batteryLine(unrestricted = false))
     }
 }

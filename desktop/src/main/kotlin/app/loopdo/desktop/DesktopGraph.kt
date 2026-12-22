@@ -159,22 +159,21 @@ class DesktopGraph(val dataDir: File) {
     }
 
     /** This week's promises, checked ("last week you said" on ~/stats), from the phone's buildReview for this week. */
-    fun thisWeekPromises(): kotlinx.coroutines.flow.Flow<Pair<List<String>, Int>> =
+    fun thisWeek(): kotlinx.coroutines.flow.Flow<app.loopdo.client.stats.ReviewUi?> =
         app.loopdo.client.stats.StatsData(sync.db).rows().map { r ->
-            if (r.versions.isEmpty()) emptyList<String>() to 0
-            else { val today = dateResolver(r.versions)(trustedClock.now().instant)
-                app.loopdo.client.stats.buildReview(r, today, app.loopdo.shared.stats.weekStart(today)).let { it.lastWeekSaid to it.kept } }
+            if (r.versions.isEmpty()) null
+            else { val today = dateResolver(r.versions)(trustedClock.now().instant); app.loopdo.client.stats.buildReview(r, today, app.loopdo.shared.stats.weekStart(today)) }
         }
 
     fun tasksViewModel() = app.loopdo.client.tasks.TasksViewModel(app.loopdo.client.tasks.TaskData(sync.db), taskActions)
 
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
 
-    fun todayViewModel() = TodayViewModel(todayData.rows(), actions, sync.notices, app.loopdo.client.tasks.TaskData(sync.db).templates()) { trustedClock.now().instant }
+    fun todayViewModel() = TodayViewModel(todayData.rows(), actions, sync.notices, app.loopdo.client.tasks.TaskData(sync.db).templates(), todayData::actionsOn) { trustedClock.now().instant }
 }
 
 /** The laptop app's version (shown in ~/settings). */
-const val VERSION = "1.0.5"
+const val VERSION = "1.1.0"
 
 // Google sign-in's local callback; Supabase → Authentication → Redirect URLs must allow http://localhost:36584 (and below).
 const val GOOGLE_CALLBACK_PORT = 36584

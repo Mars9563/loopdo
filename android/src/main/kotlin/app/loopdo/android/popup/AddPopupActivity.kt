@@ -21,7 +21,7 @@ import app.loopdo.android.today.AddSheet
 import app.loopdo.android.ui.theme.LoopDoTheme
 import kotlinx.coroutines.launch
 
-/** The widget's `[+ add]`: the app's add sheet floating over the home screen, keyboard open (locked widget pop-up 1). */
+/** The widget's Add: the app's add sheet floating over the home screen, keyboard open. */
 class AddPopupActivity : ComponentActivity() {
     private val graph get() = (application as LoopDoApp).graph
     private val vm: PopupViewModel by viewModels {
@@ -38,7 +38,7 @@ class AddPopupActivity : ComponentActivity() {
                 return@launch
             }
             setContent {
-                LoopDoTheme(backdrop = false) {
+                LoopDoTheme(ground = false) {
                     var text by rememberSaveable { mutableStateOf(vm.draft(PopupViewModel.ADD)) }
                     var journal by rememberSaveable { mutableStateOf(false) }
                     val error by vm.error.collectAsStateWithLifecycle()

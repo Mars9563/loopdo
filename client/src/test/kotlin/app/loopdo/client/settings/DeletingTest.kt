@@ -16,7 +16,7 @@ class DeletingTest {
     @Test fun deleteOnIsSevenDaysLater() {
         val d = deletingState(asked, null, ist)!!
         assertEquals(LocalDate.of(2026, 11, 25), d.deleteOn)
-        assertEquals("wed 25 nov", d.deleteOnLabel)
+        assertEquals("Wed 25 Nov", d.deleteOnLabel)
         assertEquals(true, d.canKeep)
     }
 

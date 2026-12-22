@@ -1,34 +1,44 @@
 package app.loopdo.android.widget
 
+import app.loopdo.client.notify.TapKind
+import app.loopdo.client.notify.WidgetTap
 import app.loopdo.client.onboarding.StartState
-import app.loopdo.client.today.StreakLine
+import app.loopdo.client.today.HabitItem
+import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayModel
-import app.loopdo.client.today.compact
 import app.loopdo.client.today.countdown
 import app.loopdo.client.today.short
+import app.loopdo.screens.days
 import app.loopdo.shared.habit.HabitKind
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import kotlinx.coroutines.flow.map
 
-enum class Tone { TEXT, DIM, WARN }
+enum class Ring { OPEN, DONE, LATE }
 
-/** One widget row: `[ ] title ... right`. [plusOne] = a count habit's `[+1]`. */
+/**
+ * One widget row. [key] is the same for the same item on every redraw, so Android can never mistake one row for another;
+ * [check] and [plus] name the item and the day they were drawn for. [check] null = the circle opens the item.
+ */
 data class WidgetRow(
-    val id: String, val isHabit: Boolean, val title: String, val done: Boolean,
-    val right: String, val rightTone: Tone,
-    /** An open count habit's [+step] (e.g. 5 for vocab); null = no plus button. */
-    val plusStep: Int?,
+    val key: Long, val id: String, val isHabit: Boolean, val title: String, val ring: Ring, val right: String,
+    val check: WidgetTap?, val plus: WidgetTap? = null,
+    /** The first task under the habits gets a deeper groove. */
+    val split: Boolean = false,
+    /** A habit's count when it was drawn: what Undo goes back to. */
+    val count: Int = 0, val target: Int = 1,
 )
 
-/** Everything the locked widget shows (docs/design/widget/README.md), built only from the today rules. */
+/** Everything the widget shows, built only from the today rules. */
 data class WidgetModel(
-    val date: LocalDate, val dateLabel: String, val countdown: String, val dayEndAt: Instant,
-    val streaks: StreakLine, val habitsDone: Int, val habitsTotal: Int, val habits: List<WidgetRow>,
-    val tasksOpen: Int, val tasks: List<WidgetRow>, val journalWritten: Boolean,
-)
+    val date: LocalDate, val dateLabel: String, val left: String, val dayEndAt: Instant,
+    val streaks: List<String>, val rows: List<WidgetRow>, val journalWritten: Boolean,
+) { val done: Int get() = rows.count { it.ring == Ring.DONE } }
+
+/** What the last tap did, shown for a few seconds with an [undo]. */
+data class WidgetSaid(val text: String, val undo: WidgetTap)
 
 sealed interface WidgetState {
     data object SignedOut : WidgetState
@@ -37,25 +47,57 @@ sealed interface WidgetState {
     data class Ready(val model: WidgetModel) : WidgetState
 }
 
-fun widgetModel(t: TodayModel, dayEndAt: Instant): WidgetModel {
-    // Open first, done rows sink (each part keeps the today screen's order).
-    val habits = (t.habitsOpen + t.habitsDone).map { h ->
-        val done = h.count >= h.target
-        when {
-            done -> WidgetRow(h.id, true, h.title, true, "${h.streak}d", Tone.TEXT, plusStep = null)
-            h.kind == HabitKind.COUNT -> WidgetRow(h.id, true, h.title, false, "${h.count}/${h.target}" + h.unit.orEmpty().let { if (it.isEmpty()) "" else " $it" }, Tone.TEXT, plusStep = h.step)
-            else -> WidgetRow(h.id, true, h.title, false, h.reminderTime?.let { "@$it" }.orEmpty(), Tone.DIM, plusStep = null)
-        }
-    }
-    val late = t.late.map { WidgetRow(it.id, false, it.title, false, "!late " + it.lateSince!!.compact(), Tone.WARN, plusStep = null) }
-    val dueToday = t.dueToday.sortedBy { it.done }.map {
-        WidgetRow(it.id, false, it.title, it.done, if (it.done) "" else it.dueTime?.let { tm -> "@$tm" }.orEmpty(), Tone.DIM, plusStep = null)
-    }
-    return WidgetModel(
-        date = t.date, dateLabel = t.date.short(), countdown = t.endsIn.countdown(), dayEndAt = dayEndAt,
-        streaks = t.streaks, habitsDone = t.habitsDone.size, habitsTotal = t.habitsOpen.size + t.habitsDone.size, habits = habits,
-        tasksOpen = late.size + dueToday.count { !it.done }, tasks = late + dueToday, journalWritten = t.journalToday,
+/** A row's number: the item's own id, so it never depends on where the row stands. */
+fun rowKey(isHabit: Boolean, id: String): Long =
+    (runCatching { UUID.fromString(id) }.getOrElse { UUID.nameUUIDFromBytes(id.toByteArray()) }).let { it.mostSignificantBits xor java.lang.Long.rotateLeft(it.leastSignificantBits, 17) } xor (if (isHabit) 0L else 0x5DEECE66DL)
+
+private fun habitRow(h: HabitItem, date: LocalDate): WidgetRow {
+    val done = h.count >= h.target; val counts = h.kind == HabitKind.COUNT
+    fun tap(kind: TapKind, step: Int = 1) = WidgetTap(kind, h.id, date, done, step)
+    return WidgetRow(
+        rowKey(true, h.id), h.id, true, h.title, if (done) Ring.DONE else Ring.OPEN,
+        right = when { counts -> "${h.count} of ${h.target}"; done -> days(h.streak); else -> h.reminderTime?.toString().orEmpty() },
+        // The circle of a count habit fills it up; once full it opens the habit, where the exact number is set.
+        check = when { counts && done -> null; counts -> tap(TapKind.COMPLETE); done -> tap(TapKind.UNTICK); else -> tap(TapKind.TICK) },
+        plus = if (counts && !done) tap(TapKind.PLUS, h.step) else null, count = h.count, target = h.target,
     )
+}
+
+private fun taskRow(t: TaskItem, date: LocalDate, split: Boolean) = WidgetRow(
+    rowKey(false, t.id), t.id, false, t.title, when { t.done -> Ring.DONE; t.lateSince != null -> Ring.LATE; else -> Ring.OPEN },
+    right = when { t.done -> ""; t.lateSince != null -> "Late " + days(ChronoUnit.DAYS.between(t.lateSince, date).toInt().coerceAtLeast(1)); else -> t.dueTime?.toString().orEmpty() },
+    check = WidgetTap(TapKind.TASK, t.id, date, t.done), split = split,
+)
+
+/**
+ * Habits in the owner's order, then tasks: late ones first. A finished row stays where it is and lights up, so nothing
+ * moves under a finger (in November 2025's scrolling widget a tap on one row once ticked another).
+ */
+fun widgetModel(t: TodayModel, dayEndAt: Instant): WidgetModel {
+    val habits = t.habits.map { habitRow(it, t.date) }
+    // A late task ticked today is in "due today" by the today rules; here it keeps its place among the late ones.
+    val (wasLate, today) = t.dueToday.partition { it.done && it.due?.isBefore(t.date) == true }
+    val late = (t.late + wasLate).sortedWith(compareBy({ it.due }, { it.id }))
+    val s = t.streaks
+    return WidgetModel(
+        date = t.date, dateLabel = t.date.short(), left = t.endsIn.countdown() + " left", dayEndAt = dayEndAt,
+        streaks = listOf("Journal ${s.journal}", "Perfect ${s.perfect}", "Active ${s.active}", "Freezes ${s.freezes}"),
+        rows = habits + (late + today).mapIndexed { i, task -> taskRow(task, t.date, split = i == 0 && habits.isNotEmpty()) },
+        journalWritten = t.journalToday,
+    )
+}
+
+/** What a tap on [row] will say, and how to take it back; null when there is nothing to take back. */
+fun saidFor(tap: WidgetTap, row: WidgetRow): WidgetSaid? {
+    fun back(kind: TapKind, done: Boolean, step: Int = 1) = WidgetTap(kind, tap.id, tap.date, done, step)
+    return when (tap.kind) {
+        TapKind.TICK -> WidgetSaid("${row.title} done", back(TapKind.UNTICK, true))
+        TapKind.UNTICK -> WidgetSaid("${row.title} not done", back(TapKind.TICK, false))
+        TapKind.COMPLETE -> WidgetSaid("${row.title} done", back(TapKind.SET, true, row.count))
+        TapKind.PLUS -> WidgetSaid("${row.title}, ${row.count + tap.step} of ${row.target}", back(TapKind.SET, false, row.count))
+        TapKind.TASK -> WidgetSaid("${row.title} ${if (tap.done) "not done" else "done"}", back(TapKind.TASK, !tap.done))
+        TapKind.SET -> null
+    }
 }
 
 /** Nothing tickable until the app is ready: ticks before the first sync could collide with restored data. */
@@ -67,43 +109,8 @@ fun widgetState(start: StartState, today: TodayModel?, dayEndAt: Instant?): Widg
 }
 
 /**
- * The widget's state for a live Glance session: built once at the start and again after every
- * [changes] signal (database change or an explicit redraw). Glance keeps a session open and
- * only recomposes on update, so state read once at session start would go stale.
- */
-fun widgetStates(changes: kotlinx.coroutines.flow.Flow<Unit>, snapshot: suspend () -> WidgetState): kotlinx.coroutines.flow.Flow<WidgetState> =
-    changes.onStart { emit(Unit) }.conflate().map { snapshot() }
-
-/** How many habit and task rows the widget shows, and how many are left for "+n more". */
-data class Fit(val habits: Int, val tasks: Int, val more: Int)
-
-/**
- * The widget has no scrolling list (owner, 2026-11-15: Android's recycled list rows once ticked the
- * wrong item). Rows fill [slots] in list order; on overflow the last slot says "+n more".
- */
-fun fitRows(habits: Int, tasks: Int, slots: Int): Fit {
-    val total = habits + tasks
-    if (total <= slots) return Fit(habits, tasks, 0)
-    val shown = (slots - 1).coerceAtLeast(0)
-    val h = minOf(habits, shown)
-    val t = minOf(tasks, shown - h)
-    return Fit(h, t, total - h - t)
-}
-
-/**
- * Row slots in a widget [heightDp] tall. Fixed parts: panel padding 28, rules 1, bottom bar 55,
- * safety 8 (= 92 dp), plus text that grows with the font scale: header 17, streak line 23 and the
- * two section labels 24 each (= 88 dp at scale 1).
- */
-fun rowSlots(heightDp: Float, fontScale: Float): Int =
-    ((heightDp - 92f - 88f * fontScale) / ROW_DP).toInt().coerceAtLeast(0)
-
-/**
  * Everything that must redraw the widget: database changes, sign-in/out (signing out keeps the
- * local rows, so the database alone never fires), an account switch being refused, and explicit redraws.
+ * local rows, so the database alone never fires) and an account switch being refused.
  */
-fun widgetTriggers(
-    rows: kotlinx.coroutines.flow.Flow<*>, session: kotlinx.coroutines.flow.Flow<*>, blocked: kotlinx.coroutines.flow.Flow<*>,
-    refresh: kotlinx.coroutines.flow.Flow<Unit>,
-): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.merge(rows.map { }, session.map { }, blocked.map { }, refresh)
-
+fun widgetTriggers(rows: kotlinx.coroutines.flow.Flow<*>, session: kotlinx.coroutines.flow.Flow<*>, blocked: kotlinx.coroutines.flow.Flow<*>): kotlinx.coroutines.flow.Flow<Unit> =
+    kotlinx.coroutines.flow.merge(rows.map { }, session.map { }, blocked.map { })

@@ -1,6 +1,15 @@
 package app.loopdo.desktop
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -8,17 +17,19 @@ import app.loopdo.client.tasks.SaveScope
 import app.loopdo.client.tasks.TaskDetail
 import app.loopdo.client.tasks.TaskDraft
 import app.loopdo.desktop.ui.LoopDoTheme
-import app.loopdo.desktop.ui.TaskEditor
-import app.loopdo.desktop.ui.TaskEditorUi
+import app.loopdo.screens.TaskEditor
+import app.loopdo.screens.TaskEditorUi
 import app.loopdo.shared.task.RepeatRule
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** M12 #1: the one dim line `[ ] skip if missed · no carry-over` in the laptop's task editor, shown only with a repeat. */
+/** M12 #1: "Skip if missed" in the task editor, shown only with a repeat. */
 @OptIn(ExperimentalTestApi::class)
 class SkipSwitchTest {
     private val today = LocalDate.of(2026, 12, 12)
+
+    private fun ComposeUiTest.skip() = onNode(hasContentDescription("Skip if missed"))
 
     private class Rec : TaskEditorUi {
         val drafts = mutableListOf<TaskDraft>()
@@ -37,35 +48,35 @@ class SkipSwitchTest {
 
     @Test
     fun `no line for a one-off task, the line appears once a repeat is chosen`() = runComposeUiTest {
-        setContent { LoopDoTheme { TaskEditor(oneOff, null, emptyList(), emptyList(), today, Rec()) {} } }
-        onNodeWithText("skip if missed", substring = true).assertDoesNotExist()
-        onNodeWithText("[daily]").performClick()
-        onNodeWithText("[ ] skip if missed · no carry-over").assertExists()
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(oneOff, null, emptyList(), emptyList(), today, Rec()) {} } } }
+        skip().assertDoesNotExist()
+        onNodeWithText("Daily").performScrollTo().performClick()
+        skip().assert(hasStateDescription("Off"))
     }
 
     @Test
     fun `ticking the line saves skipIfMissed on the draft`() = runComposeUiTest {
         val rec = Rec()
-        setContent { LoopDoTheme { TaskEditor(series(false), null, emptyList(), emptyList(), today, rec) {} } }
-        onNodeWithText("[ ] skip if missed · no carry-over").performClick()
-        onNodeWithText("[x] skip if missed · no carry-over").assertExists()
-        onNodeWithText("[save ↵]").performClick()
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(series(false), null, emptyList(), emptyList(), today, rec) {} } } }
+        skip().performScrollTo().performClick()
+        skip().assert(hasStateDescription("On"))
+        onNodeWithText("Save").performScrollTo().performClick()
         assertEquals(listOf(true), rec.drafts.map { it.skipIfMissed })
     }
 
     @Test
     fun `an opened series shows its stored state and saving untouched keeps it`() = runComposeUiTest {
         val rec = Rec()
-        setContent { LoopDoTheme { TaskEditor(series(true), null, emptyList(), emptyList(), today, rec) {} } }
-        onNodeWithText("[x] skip if missed · no carry-over").assertExists()
-        onNodeWithText("[save ↵]").performClick()
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(series(true), null, emptyList(), emptyList(), today, rec) {} } } }
+        skip().assert(hasStateDescription("On"))
+        onNodeWithText("Save").performScrollTo().performClick()
         assertEquals(listOf(true), rec.drafts.map { it.skipIfMissed })
     }
 
     @Test
     fun `a copy shows its series' switch`() = runComposeUiTest {
         val copy = TaskDetail("c1", "lipoma drops", null, today, null, null, null, templateId = "s1", completedOn = null, lateSince = null, generatedThrough = null)
-        setContent { LoopDoTheme { TaskEditor(copy, RepeatRule.Daily, emptyList(), emptyList(), today, Rec(), seriesSkip = true) {} } }
-        onNodeWithText("[x] skip if missed · no carry-over").assertExists()
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(copy, RepeatRule.Daily, emptyList(), emptyList(), today, Rec(), seriesSkip = true) {} } } }
+        skip().assert(hasStateDescription("On"))
     }
 }

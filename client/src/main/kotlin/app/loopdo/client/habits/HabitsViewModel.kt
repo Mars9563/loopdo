@@ -59,7 +59,7 @@ class HabitsViewModel(
     /** A short bottom message ("archived. it stops from tomorrow."). */
     val message: StateFlow<Snack?> = _message.asStateFlow()
 
-    data class Snack(val text: String, val id: Long = System.nanoTime())
+    data class Snack(val text: String, val bad: Boolean = false, val id: Long = System.nanoTime())
 
     fun dismiss(id: Long) { _message.compareAndSet(_message.value?.takeIf { it.id == id }, null) }
 
@@ -67,11 +67,11 @@ class HabitsViewModel(
      * Runs one action. A rule's refusal (plain message) goes to [onError] and nothing was written;
      * the screen keeps what was typed. Anything else is logged and shown as a retry message.
      */
-    private fun run(done: String?, onError: (String) -> Unit = ::show, onDone: () -> Unit = {}, work: suspend () -> Unit) {
+    private fun run(done: String?, onError: (String) -> Unit = { show(it, bad = true) }, onDone: () -> Unit = {}, work: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 work()
-                done?.let(::show)
+                done?.let { show(it) }
                 onDone()
             } catch (e: IllegalArgumentException) {
                 onError(e.message ?: GENERIC)
@@ -86,7 +86,7 @@ class HabitsViewModel(
         }
     }
 
-    private fun show(text: String) { _message.value = Snack(text) }
+    private fun show(text: String, bad: Boolean = false) { _message.value = Snack(text, bad) }
 
     /**
      * Creates ([id] null) or edits a habit, then starts [pause] if one was picked. [onSaved] gets the
@@ -102,7 +102,7 @@ class HabitsViewModel(
         }
     }
 
-    fun archive(id: UUID, onDone: () -> Unit) = run("archived. it stops from tomorrow; [restore] is under archived.", onDone = onDone) { actions.archiveHabit(id) }
+    fun archive(id: UUID, onDone: () -> Unit) = run("archived. it stops from tomorrow; restore it under Archived.", onDone = onDone) { actions.archiveHabit(id) }
     fun restore(id: UUID) = run("restored. it is due again from tomorrow.") { actions.restoreHabit(id) }
     fun deleteForever(id: UUID, onDone: () -> Unit = {}) = run("deleted. its past days still count in your streaks.", onDone = onDone) { actions.hideHabit(id) }
     fun endPause(id: UUID) = run("pause ended. it is due again from tomorrow.") { actions.endPause(id) }

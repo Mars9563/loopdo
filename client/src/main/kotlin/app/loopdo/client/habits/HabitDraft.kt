@@ -33,7 +33,7 @@ fun checkDraft(d: HabitDraft): HabitDraft {
     require(title.length >= MIN_TITLE) { "that title is too short. use at least $MIN_TITLE characters." }
     require(title.length <= MAX_TITLE) { "that title is too long. keep it under $MAX_TITLE characters." }
 
-    require(d.recurrence != Recurrence.PAUSED) { "use [pause] to pause a habit." }
+    require(d.recurrence != Recurrence.PAUSED) { "use Pause to pause a habit." }
     require(d.recurrence != Recurrence.WEEKDAYS || d.weekdays.isNotEmpty()) { "pick at least one weekday." }
 
     if (d.kind == HabitKind.YES_NO) {

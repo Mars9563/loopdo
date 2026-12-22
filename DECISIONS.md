@@ -156,7 +156,19 @@ reset once wiped a 219-day journal streak).
   phone may stay quiet until `active_until` runs out (≤ 2 min). Owner accepted after shrinking it from 5 min.
 - **Laptop pings arrive a few seconds late** (15 s timer sweep) — owner: not an issue.
 - **The OAuth callback server binds all interfaces** for its 3-minute window (supabase-kt has no host option).
-- **"habits + tasks" is one row** in the laptop's settings (the locked design): it switches both together.
 - **Free tiers** (Supabase, PowerSync) are the chosen hosting; their quotas apply.
 - The ledgers in the private docs also list deferred *minor* review findings per milestone; they are known and
   queued, not forgotten.
+
+## 9. The look (1.1.0)
+
+- **Skeuomorphic** [owner, 2026-12-22]: dark plates, raised keys, sunken wells, lit lamps and a dot display, in plain
+  sentences. It replaces the terminal look in both apps and the widget.
+- **One kit, two apps**: `look/` holds the look and the shared screens, and is compiled into the phone and the laptop
+  app. Rules stay in `shared/`.
+- **The widget scrolls** and is made of plain Android views with real text [owner].
+- **Holding on the phone is a right click on the laptop**; habits are dragged into order on both.
+- **Nothing typed is dropped**: a checklist item or list name still in its field is saved with the task, and the laptop
+  asks before leaving a task with unsaved words.
+- **Large text**: what is read grows with the phone's setting all the way; tab names, selectors and counters stop at
+  about 1.3, so no key is pushed off the screen.

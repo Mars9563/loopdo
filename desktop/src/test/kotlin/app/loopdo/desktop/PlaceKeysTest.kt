@@ -17,7 +17,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.desktop.ui.placeKeys
-import app.loopdo.desktop.ui.typingField
+import app.loopdo.look.typingField
 import app.loopdo.desktop.ui.rootKeys
 import androidx.compose.ui.test.onRoot
 import kotlin.test.Test

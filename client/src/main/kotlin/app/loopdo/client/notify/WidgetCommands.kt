@@ -42,6 +42,7 @@ class WidgetCommands(
             TapKind.COMPLETE -> complete(id, tap.date)
             TapKind.UNTICK -> untickHabit(id, tap.date)
             TapKind.TASK -> toggleTask(id, tap.done)
+            TapKind.SET -> run { actions.setHabitCount(id, tap.step, tap.date) }
         }
     }
 
