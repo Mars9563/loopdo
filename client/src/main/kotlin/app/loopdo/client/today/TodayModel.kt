@@ -81,6 +81,8 @@ data class TodayModel(
     val lists: List<ListGroup>,
     /** Today already has a journal day (text or photo): the widget shows [✓ journal]. */
     val journalToday: Boolean = false,
+    /** Every habit due today in the owner's order, done or not: a finished one lights up where it is. */
+    val habits: List<HabitItem> = habitsOpen + habitsDone,
 )
 
 /**
@@ -157,7 +159,7 @@ fun buildToday(
         habitsDone = items.filter { it.count >= it.target },
         dueToday = ordered.filter { t ->
             states[t] == TaskState.DUE_TODAY || (t.dueDate != null && t.completedOn == today)
-        }.map(item).sortedBy { it.done },
+        }.map(item),
         inbox = ordered.filter { it.dueDate == null && it.listId == null && it.completedOn == null }.map(item),
         lists = lists.sortedBy { it.sortOrder }.map { l ->
             // Owner, 2026-11-25: all the list's open tasks, with their dates (one due today also shows under TODAY).
@@ -166,6 +168,7 @@ fun buildToday(
             ListGroup(l.id, l.name, lateTasks(late, item) + rest.sortedWith(compareBy(nullsLast()) { it.dueDate }).map(item))
         },
         journalToday = today in journalDays,
+        habits = items,
     )
 }
 

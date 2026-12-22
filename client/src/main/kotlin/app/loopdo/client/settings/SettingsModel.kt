@@ -23,22 +23,22 @@ fun inForceNow(versions: List<DaySettingsVersion>, now: Instant): DaySettings = 
 
 private fun waiting(versions: List<DaySettingsVersion>, now: Instant) = versions.filter { it.effectiveAt > now }.minByOrNull { it.effectiveAt }
 
-/** "from thu 19 nov 04:00: day ends 06:00" (or the zone) while a change waits for today to end; null otherwise. */
+/** "From Thu 19 Nov, 04:00: day ends 06:00" (or the zone) while a change waits for today to end; null otherwise. */
 fun pendingLine(versions: List<DaySettingsVersion>, now: Instant): String? {
     val next = waiting(versions, now) ?: return null
     val cur = inForceNow(versions, now)
     if (next.settings == cur) return null // what [keep] leaves behind: nothing will change (review I5)
-    val start = next.effectiveAt.atZone(cur.zone).format(DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)).lowercase()
+    val start = next.effectiveAt.atZone(cur.zone).format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH))
     val what = listOfNotNull(
         next.settings.dayEnd.takeIf { it != cur.dayEnd }?.let { "day ends $it" },
-        next.settings.zone.takeIf { it != cur.zone }?.let { "time zone ${it.id.lowercase()}" },
+        next.settings.zone.takeIf { it != cur.zone }?.let { "time zone ${it.id}" },
     ).ifEmpty { listOf("no change") }.joinToString(", ")
-    return "from $start: $what"
+    return "From $start: $what"
 }
 
 /** The `[keep 04:00]` button while a change waits. */
 fun keepLabel(versions: List<DaySettingsVersion>, now: Instant): String? =
-    waiting(versions, now)?.takeIf { it.settings != inForceNow(versions, now) }?.let { "keep ${inForceNow(versions, now).dayEnd}" }
+    waiting(versions, now)?.takeIf { it.settings != inForceNow(versions, now) }?.let { "Keep ${inForceNow(versions, now).dayEnd}" }
 
 /** The settings that will apply once today ends: the waiting change if any, else the current ones. */
 private fun upcoming(versions: List<DaySettingsVersion>, now: Instant): DaySettings = waiting(versions, now)?.settings ?: inForceNow(versions, now)
@@ -79,4 +79,4 @@ fun adminRow(isAdmin: Boolean, signupsOpen: Boolean?): String? = when {
 fun deleteEnabled(typed: String): Boolean = typed.trim().lowercase() == "delete"
 
 fun nextLead(d: Duration): Duration = DAY_END_LEADS[(DAY_END_LEADS.indexOf(d).coerceAtLeast(0) + 1) % DAY_END_LEADS.size]
-fun leadLabel(d: Duration): String = if (d.toMinutes() % 60 == 0L) "${d.toHours()}h" else "${d.toMinutes()}m"
+fun leadLabel(d: Duration): String = if (d.toMinutes() % 60 == 0L) (if (d.toHours() == 1L) "1 hour" else "${d.toHours()} hours") else "${d.toMinutes()} minutes"

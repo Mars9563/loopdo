@@ -38,7 +38,7 @@ interface TodayActions {
     /** "All done": a count habit jumps to today's target (the [ ] on a count habit). */
     suspend fun completeHabit(habitId: UUID, shownDate: LocalDate? = null): Pair<Int, Int>?
     suspend fun untickHabit(habitId: UUID, shownDate: LocalDate? = null): Pair<Int, Int>?
-    suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate? = null): Pair<Int, Int>?
+    suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate? = null, by: Int = 1): Pair<Int, Int>?
     suspend fun debugForgedTick(habitId: UUID, shownDate: LocalDate? = null): Pair<Int, Int>?
     suspend fun completeTask(taskId: UUID): Boolean
     suspend fun reopenTask(taskId: UUID): Boolean
@@ -100,8 +100,8 @@ class Actions(
     /** Yes/no only: back to not done (same day). */
     override suspend fun untickHabit(habitId: UUID, shownDate: LocalDate?) = changeCount(habitId, shownDate) { kind, c, _ -> if (kind == COUNT) c else 0 }
 
-    /** Count only: the same-day −1 correction (spec 6.3), never below 0. */
-    override suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate?) = changeCount(habitId, shownDate) { kind, c, _ -> if (kind == COUNT) maxOf(0, c - 1) else c }
+    /** Count only: the same-day − correction (spec 6.3), never below 0. */
+    override suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate?, by: Int) = changeCount(habitId, shownDate) { kind, c, _ -> if (kind == COUNT) maxOf(0, c - maxOf(1, by)) else c }
 
     /*
      * PowerSync's PATCH carries only the columns whose value changed, and the server refuses a

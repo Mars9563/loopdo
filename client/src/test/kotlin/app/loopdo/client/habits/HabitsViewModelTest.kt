@@ -52,7 +52,7 @@ class HabitsViewModelTest {
     @Test
     fun editorShowsTomorrowForTargetChange() {
         val mon = LocalDate.of(2026, 11, 16)
-        assertEquals("35 → 50 from tomorrow, tue 17 nov. today and every past day keep 35.", targetChangeNote(35, 50, mon))
+        assertEquals("35 to 50 from tomorrow, Tue 17 Nov. Today and every past day keep 35.", targetChangeNote(35, 50, mon))
         assertNull(targetChangeNote(35, 35, mon))
         // A change already saved for tomorrow: the editor starts from it, and still says what it does.
         val vocab = row("v", "japanese vocab", HabitKind.COUNT, target = 35)
@@ -60,7 +60,7 @@ class HabitsViewModelTest {
         assertEquals(50, start.draft.target)
         assertEquals(35, start.todayTarget)
         assertTrue(start.hasHistory)
-        assertEquals("35 → 50 from tomorrow, sun 15 nov. today and every past day keep 35.", targetChangeNote(start.todayTarget, start.draft.target, today))
+        assertEquals("35 to 50 from tomorrow, Sun 15 Nov. Today and every past day keep 35.", targetChangeNote(start.todayTarget, start.draft.target, today))
     }
 
     @Test
@@ -89,9 +89,9 @@ class HabitsViewModelTest {
         assertEquals((8..14).map(::d), list.stripDays)
         assertEquals(listOf("b", "a"), list.active.map { it.id }) // the user's order
         assertEquals(listOf("p"), list.paused.map { it.id })
-        assertEquals("until thu 19 nov", list.paused.single().note)
+        assertEquals("until Thu 19 Nov", list.paused.single().note)
         assertEquals(listOf("x"), list.archived.map { it.id })
-        assertEquals("since tue 10 nov", list.archived.single().note)
+        assertEquals("since Tue 10 Nov", list.archived.single().note)
     }
 
     @Test
@@ -112,7 +112,7 @@ class HabitsViewModelTest {
         val schedules = listOf(ScheduleRow("gym", d(2), Recurrence.WEEKDAYS, gymDays))
         val done = listOf(2, 4, 9, 11, 13).map { LogRow("gym", d(it), 1) } // 6 nov missed
         val detail = habitDetail(gym, schedules, done, today, YearMonth.of(2026, 11))!!
-        assertEquals("mon · wed · fri @18:00", detail.scheduleLine)
+        assertEquals("Mon, Wed, Fri, reminder at 18:00", detail.scheduleLine)
         val expected = computeStreak(habitOutcomes(
             Habit("gym", HabitKind.YES_NO, 1, listOf(HabitSchedule(d(2), Recurrence.WEEKDAYS, gymDays))),
             done.map { HabitLog(it.date, it.count) }, today,

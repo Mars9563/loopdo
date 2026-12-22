@@ -3,8 +3,7 @@ package app.loopdo.look
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -39,7 +39,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private class Layer(val content: @Composable () -> Unit)
+private class Layer(val id: String, val content: @Composable () -> Unit)
+
+/** True on the laptop: sheets open in the middle, and dates and times can be typed. */
+val LocalDesk = staticCompositionLocalOf { false }
+
 private val LocalLayers = staticCompositionLocalOf<MutableList<Layer>> { error("SheetHost is missing") }
 
 /**
@@ -53,7 +57,7 @@ fun SheetHost(insets: Modifier = Modifier, content: @Composable BoxScope.() -> U
     CompositionLocalProvider(LocalLayers provides layers, LocalSheetInsets provides insets) {
         Box(Modifier.fillMaxSize()) {
             content()
-            layers.forEach { l -> key(l) { l.content() } }
+            layers.forEach { l -> key(l.id) { l.content() } }
         }
     }
 }
@@ -62,11 +66,12 @@ private val LocalSheetInsets = staticCompositionLocalOf<Modifier> { Modifier }
 
 /** Draws [content] over the whole app while this is in the composition. */
 @Composable
-fun OnTop(content: @Composable () -> Unit) {
+fun OnTop(name: String, content: @Composable () -> Unit) {
     val layers = LocalLayers.current
     val now by rememberUpdatedState(content)
     DisposableEffect(layers) {
-        val l = Layer { now() }
+        // A steady id, so what a sheet remembers survives a rotation.
+        val l = Layer(name + layers.count { it.id.startsWith(name) }) { now() }
         layers += l
         onDispose { layers -= l }
     }
@@ -77,21 +82,22 @@ enum class Spot { BOTTOM, MIDDLE, SIDE }
 
 /** A plate over the screen. Tapping beside it or going back calls [onClose]; what was typed is the caller's to keep. */
 @Composable
-fun Sheet(name: String, onClose: () -> Unit, spot: Spot = Spot.BOTTOM, width: Dp = 464.dp, content: @Composable ColumnScope.() -> Unit) = OnTop {
+fun Sheet(name: String, onClose: () -> Unit, spot: Spot = if (LocalDesk.current) Spot.MIDDLE else Spot.BOTTOM, width: Dp = 464.dp, content: @Composable ColumnScope.() -> Unit) = OnTop(name) {
     val insets = LocalSheetInsets.current
     LocalBack.current(onClose)
     val rise = remember { Animatable(0f) }
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(220)) }
-    val none = remember { MutableInteractionSource() }
+    val close by rememberUpdatedState(onClose)
     Box(
         Modifier.fillMaxSize().graphicsLayer { alpha = (rise.value * 1.6f).coerceAtMost(1f) }.background(Color(0x9E000000))
-            .combinedClickable(none, indication = null, onClick = onClose).then(insets).padding(11.dp),
+            // By finger or mouse only: a clickable also takes Space or Enter from a field inside as a tap on it (owner, 2026-11-19).
+            .pointerInput(Unit) { detectTapGestures { close() } }.then(insets).padding(11.dp),
         contentAlignment = when (spot) { Spot.BOTTOM -> Alignment.BottomCenter; Spot.MIDDLE -> Alignment.Center; Spot.SIDE -> Alignment.CenterEnd },
     ) {
         Column(
             Modifier.widthIn(max = width).fillMaxWidth().then(if (spot == Spot.SIDE) Modifier.fillMaxSize() else Modifier)
                 .graphicsLayer { translationY = 26.dp.toPx() * (1 - rise.value) }
-                .plate(22.dp).combinedClickable(none, indication = null) {}
+                .plate(22.dp).pointerInput(Unit) { detectTapGestures { } }
                 .semantics { paneTitle = name }
                 .verticalScroll(rememberScrollState()).padding(18.dp, 19.dp, 18.dp, 18.dp),
             content = content,
@@ -110,7 +116,7 @@ fun SheetTitle(text: String, right: String? = null, hot: Boolean = false) = Row(
 
 /** "Delete this?": what happens, Cancel, and the one key that does it. */
 @Composable
-fun Confirm(title: String, body: String, act: String, onAct: () -> Unit, onClose: () -> Unit, spot: Spot = Spot.BOTTOM) = Sheet(title, onClose, spot) {
+fun Confirm(title: String, body: String, act: String, onAct: () -> Unit, onClose: () -> Unit) = Sheet(title, onClose) {
     SheetTitle(title)
     Txt(body, style = type.small, color = Look.dim)
     Actions { Spacer(Modifier.weight(1f)); Key("Cancel", kind = Kind.TEXT, onClick = onClose); Key(act, kind = Kind.HOT, onClick = onAct) }

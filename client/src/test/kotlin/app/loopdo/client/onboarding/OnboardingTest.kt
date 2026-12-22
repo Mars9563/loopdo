@@ -99,7 +99,7 @@ class OnboardingTest {
 
     @Test
     fun exampleSentenceExplainsTheBoundary() = assertEquals(
-        "late nights count as the same day. right now (18:41) it is sun 15 nov; at 02:00 tonight it will still be sun 15 nov.",
+        "Late nights count as the same day. Right now (18:41) it is Sun 15 Nov; at 02:00 tonight it will still be Sun 15 Nov.",
         Onboarding.example(Instant.parse("2026-11-15T13:11:00Z"), ZoneId.of("Asia/Kolkata"), LocalTime.of(4, 0)),
     )
 }

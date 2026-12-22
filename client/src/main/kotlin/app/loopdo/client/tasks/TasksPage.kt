@@ -5,6 +5,7 @@ import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.isSkipped
 import app.loopdo.client.today.TodayRows
 import app.loopdo.client.today.lateTasks
+import app.loopdo.client.today.lateName
 import app.loopdo.client.today.short
 import app.loopdo.client.today.taskItems
 import java.time.LocalDate
@@ -29,7 +30,7 @@ data class UpcomingRow(val item: TaskItem, val date: LocalDate, val series: Bool
 data class TasksPage(
     val today: LocalDate,
     val late: List<TaskItem>,
-    /** Due today: open ones first, then those ticked today. */
+    /** Due today, those ticked today in their place. */
     val dueToday: List<TaskItem>,
     val upcoming: List<UpcomingRow>,
     val noDate: List<TaskItem>,
@@ -74,7 +75,7 @@ fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): 
     return TasksPage(
         today = today,
         late = lateTasks(open.filter { it.dueDate != null && it.dueDate < today }, item),
-        dueToday = ordered.filter { it.dueDate != null && (it.completedOn == today || (it.completedOn == null && it.dueDate == today)) }.map(item).sortedBy { it.done },
+        dueToday = ordered.filter { it.dueDate != null && (it.completedOn == today || (it.completedOn == null && it.dueDate == today)) }.map(item),
         upcoming = (future.map { UpcomingRow(item(it), it.dueDate!!) } + series).sortedWith(compareBy<UpcomingRow> { it.date }.then(app.loopdo.client.today.clockOrder({ it.item.dueTime }, { 0 }, { it.item.title }))),
         noDate = open.filter { it.dueDate == null }.map(item),
         done = ordered.filter { it.completedOn != null }.sortedByDescending { it.completedOn }.map(item),
@@ -82,27 +83,26 @@ fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): 
     )
 }
 
-/** When a task is due, in few words: `since 18 nov`, `today`, `tomorrow`, `thu 26 nov`, or null without a date. */
+/** When a task is due, in few words: `since Sat`, `since 18 Nov, missed 2`, `Today`, `Tomorrow`, `Thu 26 Nov`, or null without a date. */
 fun dueLabel(item: TaskItem, today: LocalDate): String? {
     val due = item.due ?: return null
     return when {
-        !item.done && due < today -> (if (item.missed > 0) "missed ${item.missed} · " else "") + "since " + due.short().substringAfter(' ')
-        due == today -> "today"
-        due == today.plusDays(1) -> "tomorrow"
+        !item.done && due < today -> "since " + due.lateName(today) + if (item.missed > 0) ", missed ${item.missed}" else ""
+        due == today -> "Today"
+        due == today.plusDays(1) -> "Tomorrow"
         else -> due.short()
     }
 }
 
-/** The laptop's upcoming groups: `tomorrow · sun 22 nov`, `this week · …`, `next week · …`, `later · …`. */
+/** The laptop's upcoming groups: `Tomorrow, Sun 22 Nov`, `This week, …`, `Next week, …`, `Later, …`. */
 fun upcomingGroup(date: LocalDate, today: LocalDate): String = when {
-    date == today.plusDays(1) -> "tomorrow"
-    date < today.plusDays(7) -> "this week"
-    date < today.plusDays(14) -> "next week"
-    else -> "later"
-} + " · " + date.short()
+    date == today.plusDays(1) -> "Tomorrow"
+    date < today.plusDays(7) -> "This week"
+    date < today.plusDays(14) -> "Next week"
+    else -> "Later"
+} + ", " + date.short()
 
-/** A row's right side: its day, its time, and its list when the page isn't one list (`tomorrow @18:00 · # home`). */
+/** A row's right side: its day, its time, and its list when the page isn't one list (`Tomorrow, 18:00, Home`; the inbox goes without saying). */
 fun taskTag(t: TaskItem, today: LocalDate, day: Boolean, list: Boolean): String = listOfNotNull(
-    listOfNotNull(if (day) dueLabel(t, today) else null, t.dueTime?.let { "@$it" }).joinToString(" ").ifEmpty { null },
-    if (list) t.listName?.let { "# $it" } ?: "inbox" else null,
-).joinToString(" · ")
+    if (day) dueLabel(t, today) else null, t.dueTime?.toString(), if (list) t.listName else null,
+).joinToString(", ")

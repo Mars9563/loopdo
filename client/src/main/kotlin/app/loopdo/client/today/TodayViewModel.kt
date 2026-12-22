@@ -41,7 +41,8 @@ data class Snack(val text: String, val undo: (suspend () -> Unit)?, val id: Long
 interface TodayUi {
     fun tick(h: HabitItem)
     fun untick(h: HabitItem)
-    fun decrement(h: HabitItem)
+    /** A count habit's sheet: [by] more (or fewer, when negative) than whatever is stored now. */
+    fun add(h: HabitItem, by: Int)
     /** "All done": a count habit jumps to today's target. */
     fun complete(h: HabitItem)
     /** The exact count (long-press → type), or a correction. */
@@ -155,11 +156,10 @@ class TodayViewModel(
         if (actions.untickHabit(id, shownDate()) != null) _snack.value = Snack("${h.title} not done", undo = { actions.tickHabit(id, shownDate()) })
     }
 
-    /** Long-press on a count habit: the same-day −1 correction. */
-    override fun decrement(h: HabitItem) = run {
+    override fun add(h: HabitItem, by: Int) = run {
         val id = UUID.fromString(h.id)
-        val r = actions.decrementHabit(id, shownDate())
-        if (r != null) _snack.value = Snack("${h.title} ${r.second} of ${h.target}", undo = { actions.tickHabit(id, shownDate()) })
+        val r = (if (by > 0) actions.tickHabit(id, shownDate(), by) else actions.decrementHabit(id, shownDate(), -by)) ?: return@run
+        _snack.value = Snack("${h.title} ${r.second} of ${h.target}", undo = { actions.setHabitCount(id, r.first, shownDate()) })
     }
 
     override fun toggleTask(t: TaskItem) = run {
@@ -185,9 +185,9 @@ class TodayViewModel(
         val where = when {
             due == today -> "today"
             due == today.plusDays(1) -> "tomorrow"
-            due != null -> due.toString()
-            listName != null -> "# $listName"
-            else -> "inbox"
+            due != null -> due.short()
+            listName != null -> listName
+            else -> "the inbox"
         }
         _snack.value = Snack("added to $where", null)
     }

@@ -84,7 +84,7 @@ data class MonthCell(val date: LocalDate, val state: CellState, val today: Boole
 data class HabitDetail(
     val id: String,
     val title: String,
-    /** `mon · wed · fri @18:00`, `every day`, or `paused until thu 19 nov`. */
+    /** `Mon, Wed, Fri, reminder at 18:00`, `Every day`, or `Paused until Thu 19 Nov`. */
     val scheduleLine: String,
     val streak: Int,
     val best: Int,
@@ -170,9 +170,9 @@ fun editorStart(habit: HabitRow, schedules: List<ScheduleRow>, logs: List<LogRow
     )
 }
 
-/** `35 → 50 from tomorrow, tue 17 nov. today and every past day keep 35.` (locked screen 4), or null if unchanged. */
+/** `35 to 50 from tomorrow, Tue 17 Nov. Today and every past day keep 35.` (locked screen 4), or null if unchanged. */
 fun targetChangeNote(current: Int, new: Int, today: LocalDate): String? =
-    if (new == current) null else "$current → $new from tomorrow, ${today.plusDays(1).short()}. today and every past day keep $current."
+    if (new == current) null else "$current to $new from tomorrow, ${today.plusDays(1).short()}. Today and every past day keep $current."
 
 /** The pause still running or ahead in [sorted] versions: (paused, resume or null). An ended pause is history. */
 fun <T> currentPause(sorted: List<T>, today: LocalDate, schedule: (T) -> HabitSchedule): Pair<T, T?>? {
@@ -190,14 +190,14 @@ private fun pauseOf(schedules: List<HabitSchedule>, today: LocalDate): PauseInfo
 private fun scheduleLine(schedules: List<HabitSchedule>, reminder: LocalTime?, today: LocalDate): String {
     val s = scheduleOn(schedules, today) ?: schedules.minByOrNull { it.validFrom } ?: return ""
     val days = when (s.recurrence) {
-        Recurrence.DAILY -> "every day"
-        Recurrence.WEEKDAYS -> s.weekdays.sorted().joinToString(" · ") { it.short() }
-        Recurrence.PAUSED -> return pauseOf(schedules, today)?.until?.let { "paused until ${it.short()}" } ?: "paused"
+        Recurrence.DAILY -> "Every day"
+        Recurrence.WEEKDAYS -> s.weekdays.sorted().joinToString(", ") { it.short() }
+        Recurrence.PAUSED -> return pauseOf(schedules, today)?.until?.let { "Paused until ${it.short()}" } ?: "Paused"
     }
-    return days + (reminder?.let { " @$it" } ?: "")
+    return days + (reminder?.let { ", reminder at $it" } ?: "")
 }
 
-fun DayOfWeek.short(): String = getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase(Locale.ENGLISH)
+fun DayOfWeek.short(): String = getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 private fun HabitRow.toHabit(schedules: List<ScheduleRow>) = Habit(
     id = id, kind = kind, target = target, archivedOn = archivedOn,

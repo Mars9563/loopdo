@@ -19,7 +19,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** The journal tab's model (locked journal-log-v2): [today], [feed] with ON THIS DAY, the alt day bar. Today = sat 14 nov 2026. */
+/** The journal tab's model (locked journal-log-v2): [today], [feed] with ON THIS DAY, the alt day bar. Today = Sat 14 Nov 2026. */
 class JournalViewModelTest {
     private val ist = ZoneId.of("Asia/Kolkata")
     private val today = LocalDate.of(2026, 11, 14)
@@ -62,7 +62,7 @@ class JournalViewModelTest {
     @Test
     fun dayBarShowsMoodAndToday() {
         assertEquals(listOf("sat 14 nov", "🙂", "today"), model.feed[0].let { listOf(it.label, it.moodFace, it.dayTag) })
-        assertEquals(listOf("fri 13 nov", "😐", ""), model.feed[1].let { listOf(it.label, it.moodFace, it.dayTag) })
+        assertEquals(listOf("Fri 13 Nov", "😐", ""), model.feed[1].let { listOf(it.label, it.moodFace, it.dayTag) })
         assertEquals("", model.feed[2].moodFace)
     }
 

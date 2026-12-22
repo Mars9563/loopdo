@@ -4,6 +4,7 @@ import app.loopdo.shared.habit.isDue
 import app.loopdo.shared.stats.Completion
 import app.loopdo.shared.stats.Focus
 import app.loopdo.shared.stats.FocusKind
+import app.loopdo.shared.stats.FocusResult
 import app.loopdo.shared.stats.MoodRow
 import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.WeekReview
@@ -35,19 +36,23 @@ class StatsUi(
 /** One row of the focus picker (mock B). */
 data class PickItem(val kind: FocusKind, val itemId: String, val title: String, val goal: Int?, val deadline: LocalDate?, val note: String)
 
+/** A promise of last week: `gym 4 times`, `3 of 4`; [kept] null = its week is still running. */
+data class Said(val title: String, val result: String, val kept: Boolean?)
 data class ReviewUi(
     val review: WeekReview,
     /** Today is the week's Sunday ("today is its last day"). */
     val isLastDay: Boolean,
     /** LAST WEEK YOU SAID: the promises made for this week, checked. */
     val lastWeekSaid: List<String>,
+    /** The same promises as the screens show them: name left, how it went right. */
+    val said: List<Said>,
     val kept: Int,
     /** Items promised for this week: marked `›` in the grid. */
     val focusIds: Set<String>,
     val nextWeek: LocalDate,
     val next: List<Focus>,
     val canEdit: Boolean,
-    /** "pick 1–2" while editable, "opens sun" before the window, "closed" after it. */
+    /** What the window allows now: pick, not yet, or closed. */
     val nextNote: String,
     val canGoForward: Boolean,
     val picker: List<PickItem>,
@@ -60,7 +65,17 @@ fun buildStats(rows: StatsRows, today: LocalDate, year: Int, mode: PixelMode, la
     completion(rows.input, today, last30), last30,
 )
 
-private fun LocalDate.dow() = dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase()
+private fun LocalDate.dow() = dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+private fun said(f: Focus, r: FocusResult, today: LocalDate): Said {
+    val running = today <= f.weekStart.plusDays(6)
+    return when (r) {
+        is FocusResult.Habit -> Said("${f.title} ${r.goal} ${if (r.goal == 1) "time" else "times"}", "${r.done} of ${r.goal}", if (r.kept()) true else if (running && r.done + r.left >= r.goal) null else false)
+        is FocusResult.Task -> r.completedOn.let { done ->
+            Said(f.title, when { done == null && today <= r.deadline -> "Due ${r.deadline.dow()}"; done == null -> "Not done"; r.kept() -> "Done ${done.dow()}"; else -> "Done ${done.dow()}, late" },
+                if (r.kept()) true else if (done == null && today <= r.deadline) null else false)
+        }
+    }
+}
 
 /** The review of [weekStart] (null = the one `[review >]` opens today, spec §2.2). */
 fun buildReview(rows: StatsRows, today: LocalDate, weekStart: LocalDate?): ReviewUi {
@@ -75,9 +90,9 @@ fun buildReview(rows: StatsRows, today: LocalDate, weekStart: LocalDate?): Revie
         rows.input.tasks.filter { it.completedOn == null }.sortedWith(compareBy(nullsLast()) { it.due }).map { t ->
             val due = t.due
             val note = when {
-                due == null -> "no date"
-                due < today -> "late ${java.time.temporal.ChronoUnit.DAYS.between(due, today)}d"
-                else -> "due ${due.dow()}"
+                due == null -> "No date"
+                due < today -> "Late, " + java.time.temporal.ChronoUnit.DAYS.between(due, today).let { if (it == 1L) "1 day" else "$it days" }
+                else -> "Due ${due.dow()}"
             }
             PickItem(FocusKind.TASK, t.id, t.title, null, taskDeadline(t.due, next), note)
         }
@@ -85,22 +100,23 @@ fun buildReview(rows: StatsRows, today: LocalDate, weekStart: LocalDate?): Revie
         review = weekReview(rows.input, start, today),
         isLastDay = today == start.plusDays(6),
         lastWeekSaid = results.map { (f, r) -> focusLine(f, r, today) },
+        said = results.map { (f, r) -> said(f, r, today) },
         kept = results.count { it.second.kept() },
         focusIds = promises.map { it.itemId }.toSet(),
         nextWeek = next,
         next = rows.focus.filter { it.weekStart == next },
         canEdit = canEdit,
-        nextNote = when { canEdit -> "pick 1–2"; today < next.minusDays(1) -> "opens sun"; else -> "closed" },
+        nextNote = when { canEdit -> "Pick 1 or 2"; today < next.minusDays(1) -> "Opens on Sunday"; else -> "Closed" },
         canGoForward = start < reviewWeekFor(today),
         picker = picker,
     )
 }
 
-/** "16–22 nov", or "30 nov–6 dec" across months. */
+/** "16 to 22 Nov", or "30 Nov to 6 Dec" across months. */
 fun weekRange(start: LocalDate): String {
     val end = start.plusDays(6)
     val f = java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-    return (if (start.month == end.month) "${start.dayOfMonth}–${end.format(f)}" else "${start.format(f)}–${end.format(f)}").lowercase()
+    return if (start.month == end.month) "${start.dayOfMonth} to ${end.format(f)}" else "${start.format(f)} to ${end.format(f)}"
 }
 
 /** Opening the review on a Sunday silences that Sunday's 20:00 ping (spec §4.3); any other day doesn't. */

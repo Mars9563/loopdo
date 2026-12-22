@@ -6,13 +6,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val lateFmt = DateTimeFormatter.ofPattern("dMMM", Locale.ENGLISH)
+private val lateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val nameFmt = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-/** `sat 14 nov` (the app's and widget's date style). */
-fun LocalDate.short(): String = format(dayFmt).lowercase(Locale.ENGLISH)
+/** `Sat 14 Nov` (every date in the apps and the widget). */
+fun LocalDate.short(): String = format(dayFmt)
 
-/** `13nov`, for the widget's `!late 13nov`. */
-fun LocalDate.compact(): String = format(lateFmt).lowercase(Locale.ENGLISH)
+/** Since when something is late: `Sat` within the last week, else `13 Nov`. */
+fun LocalDate.lateName(today: LocalDate): String = format(if (this > today.minusDays(7)) nameFmt else lateFmt)
 
-/** `3h18m`, or `42m` in the last hour. */
-fun Duration.countdown(): String = toMinutes().let { if (it >= 60) "${it / 60}h${it % 60}m" else "${it}m" }
+/** `3h 18m`, or `42m` in the last hour. */
+fun Duration.countdown(): String = toMinutes().let { if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m" }

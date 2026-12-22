@@ -92,4 +92,5 @@ fun Txt(
 )
 
 /** `late 3 days` → `Late 3 days`: the shared words are lower case, the screens are in sentence case. */
-fun String.sentence(): String = replaceFirstChar { it.uppercaseChar() }
+fun String.sentence(): String = replace(starts) { it.value.uppercase() }
+private val starts = Regex("^[a-z]|(?<=[.!?] )[a-z]")

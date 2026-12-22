@@ -65,7 +65,7 @@ fun demoToday(): TodayModel {
 object DemoUi : TodayUi {
     override fun tick(h: HabitItem) = Unit
     override fun untick(h: HabitItem) = Unit
-    override fun decrement(h: HabitItem) = Unit
+    override fun add(h: HabitItem, by: Int) = Unit
     override fun complete(h: HabitItem) = Unit
     override fun setCount(h: HabitItem, count: Int) = Unit
     override fun toggleTask(t: TaskItem) = Unit

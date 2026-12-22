@@ -85,11 +85,11 @@ class TasksPageTest {
     fun labels() {
         fun item(due: LocalDate?, done: Boolean = false, missed: Int = 0) = TaskItem("x", "x", null, null, null, done, due = due, missed = missed)
         assertEquals(
-            listOf(null, "since 18 nov", "missed 2 · since 18 nov", "today", "tomorrow", "thu 26 nov", "wed 18 nov"),
-            listOf(item(null), item(nov(18)), item(nov(18), missed = 2), item(today), item(nov(22)), item(nov(26)), item(nov(18), done = true)).map { dueLabel(it, today) },
+            listOf(null, "since Wed", "since Wed, missed 2", "since 14 Nov", "Today", "Tomorrow", "Thu 26 Nov", "Wed 18 Nov"),
+            listOf(item(null), item(nov(18)), item(nov(18), missed = 2), item(nov(14)), item(today), item(nov(22)), item(nov(26)), item(nov(18), done = true)).map { dueLabel(it, today) },
         )
         assertEquals(
-            listOf("tomorrow · sun 22 nov", "this week · thu 26 nov", "next week · mon 30 nov", "later · tue 15 dec"),
+            listOf("Tomorrow, Sun 22 Nov", "This week, Thu 26 Nov", "Next week, Mon 30 Nov", "Later, Tue 15 Dec"),
             listOf(nov(22), nov(26), nov(30), LocalDate.of(2026, 12, 15)).map { upcomingGroup(it, today) },
         )
     }

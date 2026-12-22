@@ -125,7 +125,7 @@ class TasksViewModel(
     }
 
     fun move(id: String, due: LocalDate?) = run("moved.") { actions.moveTask(UUID.fromString(id), due) }
-    fun moveToList(id: String, listId: String?, name: String) = run("moved to # $name.") { actions.moveToList(UUID.fromString(id), listId?.let(UUID::fromString)) }
+    fun moveToList(id: String, listId: String?, name: String) = run("moved to $name.") { actions.moveToList(UUID.fromString(id), listId?.let(UUID::fromString)) }
     fun delete(id: String, onDone: () -> Unit = {}) = run("deleted.", onDone = onDone) { actions.deleteTask(UUID.fromString(id)) }
     fun stopRepeating(templateId: String, onDone: () -> Unit) = run("it won't repeat any more. the ones already made stay.", onDone = onDone) { actions.stopRepeating(UUID.fromString(templateId)) }
     fun addSubtask(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) = run(onError = onError, onDone = onDone) { actions.addSubtask(UUID.fromString(taskId), title) }

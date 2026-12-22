@@ -62,9 +62,9 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
             val h = state as? ItemState.Habit ?: return null
             if (h.done || !h.dueToday) return null
             val soon = r.ping == Ping.BEFORE
-            if (h.yesNo) Shown(CH_HABITS, if (soon) "${h.title} in 10 min" else "${h.title} · now", "", listOf(Button("Done", "tick")))
+            if (h.yesNo) Shown(CH_HABITS, if (soon) "${h.title} in 10 min" else "${h.title}, now", "", listOf(Button("Done", "tick")))
             else Shown( // spec sketch: "water · 3/8"
-                CH_HABITS, (if (soon) "${h.title} in 10 min" else h.title) + " · ${h.count}/${h.target}", "",
+                CH_HABITS, (if (soon) "${h.title} in 10 min" else h.title) + ", ${h.count} of ${h.target}", "",
                 listOf(Button("+${h.step}", "plus", h.step)),
             )
         }
@@ -72,7 +72,7 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
             val t = state as? ItemState.Task ?: return null
             if (t.done) return null
             Shown(
-                CH_TASKS, "${t.title} · ${t.time}", if (r.ping == Ping.BEFORE) "In 10 min" else "Now",
+                CH_TASKS, "${t.title}, ${t.time}", if (r.ping == Ping.BEFORE) "In 10 min" else "Now",
                 listOf(Button("Done", "done"), Button("Snooze 30 min", "snooze")),
             )
         }
@@ -84,7 +84,7 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
             val w = state as? ItemState.Week ?: return null
             if (w.opened) null else Shown(
                 CH_STATS, "Week ${w.number}: ${w.done} of ${w.total} done",
-                (w.focus + "Pick next week's focus").joinToString(" · "), listOf(Button("Review", "review")),
+                (w.focus + "Pick next week's focus").joinToString(", "), listOf(Button("Review", "review")),
             )
         }
         ReminderKind.DAY_END -> {

@@ -26,28 +26,28 @@ private fun ago(t: Instant, now: Instant): String {
     return when {
         d.toMinutes() < 1 -> "just now"
         d.toMinutes() < 60 -> "${d.toMinutes()} min ago"
-        d.toHours() < 24 -> "${d.toHours()} h ago"
-        else -> "${d.toDays()} d ago"
+        d.toHours() < 24 -> "${d.toHours()} hours ago"
+        else -> "${d.toDays()} days ago"
     }
 }
 
 /** The settings DATA line and its second line (locked settings-v1 A/B). */
 fun dataLine(w: Waiting, now: Instant, zone: ZoneId): Pair<String, String?> {
-    if (w.total == 0) return "all saved" to w.lastSaved?.let { ago(it, now) }
+    if (w.total == 0) return "All saved" to w.lastSaved?.let { ago(it, now) }
     val main = listOfNotNull(
         w.changes.takeIf { it > 0 }?.let { plural(it, "change") },
         w.photos.takeIf { it > 0 }?.let { plural(it, "photo") },
-    ).joinToString(" + ") + " waiting"
-    val second = if (w.online) "online · sending…" else {
-        val saved = w.lastSaved?.let { "last saved " + it.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) } ?: "not saved yet"
-        "offline · $saved\nthey go up when you're online"
+    ).joinToString(" and ") + " waiting"
+    val second = if (w.online) "Sending them now" else {
+        val saved = w.lastSaved?.let { "Last saved at " + it.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) } ?: "Not saved yet"
+        "$saved. They go up when you're online."
     }
     return main to second
 }
 
-/** Today's header mark (locked settings-v1 C): `↑n` once something has waited more than 10 minutes. */
-fun todayMark(w: Waiting, now: Instant): String? =
-    if (w.total > 0 && w.oldest != null && Duration.between(w.oldest, now) > Duration.ofMinutes(10)) "↑${w.total}" else null
+/** Today's amber row: how many changes and photos have waited more than 10 minutes, or null. */
+fun todayMark(w: Waiting, now: Instant): Int? =
+    if (w.total > 0 && w.oldest != null && Duration.between(w.oldest, now) > Duration.ofMinutes(10)) w.total else null
 
 /** The live [Waiting] of this phone: PowerSync's upload queue, photos not in R2, and when the queue last emptied. */
 class DataSafety(private val db: PowerSyncDatabase, private val store: KeyValueStore, private val now: () -> Instant) {

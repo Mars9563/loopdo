@@ -27,15 +27,15 @@ class ReminderRulesTest {
         assertEquals("gym in 10 min", before.title)
         assertEquals(listOf(Button("Done", "tick")), before.buttons)
         assertEquals(CH_HABITS, before.channel)
-        assertEquals("gym · now", decide(r(ReminderKind.HABIT, "gym"), yesNo(), d18, quiet = false)!!.title)
+        assertEquals("gym, now", decide(r(ReminderKind.HABIT, "gym"), yesNo(), d18, quiet = false)!!.title)
     }
 
     @Test fun countHabitShowsProgressAndStep() {
         val w = decide(r(ReminderKind.HABIT, "water"), water(3), d18, quiet = false)!!
-        assertEquals("water · 3/8", w.title)
+        assertEquals("water, 3 of 8", w.title)
         assertEquals(listOf(Button("+1", "plus", 1)), w.buttons)
         val k = decide(r(ReminderKind.HABIT, "kanji", Ping.BEFORE), water(0, step = 10, title = "kanji", target = 50), d18, quiet = false)!!
-        assertEquals("kanji in 10 min · 0/50", k.title)
+        assertEquals("kanji in 10 min, 0 of 50", k.title)
         assertEquals(listOf(Button("+10", "plus", 10)), k.buttons)
     }
 
@@ -54,7 +54,7 @@ class ReminderRulesTest {
 
     @Test fun taskButtons() {
         val s = decide(r(ReminderKind.TASK, "rent", Ping.BEFORE), ItemState.Task("pay rent", LocalTime.of(18, 30), done = false), d18, quiet = false)!!
-        assertEquals("pay rent · 18:30", s.title)
+        assertEquals("pay rent, 18:30", s.title)
         assertEquals("In 10 min", s.body)
         assertEquals(listOf(Button("Done", "done"), Button("Snooze 30 min", "snooze")), s.buttons)
         assertEquals(CH_TASKS, s.channel)
@@ -106,7 +106,7 @@ class ReminderRulesTest {
         val r = r(ReminderKind.WEEK_REVIEW, null)
         val s = decide(r, ItemState.Week(47, 33, 40, listOf("gym 3/4"), opened = false), d18, quiet = false)!!
         assertEquals("Week 47: 33 of 40 done", s.title)
-        assertEquals("gym 3/4 · Pick next week's focus", s.body)
+        assertEquals("gym 3/4, Pick next week's focus", s.body)
         assertEquals(listOf(Button("Review", "review")), s.buttons)
         assertEquals(CH_STATS, s.channel)
         assertEquals("Pick next week's focus", decide(r, ItemState.Week(47, 1, 2, emptyList(), false), d18, false)!!.body)

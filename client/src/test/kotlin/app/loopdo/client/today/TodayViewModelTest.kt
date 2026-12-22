@@ -31,7 +31,7 @@ private class FakeActions : TodayActions {
     override suspend fun untickHabit(habitId: UUID, shownDate: LocalDate?) = 1 to 0
     override suspend fun setHabitCount(habitId: UUID, count: Int, shownDate: LocalDate?): Pair<Int, Int>? = 0 to count
     override suspend fun completeHabit(habitId: UUID, shownDate: LocalDate?): Pair<Int, Int>? = 0 to 1
-    override suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate?) = 1 to 0
+    override suspend fun decrementHabit(habitId: UUID, shownDate: LocalDate?, by: Int) = 1 to 0
     override suspend fun debugForgedTick(habitId: UUID, shownDate: LocalDate?) = 0 to 1
     override suspend fun completeTask(taskId: UUID) = true
     override suspend fun reopenTask(taskId: UUID) = true

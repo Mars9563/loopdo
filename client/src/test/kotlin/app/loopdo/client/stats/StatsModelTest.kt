@@ -51,15 +51,17 @@ class StatsModelTest {
         assertEquals(w47, r.review.start)
         assertTrue(r.isLastDay)
         assertEquals(listOf("gym 4×  →  3/4 so far"), r.lastWeekSaid)
+        assertEquals(listOf(Said("gym 4 times", "3 of 4", null)), r.said)
         assertEquals(w48, r.nextWeek)
         assertTrue(r.canEdit)
-        assertEquals("pick 1–2", r.nextNote)
+        assertEquals("Pick 1 or 2", r.nextNote)
     }
 
     @Test fun reviewOnMondayIsLastWeekAndEditsThisWeek() {
         val r = buildReview(rows(listOf(focus47, focus48)), mon, weekStart = null)
         assertEquals(w47, r.review.start)
         assertEquals(listOf("gym 4×  →  3/4 · missed by 1"), r.lastWeekSaid)
+        assertEquals(listOf(Said("gym 4 times", "3 of 4", false)), r.said)
         assertEquals(0, r.kept)
         assertEquals(w48, r.nextWeek)
         assertEquals(listOf(focus48), r.next)
@@ -70,14 +72,14 @@ class StatsModelTest {
         val r = buildReview(rows(), wed, weekStart = null)
         assertEquals(w47, r.review.start)
         assertFalse(r.canEdit)
-        assertEquals("opens sun", r.nextNote)
+        assertEquals("Opens on Sunday", r.nextNote)
     }
 
     @Test fun pagingBackIsReadOnly() {
         val r = buildReview(rows(), sun, weekStart = w47.minusDays(7))
         assertEquals(46, r.review.number)
         assertFalse(r.canEdit)
-        assertEquals("closed", r.nextNote)
+        assertEquals("Closed", r.nextNote)
         assertTrue(r.canGoForward)
         assertFalse(buildReview(rows(), sun, weekStart = null).canGoForward) // nothing after the current week
     }
@@ -85,7 +87,7 @@ class StatsModelTest {
     @Test fun pickerListsHabitsAndOpenTasksWithGoals() {
         val p = buildReview(rows(), sun, weekStart = null).picker
         assertEquals(listOf(PickItem(FocusKind.HABIT, "gym", "gym", goal = 7, deadline = null, note = "7 due")), p.filter { it.kind == FocusKind.HABIT })
-        assertEquals(listOf(PickItem(FocusKind.TASK, "t1", "pay rent", goal = null, deadline = LocalDate.of(2026, 11, 25), note = "due wed")), p.filter { it.kind == FocusKind.TASK })
+        assertEquals(listOf(PickItem(FocusKind.TASK, "t1", "pay rent", goal = null, deadline = LocalDate.of(2026, 11, 25), note = "Due Wed")), p.filter { it.kind == FocusKind.TASK })
     }
 
     @Test fun sundayIsTheOnlyDayThatSilencesThePing() {
@@ -102,7 +104,7 @@ class StatsModelTest {
     }
 
     @Test fun weekRangeAcrossMonths() {
-        assertEquals("16–22 nov", weekRange(w47))
-        assertEquals("30 nov–6 dec", weekRange(LocalDate.of(2026, 11, 30)))
+        assertEquals("16 to 22 Nov", weekRange(w47))
+        assertEquals("30 Nov to 6 Dec", weekRange(LocalDate.of(2026, 11, 30)))
     }
 }

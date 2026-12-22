@@ -20,8 +20,8 @@ class TasksViewModelTest {
             listOf(RepeatRule.Daily, RepeatRule.Weekly(setOf(DayOfWeek.MONDAY)), RepeatRule.MonthlyOnDay(16), RepeatRule.EveryNDays(2, today), null),
             seen,
         )
-        assertEquals("↻ repeat", repeatChipLabel(null))
-        assertEquals(listOf("↻ daily", "↻ weekly", "↻ monthly", "↻ every 2 days"), seen.filterNotNull().map(::repeatChipLabel))
+        assertEquals("Repeat", repeatChipLabel(null))
+        assertEquals(listOf("Every day", "Every week", "Every month", "Every 2 days"), seen.filterNotNull().map(::repeatChipLabel))
     }
 
     @Test
@@ -36,7 +36,7 @@ class TasksViewModelTest {
             listOf(LocalDate.of(2026, 11, 18), LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 25)),
             nextDates(RepeatRule.Weekly(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY)), today, 3),
         )
-        assertEquals("next: tue 1 dec, fri 1 jan", nextLine(RepeatRule.MonthlyOnDay(1), LocalDate.of(2026, 12, 1)))
+        assertEquals("Next: Tue 1 Dec, then Fri 1 Jan", nextLine(RepeatRule.MonthlyOnDay(1), LocalDate.of(2026, 12, 1)))
     }
 
     @Test
@@ -56,6 +56,6 @@ class TasksViewModelTest {
             ),
             today,
         )
-        assertEquals(listOf("pay rent · next tue 1 dec", "water plants · next tue 17 nov"), rows.map { it.line })
+        assertEquals(listOf("pay rent, on day 1 of each month, next Tue 1 Dec", "water plants, every day, next Tue 17 Nov"), rows.map { "${it.title}, ${it.line}" })
     }
 }
