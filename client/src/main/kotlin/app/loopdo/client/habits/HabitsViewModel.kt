@@ -102,7 +102,7 @@ class HabitsViewModel(
         }
     }
 
-    fun archive(id: UUID, onDone: () -> Unit) = run("archived. it stops from tomorrow; [restore] is under archived.", onDone = onDone) { actions.archiveHabit(id) }
+    fun archive(id: UUID, onDone: () -> Unit) = run("archived. it stops from tomorrow; restore it under Archived.", onDone = onDone) { actions.archiveHabit(id) }
     fun restore(id: UUID) = run("restored. it is due again from tomorrow.") { actions.restoreHabit(id) }
     fun deleteForever(id: UUID, onDone: () -> Unit = {}) = run("deleted. its past days still count in your streaks.", onDone = onDone) { actions.hideHabit(id) }
     fun endPause(id: UUID) = run("pause ended. it is due again from tomorrow.") { actions.endPause(id) }

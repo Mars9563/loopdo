@@ -79,6 +79,15 @@ class TodayData(private val db: PowerSyncDatabase) {
 
     private val journalDaysSql = JOURNAL_DAYS_SQL
 
+    /** What was done on [date] and when, for the dot display (a habit counts once, at its latest tap). */
+    fun actionsOn(date: LocalDate): Flow<List<DayAction>> = db.watch(
+        """SELECT 'HABIT', completed_at FROM habit_logs WHERE count > 0 AND completed_at IS NOT NULL AND loopdo_date = ?
+           UNION ALL SELECT 'TASK', completed_at FROM tasks WHERE completed_at IS NOT NULL AND completed_on = ?
+           UNION ALL SELECT 'JOURNAL', stamped_at FROM journal_lines WHERE deleted_at IS NULL AND stamped_at IS NOT NULL
+             AND entry_id IN (SELECT id FROM journal_entries WHERE loopdo_date = ?)""",
+        List(3) { date.toString() },
+    ) { DayAction(parseInstant(it.str(1)!!), DayAction.Kind.valueOf(it.str(0)!!)) }
+
     fun rows(): Flow<TodayRows> {
         val flows: List<Flow<List<Any>>> = listOf(
             db.watch(versionsSql) { version(it) },

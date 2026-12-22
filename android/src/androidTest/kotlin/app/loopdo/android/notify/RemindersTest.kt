@@ -373,7 +373,7 @@ class RemindersTest {
         assertTrue(poster.posted.isEmpty())
         weekOpened = false
         scheduler.fire(key)
-        assertEquals("week 47 review: 33/40 done", poster.posted.values.single().title)
+        assertEquals("Week 47: 33 of 40 done", poster.posted.values.single().title)
     }
 
     @Test

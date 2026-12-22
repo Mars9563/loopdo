@@ -13,6 +13,8 @@ java {
 }
 
 kotlin {
+    // The look kit (colours, material, keys, display): one source folder, compiled into the phone and the laptop app.
+    sourceSets["main"].kotlin.srcDir("../look/src/main/kotlin")
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
     }

@@ -111,9 +111,9 @@ class AuthRepository(
 
         /** Supabase error codes → the app's plain words. */
         fun readable(e: BackendError): String = when {
-            e.code == "invalid_credentials" -> "wrong email or password. try again or [reset]."
+            e.code == "invalid_credentials" -> "wrong email or password. try again, or reset the password."
             e.code == "email_not_confirmed" -> "confirm your email first: enter the code we sent."
-            e.code == "otp_expired" -> "that code is wrong or expired. check it, or tap [resend]."
+            e.code == "otp_expired" -> "that code is wrong or expired. check it, or ask for a new one."
             e.code == "user_already_exists" || e.code == "email_exists" -> "an account with this email exists. sign in instead."
             e.code == "weak_password" -> "that password is too weak: use at least 8 characters."
             e.code == "over_email_send_rate_limit" || e.code == "over_request_rate_limit" -> "too many attempts. wait a minute and try again."

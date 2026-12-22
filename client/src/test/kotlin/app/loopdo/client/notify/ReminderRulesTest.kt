@@ -25,7 +25,7 @@ class ReminderRulesTest {
     @Test fun yesNoHabitBeforeAndAt() {
         val before = decide(r(ReminderKind.HABIT, "gym", Ping.BEFORE), yesNo(), d18, quiet = false)!!
         assertEquals("gym in 10 min", before.title)
-        assertEquals(listOf(Button("[tick]", "tick")), before.buttons)
+        assertEquals(listOf(Button("Done", "tick")), before.buttons)
         assertEquals(CH_HABITS, before.channel)
         assertEquals("gym · now", decide(r(ReminderKind.HABIT, "gym"), yesNo(), d18, quiet = false)!!.title)
     }
@@ -33,10 +33,10 @@ class ReminderRulesTest {
     @Test fun countHabitShowsProgressAndStep() {
         val w = decide(r(ReminderKind.HABIT, "water"), water(3), d18, quiet = false)!!
         assertEquals("water · 3/8", w.title)
-        assertEquals(listOf(Button("[+1]", "plus", 1)), w.buttons)
+        assertEquals(listOf(Button("+1", "plus", 1)), w.buttons)
         val k = decide(r(ReminderKind.HABIT, "kanji", Ping.BEFORE), water(0, step = 10, title = "kanji", target = 50), d18, quiet = false)!!
         assertEquals("kanji in 10 min · 0/50", k.title)
-        assertEquals(listOf(Button("[+10]", "plus", 10)), k.buttons)
+        assertEquals(listOf(Button("+10", "plus", 10)), k.buttons)
     }
 
     @Test fun doneOrGoneShowsNothing() {
@@ -55,28 +55,28 @@ class ReminderRulesTest {
     @Test fun taskButtons() {
         val s = decide(r(ReminderKind.TASK, "rent", Ping.BEFORE), ItemState.Task("pay rent", LocalTime.of(18, 30), done = false), d18, quiet = false)!!
         assertEquals("pay rent · 18:30", s.title)
-        assertEquals("in 10 min", s.body)
-        assertEquals(listOf(Button("[done]", "done"), Button("[snooze 30m]", "snooze")), s.buttons)
+        assertEquals("In 10 min", s.body)
+        assertEquals(listOf(Button("Done", "done"), Button("Snooze 30 min", "snooze")), s.buttons)
         assertEquals(CH_TASKS, s.channel)
-        assertEquals("now", decide(r(ReminderKind.TASK, "rent", Ping.SNOOZE), ItemState.Task("pay rent", LocalTime.of(18, 30), false), d18, false)!!.body)
+        assertEquals("Now", decide(r(ReminderKind.TASK, "rent", Ping.SNOOZE), ItemState.Task("pay rent", LocalTime.of(18, 30), false), d18, false)!!.body)
     }
 
     @Test fun journalOnlyWhenEmpty() {
         assertNull(decide(r(ReminderKind.JOURNAL, null), ItemState.Day(emptyList(), journalWritten = true), d18, quiet = false))
         val j = decide(r(ReminderKind.JOURNAL, null), ItemState.Day(listOf("gym"), journalWritten = false), d18, quiet = false)!!
-        assertEquals("nothing written today.", j.title)
-        assertEquals(listOf(Button("[write]", "write")), j.buttons)
+        assertEquals("Nothing written today", j.title)
+        assertEquals(listOf(Button("Write", "write")), j.buttons)
         assertEquals(CH_JOURNAL, j.channel)
     }
 
     @Test fun dayEndWording() {
         val both = decide(r(ReminderKind.DAY_END, null), ItemState.Day(listOf("gym", "kanji"), journalWritten = false), d18, quiet = false)!!
-        assertEquals("1h left: 2 habits + journal not done", both.title)
+        assertEquals("The day ends soon: 2 habits and journal not done", both.title)
         assertEquals("gym, kanji", both.body)
         assertEquals(CH_DAY_END, both.channel)
         assertEquals(emptyList(), both.buttons)
-        assertEquals("1h left: 1 habit not done", decide(r(ReminderKind.DAY_END, null), ItemState.Day(listOf("gym"), true), d18, false)!!.title)
-        assertEquals("1h left: journal not done", decide(r(ReminderKind.DAY_END, null), ItemState.Day(emptyList(), false), d18, false)!!.title)
+        assertEquals("The day ends soon: 1 habit not done", decide(r(ReminderKind.DAY_END, null), ItemState.Day(listOf("gym"), true), d18, false)!!.title)
+        assertEquals("The day ends soon: journal not done", decide(r(ReminderKind.DAY_END, null), ItemState.Day(emptyList(), false), d18, false)!!.title)
         assertNull(decide(r(ReminderKind.DAY_END, null), ItemState.Day(emptyList(), journalWritten = true), d18, quiet = false))
     }
 
@@ -105,11 +105,11 @@ class ReminderRulesTest {
     @Test fun weekReviewWording() {
         val r = r(ReminderKind.WEEK_REVIEW, null)
         val s = decide(r, ItemState.Week(47, 33, 40, listOf("gym 3/4"), opened = false), d18, quiet = false)!!
-        assertEquals("week 47 review: 33/40 done", s.title)
-        assertEquals("gym 3/4 · pick next week's focus", s.body)
-        assertEquals(listOf(Button("[review >]", "review")), s.buttons)
+        assertEquals("Week 47: 33 of 40 done", s.title)
+        assertEquals("gym 3/4 · Pick next week's focus", s.body)
+        assertEquals(listOf(Button("Review", "review")), s.buttons)
         assertEquals(CH_STATS, s.channel)
-        assertEquals("pick next week's focus", decide(r, ItemState.Week(47, 1, 2, emptyList(), false), d18, false)!!.body)
+        assertEquals("Pick next week's focus", decide(r, ItemState.Week(47, 1, 2, emptyList(), false), d18, false)!!.body)
     }
 
     @Test fun openedReviewShowsNothing() {

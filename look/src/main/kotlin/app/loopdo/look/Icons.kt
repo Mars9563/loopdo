@@ -1,0 +1,48 @@
+package app.loopdo.look
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+private fun circle(x: Float, y: Float, r: Float) = "M${x - r} ${y}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+
+private fun line(name: String, vararg d: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    d.forEach { addPath(addPathNodes(it), stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) }
+}.build()
+
+/** The app's own line icons, one stroke width. */
+object Icons {
+    val today by lazy { line("today", circle(12f, 12f, 8.5f), "m8.5 12.3 2.4 2.4 4.8-5.2") }
+    val tasks by lazy { line("tasks", "M9 6.5h11M9 12h11M9 17.5h11", "M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01") }
+    val habits by lazy { line("habits", "M17 3.5 20.5 7 17 10.5", "M20 7H8a4 4 0 0 0-4 4v1M7 20.5 3.5 17 7 13.5", "M4 17h12a4 4 0 0 0 4-4v-1") }
+    val journal by lazy { line("journal", "M5 19.5 6 15 16 5a2.1 2.1 0 0 1 3 3L9 18z") }
+    val stats by lazy { line("stats", "M5 20v-7M12 20V4M19 20v-11") }
+    val gear by lazy { line("gear", circle(12f, 12f, 3f), "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1") }
+    val plus by lazy { line("plus", "M12 5v14M5 12h14") }
+    val minus by lazy { line("minus", "M5 12h14") }
+    val x by lazy { line("x", "m6.5 6.5 11 11M17.5 6.5l-11 11") }
+    val back by lazy { line("back", "m14.5 5-7 7 7 7") }
+    val fwd by lazy { line("fwd", "m9.5 5 7 7-7 7") }
+    val photo by lazy { line("photo", "M6 6h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-8A2.5 2.5 0 0 1 6 6z", circle(12f, 12.5f, 3.2f)) }
+    val repeat get() = habits
+    private val mouths = listOf("M8 16.5q4-4 8 0", "M8.5 15.8q3.5-2 7 0", "M8.5 15.2h7", "M8.5 14.6q3.5 2.4 7 0", "M7.8 13.8q4.2 5 8.4 0")
+    private val faces by lazy { mouths.mapIndexed { i, m -> line("mood${i + 1}", circle(12f, 12f, 9f), "M9 9.8v.01M15 9.8v.01", m) } }
+    /** 1 awful … 5 great. */
+    fun face(mood: Int): ImageVector = faces[(mood - 1).coerceIn(0, 4)]
+}
+
+val MOOD_WORDS = listOf("Awful", "Low", "Okay", "Good", "Great")
+
+@Composable
+fun Icon(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 22.dp, label: String? = null) =
+    Image(icon, label, modifier.size(size), colorFilter = ColorFilter.tint(color))

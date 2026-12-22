@@ -45,6 +45,9 @@ android {
         }
     }
 
+    // The look kit (colours, material, keys, display): one source folder, compiled into the phone and the laptop app.
+    sourceSets["main"].kotlin.directories.add("../look/src/main/kotlin")
+
     buildFeatures {
         compose = true
         buildConfig = true

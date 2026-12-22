@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 /** D7: while a laptop is in use the phone's ping goes to the quiet channel, buttons and text unchanged. */
 class LaptopRouteTest {
-    private val buttons = listOf(Button("[done]", "done"), Button("[snooze 30m]", "snooze"))
+    private val buttons = listOf(Button("Done", "done"), Button("Snooze 30 min", "snooze"))
 
     @Test
     fun `in use, every ringing channel goes quiet with its buttons`() {

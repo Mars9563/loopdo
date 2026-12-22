@@ -57,7 +57,7 @@ class Onboarding(
             Result.success(Unit)
         } catch (e: IOException) {
             logFailure(e)
-            Result.failure(IOException("setup needs a connection once. connect and tap [start] again."))
+            Result.failure(IOException("setup needs a connection once. connect and tap Start again."))
         } catch (e: IllegalArgumentException) {
             logFailure(e)
             Result.failure(e)

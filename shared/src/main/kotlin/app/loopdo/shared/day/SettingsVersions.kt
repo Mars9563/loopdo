@@ -51,3 +51,13 @@ fun nextVersion(versions: List<DaySettingsVersion>, new: DaySettings, now: Insta
 /** When the LoopDo day that [t] belongs to ends, under the settings in force at [t]. */
 fun dayEndAt(versions: List<DaySettingsVersion>, t: Instant): Instant =
     dayEndInstant(dateResolver(versions)(t), versions.inForceAt(t).settings)
+
+/**
+ * When the LoopDo day that [t] belongs to began: the day before it ended then, or (if the settings changed in
+ * between) the moment the version now in force took over.
+ */
+fun dayStartAt(versions: List<DaySettingsVersion>, t: Instant): Instant {
+    val v = versions.inForceAt(t)
+    val before = dayEndInstant(dateResolver(versions)(t).minusDays(1), v.settings)
+    return if (v.effectiveAt > before || before > t) minOf(v.effectiveAt, t) else before
+}

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -61,6 +62,7 @@ class TodayViewModel(
     private val actions: TodayActions,
     notices: app.loopdo.client.sync.SetAsideNotices,
     templates: kotlinx.coroutines.flow.Flow<List<app.loopdo.client.tasks.TemplateRow>> = flowOf(emptyList()),
+    private val actionsOn: (LocalDate) -> kotlinx.coroutines.flow.Flow<List<DayAction>> = { flowOf(emptyList()) },
     private val now: () -> Instant,
 ) : ViewModel(), TodayUi {
 
@@ -68,6 +70,14 @@ class TodayViewModel(
     val state: StateFlow<TodayModel?> = rows.flatMapLatest { rows ->
         if (rows.versions.isEmpty()) return@flatMapLatest flowOf(null)
         ticker(now) { dayEndAt(rows.versions, now()) }.map { t -> rows.toModel(t)?.first }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Today as the display's line of dots: now, and a mark at every moment something was done. */
+    val dayLine: StateFlow<DayLine?> = rows.flatMapLatest { r ->
+        if (r.versions.isEmpty()) return@flatMapLatest flowOf(null)
+        val dateAt = app.loopdo.shared.day.dateResolver(r.versions)
+        val times = ticker(now) { dayEndAt(r.versions, now()) }
+        times.map(dateAt).distinctUntilChanged().flatMapLatest { date -> kotlinx.coroutines.flow.combine(times, actionsOn(date)) { t, done -> dayLine(r.versions, done, t) } }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The ~/tasks page (M11), from the same rows and day as Today. */
@@ -124,39 +134,40 @@ class TodayViewModel(
     override fun tick(h: HabitItem) = run {
         val id = UUID.fromString(h.id)
         val r = actions.tickHabit(id, shownDate(), by = if (h.kind == HabitKind.COUNT) h.step else 1) ?: return@run
-        _snack.value = Snack(if (h.kind == HabitKind.COUNT) "+${r.second - r.first}" else "ticked", undo = { actions.setHabitCount(id, r.first, shownDate()) })
+        _snack.value = Snack(if (h.kind == HabitKind.COUNT) "${h.title} ${r.second} of ${h.target}" else "${h.title} done", undo = { actions.setHabitCount(id, r.first, shownDate()) })
     }
 
     override fun complete(h: HabitItem) = run {
         val id = UUID.fromString(h.id)
         val r = actions.completeHabit(id, shownDate()) ?: return@run
-        _snack.value = Snack("all done", undo = { actions.setHabitCount(id, r.first, shownDate()) })
+        _snack.value = Snack("${h.title} done", undo = { actions.setHabitCount(id, r.first, shownDate()) })
     }
 
     override fun setCount(h: HabitItem, count: Int) = run {
         val id = UUID.fromString(h.id)
         val r = actions.setHabitCount(id, count, shownDate()) ?: return@run
-        _snack.value = Snack("set to ${r.second}", undo = { actions.setHabitCount(id, r.first, shownDate()) })
+        _snack.value = Snack("${h.title} ${r.second} of ${h.target}", undo = { actions.setHabitCount(id, r.first, shownDate()) })
     }
 
     /** Tap on a done yes/no habit. */
     override fun untick(h: HabitItem) = run {
         val id = UUID.fromString(h.id)
-        if (actions.untickHabit(id, shownDate()) != null) _snack.value = Snack("unticked", undo = { actions.tickHabit(id, shownDate()) })
+        if (actions.untickHabit(id, shownDate()) != null) _snack.value = Snack("${h.title} not done", undo = { actions.tickHabit(id, shownDate()) })
     }
 
     /** Long-press on a count habit: the same-day −1 correction. */
     override fun decrement(h: HabitItem) = run {
         val id = UUID.fromString(h.id)
-        if (actions.decrementHabit(id, shownDate()) != null) _snack.value = Snack("−1", undo = { actions.tickHabit(id, shownDate()) })
+        val r = actions.decrementHabit(id, shownDate())
+        if (r != null) _snack.value = Snack("${h.title} ${r.second} of ${h.target}", undo = { actions.tickHabit(id, shownDate()) })
     }
 
     override fun toggleTask(t: TaskItem) = run {
         val id = UUID.fromString(t.id)
         if (!t.done) {
-            if (actions.completeTask(id)) _snack.value = Snack("ticked", undo = { actions.reopenTask(id) })
+            if (actions.completeTask(id)) _snack.value = Snack("${t.title} done", undo = { actions.reopenTask(id) })
         } else if (actions.reopenTask(id)) {
-            _snack.value = Snack("unticked", undo = { actions.completeTask(id) })
+            _snack.value = Snack("${t.title} open again", undo = { actions.completeTask(id) })
         } else {
             _snack.value = Snack("a dated task can only be unticked on the day it was done.", null)
         }
@@ -166,7 +177,7 @@ class TodayViewModel(
         if (repeat != null) {
             actions.addRepeatingTask(title, due, time, listId?.let(UUID::fromString), repeat)
             onSaved()
-            _snack.value = Snack("added. ${app.loopdo.client.tasks.repeatLine(repeat, due ?: today)}. it's under ↻ repeating.", null)
+            _snack.value = Snack("added. ${app.loopdo.client.tasks.repeatLine(repeat, due ?: today)}. it's under Repeating.", null)
             return@run
         }
         actions.addTask(title, due, time, listId?.let(UUID::fromString))

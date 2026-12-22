@@ -47,7 +47,7 @@ class LaptopPingsTest {
     private val day = LocalDate.of(2026, 11, 19)
     private val r = Reminder("habit:h1:$day:at", ReminderKind.HABIT, "h1", day, Instant.parse("2026-11-19T12:30:00Z"), Ping.AT)
     private val jr = Reminder("journal:-:$day:at", ReminderKind.JOURNAL, null, day, Instant.parse("2026-11-19T15:30:00Z"), Ping.AT)
-    private val journalShown = Shown(CH_JOURNAL, "journal", "nothing written today.", listOf(Button("[write]", "write")))
+    private val journalShown = Shown(CH_JOURNAL, "journal", "nothing written today.", listOf(Button("Write", "write")))
     private fun kv() = FileKeyValue(File(Files.createTempDirectory("loopdo-rem").toFile(), "reminders.json"))
 
     @Test
@@ -90,7 +90,7 @@ class LaptopPingsTest {
         assertTrue(n.post(7, journalShown, jr))
         val c = api.posted.single()
         assertEquals(0L, c.replaces)
-        assertEquals(listOf("default", "", "${jr.key}|write|1", "[write]", "inline-reply", "reply"), c.actions)
+        assertEquals(listOf("default", "", "${jr.key}|write|1", "Write", "inline-reply", "reply"), c.actions)
         assertEquals("a line for today…", c.hints["x-kde-reply-placeholder-text"]?.value)
         assertEquals("loopdo", c.hints["desktop-entry"]?.value)
         assertEquals(true, c.hints["suppress-sound"]?.value, "KDE adds no sound of its own (loopdo_ plays it)")

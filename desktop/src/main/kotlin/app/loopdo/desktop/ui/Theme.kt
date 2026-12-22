@@ -33,6 +33,8 @@ val Mono: FontFamily by lazy {
     FontFamily(
         Font("jbm-regular", fontBytes("jetbrains_mono_regular.ttf"), FontWeight.Normal),
         Font("jbm-semibold", fontBytes("jetbrains_mono_semibold.ttf"), FontWeight.SemiBold),
+        Font("jbm-bold", fontBytes("jetbrains_mono_bold.ttf"), FontWeight.Bold),
+        Font("jbm-extrabold", fontBytes("jetbrains_mono_extrabold.ttf"), FontWeight.ExtraBold),
     )
 }
 

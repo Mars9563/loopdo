@@ -55,7 +55,7 @@ class OnboardingTest {
     @Test
     fun offlineSubmitShowsMessage() = runTest {
         val r = Onboarding(FakeSettingsApi(IOException("offline")), FakeProfile()).submit(ZoneId.of("Asia/Kolkata"), LocalTime.of(4, 0), "Kaze")
-        assertEquals("setup needs a connection once. connect and tap [start] again.", r.exceptionOrNull()?.message)
+        assertEquals("setup needs a connection once. connect and tap Start again.", r.exceptionOrNull()?.message)
     }
 
     // Found on the owner's phone 2026-11-15: settings saved, then [start] failed before the name was written.
