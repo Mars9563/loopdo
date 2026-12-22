@@ -1,5 +1,6 @@
 package app.loopdo.screens
 
+import app.loopdo.look.Steady
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -91,7 +92,7 @@ fun HabitsOverview(list: HabitsList, vm: HabitListUi, open: String? = null, onOp
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}.padding(end = STREAK + 13.dp), Arrangement.spacedBy(5.dp, Alignment.End)) {
             list.stripDays.forEach { day ->
                 val now = day == list.today
-                Txt(day.dayOfWeek.short().take(1), Modifier.width(12.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .92f, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal), if (now) Look.lit else Look.dim, TextAlign.Center)
+                Steady(1.2f) { Txt(day.dayOfWeek.short().take(1), Modifier.width(12.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .92f, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal), if (now) Look.lit else Look.dim, TextAlign.Center) }
             }
         }
         Movable(list.active, open, onOpen, vm::reorder)

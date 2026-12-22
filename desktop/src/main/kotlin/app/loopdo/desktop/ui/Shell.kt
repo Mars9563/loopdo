@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.loopdo.look.Icon
 import app.loopdo.look.Icons
@@ -149,9 +150,9 @@ fun PocketBox(modifier: Modifier, scroll: ScrollState? = rememberScrollState(), 
 @Composable
 fun Gap(h: Int) = Spacer(Modifier.height(h.dp))
 
-/** A message at the bottom right; it goes by itself, later when there is something to undo or to read twice. */
+/** A message at the bottom right ([above] a bar that is there); it goes by itself, later when there is something to undo or to read twice. */
 @Composable
-fun BoxScope.Message(s: Said?) {
+fun BoxScope.Message(s: Said?, above: Dp = 0.dp) {
     LaunchedEffect(s?.id) { s?.let { delay(if (it.undo != null || it.bad) 7_000 else 4_000); it.gone() } }
-    s?.let { Tell(it.text.sentence(), Modifier.align(Alignment.BottomEnd).padding(22.dp).widthIn(min = 304.dp, max = 460.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max), it.bad, "Undo".takeIf { _ -> it.undo != null }) { it.undo?.invoke() } }
+    s?.let { Tell(it.text.sentence(), Modifier.align(Alignment.BottomEnd).padding(bottom = above).padding(22.dp).widthIn(min = 304.dp, max = 460.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max), it.bad, "Undo".takeIf { _ -> it.undo != null }) { it.undo?.invoke() } }
 }

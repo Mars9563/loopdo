@@ -1,5 +1,7 @@
 package app.loopdo.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import app.loopdo.look.Steady
 import app.loopdo.look.LocalDesk
 import app.loopdo.look.rightClick
 import androidx.compose.foundation.Image
@@ -137,7 +139,8 @@ fun DayLogView(day: DayView, hands: LogHands?, modifier: Modifier = Modifier) = 
     }
 }
 
-private val TIME = 56.dp
+/** The times' column: as wide as "23:55" is at the phone's text size, which it follows up to 1.3. */
+private val TIME @Composable get() = 56.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
 
 @Composable
 private fun LineOf(item: LogItem.Line, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?) = Row(
@@ -145,7 +148,8 @@ private fun LineOf(item: LogItem.Line, onEdit: (() -> Unit)?, onDelete: (() -> U
         if (onEdit == null) Modifier else Modifier.rightClick(onDelete).combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Delete", onLongClick = onDelete),
     ).heightIn(min = 40.dp).padding(vertical = 7.dp),
 ) {
-    Txt(item.line.time?.stamp().orEmpty(), Modifier.width(TIME).padding(top = 2.dp), type.meta)
+    val wide = TIME
+    Steady { Txt(item.line.time?.stamp().orEmpty(), Modifier.width(wide).padding(top = 2.dp), type.meta) }
     Txt(item.line.text, Modifier.weight(1f))
 }
 

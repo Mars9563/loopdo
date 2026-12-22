@@ -1,5 +1,6 @@
 package app.loopdo.look
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,6 +65,16 @@ val LocalBack = staticCompositionLocalOf<@Composable (() -> Unit) -> Unit> { { }
 fun LookTheme(family: FontFamily, back: @Composable (() -> Unit) -> Unit = {}, content: @Composable () -> Unit) {
     val type = remember(family) { LookType(family) }
     CompositionLocalProvider(LocalLookType provides type, LocalBack provides back, content = content)
+}
+
+/**
+ * For words with a fixed place (the tab names, a selector, the letters over a week): they follow the phone's text size
+ * up to [max] and stop there, so none is cut and no key is pushed out. Everything that is read grows all the way.
+ */
+@Composable
+fun Steady(max: Float = 1.3f, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    if (d.fontScale <= max) content() else CompositionLocalProvider(LocalDensity provides Density(d.density, max), content = content)
 }
 
 val type: LookType @Composable get() = LocalLookType.current

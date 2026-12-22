@@ -1,5 +1,6 @@
 package app.loopdo.android.ui
 
+import app.loopdo.look.Steady
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ScrollState
@@ -90,7 +91,7 @@ fun Shell(tab: Tab, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {
                     Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
                     Icon(t.icon, color)
-                    Txt(t.label, style = type.tiny.copy(fontSize = 11.sp, lineHeight = 14.sp, shadow = if (on) glow() else null), color = color, align = TextAlign.Center, maxLines = 1)
+                    Steady { Txt(t.label, style = type.tiny.copy(fontSize = 11.sp, lineHeight = 14.sp, shadow = if (on) glow() else null), color = color, align = TextAlign.Center, maxLines = 1) }
                 }
             }
         }

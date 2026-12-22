@@ -179,7 +179,7 @@ fun <T> Selector(options: List<Pair<T, String>>, chosen: T, modifier: Modifier =
                 Modifier.weight(1f).heightIn(min = 44.dp).combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onChoose(v) }
                     .semantics { selected = i == at }.padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Txt(label, style = type.key, color = c, align = TextAlign.Center, maxLines = 1) }
+            ) { Steady(1.15f) { Txt(label, style = type.key, color = c, align = TextAlign.Center, maxLines = 1) } }
         }
     }
 }

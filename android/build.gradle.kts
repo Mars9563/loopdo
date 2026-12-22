@@ -38,7 +38,11 @@ android {
 
     buildTypes {
         // A separate app ("loopdo_ dev") next to the real one: testing never uninstalls it or touches its data.
-        debug { applicationIdSuffix = ".dev" }
+        debug {
+            applicationIdSuffix = ".dev"
+            // -Ploopdo.fast=1: built like the release, for measuring how smooth it is (a debug build is always slower).
+            if (providers.gradleProperty("loopdo.fast").isPresent) { isDebuggable = false; optimization { enable = true } }
+        }
         release {
             optimization { enable = true }
             signingConfigs.findByName("release")?.let { signingConfig = it }

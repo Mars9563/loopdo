@@ -319,7 +319,7 @@ fun MoodKeys(mood: Int?, modifier: Modifier = Modifier, size: Dp = 52.dp, onMood
 /** M T W T F S S over a month. */
 @Composable
 fun WeekHead(modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(7.dp)) {
-    DayOfWeek.entries.forEach { Txt(it.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), Modifier.weight(1f), type.tiny, align = TextAlign.Center) }
+    DayOfWeek.entries.forEach { Box(Modifier.weight(1f), Alignment.Center) { Steady { Txt(it.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = type.tiny) } } }
 }
 
 /** What a day of a month looks like. */

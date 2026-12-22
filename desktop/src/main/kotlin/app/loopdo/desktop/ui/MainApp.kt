@@ -176,7 +176,7 @@ fun MainApp(g: DesktopGraph) {
                     Place.SETTINGS -> SettingsPlace(g)
                 }
             }
-            Messages(today, journal, habits, tasks, stats)
+            Messages(today, journal, habits, tasks, stats, above = if (place == Place.TODAY) 83.dp else 0.dp)
         }
 
         // What lies over the place.
@@ -245,14 +245,14 @@ private class ListsBinding(private val tasks: TasksViewModel) : TasksPaneUi {
 /** The newest message of any part of the app; each goes by its own clock. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Messages(
-    today: app.loopdo.client.today.TodayViewModel, journal: app.loopdo.client.journal.JournalViewModel, habits: app.loopdo.client.habits.HabitsViewModel, tasks: TasksViewModel, stats: app.loopdo.client.stats.StatsViewModel,
+    today: app.loopdo.client.today.TodayViewModel, journal: app.loopdo.client.journal.JournalViewModel, habits: app.loopdo.client.habits.HabitsViewModel, tasks: TasksViewModel, stats: app.loopdo.client.stats.StatsViewModel, above: androidx.compose.ui.unit.Dp,
 ) {
     val a by today.snack.collectAsState(); val b by journal.snack.collectAsState(); val c by habits.message.collectAsState(); val d by tasks.message.collectAsState(); val e by stats.message.collectAsState()
     Message(listOfNotNull(
         a?.let { s -> Said(s.text, s.id, s.bad, s.undo?.let { { today.undo(s) } }) { today.dismissSnack(s.id) } },
         b?.let { s -> Said(s.text, s.id, s.bad) { journal.dismiss(s.id) } }, c?.let { s -> Said(s.text, s.id, s.bad) { habits.dismiss(s.id) } },
         d?.let { s -> Said(s.text, s.id, s.bad) { tasks.dismiss(s.id) } },
-    ).maxByOrNull { it.id } ?: e?.let { Said(it, it.hashCode().toLong(), bad = true) { stats.dismissMessage() } })
+    ).maxByOrNull { it.id } ?: e?.let { Said(it, it.hashCode().toLong(), bad = true) { stats.dismissMessage() } }, above)
 }
 
 @Composable

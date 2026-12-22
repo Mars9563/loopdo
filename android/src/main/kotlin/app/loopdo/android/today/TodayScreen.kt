@@ -1,5 +1,6 @@
 package app.loopdo.android.today
 
+import app.loopdo.look.Steady
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -162,7 +163,7 @@ private fun ColumnScope.Display(m: TodayModel, line: DayLine?, say: Say?, links:
         val s = m.streaks
         listOf("Journal" to s.journal, "Perfect" to s.perfect, "Active" to s.active, "Freezes" to s.freezes).forEach { (name, n) ->
             Column(Modifier.semantics(mergeDescendants = true) { contentDescription = if (name == "Freezes") "$n freezes held" else "$name: ${count(n, "day")} in a row" }) {
-                Txt(n.toString(), style = type.pad.copy(letterSpacing = type.body.letterSpacing)); Txt(name, style = type.tiny)
+                Steady(1.2f) { Txt(n.toString(), style = type.pad.copy(letterSpacing = type.body.letterSpacing)); Txt(name, style = type.tiny) }
             }
         }
         RoundKey(Icons.gear, "Settings", onClick = links.onSettings)
