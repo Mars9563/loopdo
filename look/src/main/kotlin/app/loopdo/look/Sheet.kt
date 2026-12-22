@@ -1,5 +1,13 @@
 package app.loopdo.look
 
+import androidx.compose.ui.input.key.type as kind
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key as code
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key as KeyCode
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -43,9 +51,6 @@ import androidx.compose.ui.unit.dp
 
 private class Layer(val id: String, val content: @Composable () -> Unit)
 
-/** True on the laptop: sheets open in the middle, and dates and times can be typed. */
-val LocalDesk = staticCompositionLocalOf { false }
-
 private val LocalLayers = staticCompositionLocalOf<MutableList<Layer>> { error("SheetHost is missing") }
 
 /**
@@ -59,10 +64,17 @@ fun SheetHost(insets: Modifier = Modifier, content: @Composable BoxScope.() -> U
     CompositionLocalProvider(LocalLayers provides layers, LocalSheetInsets provides insets) {
         Box(Modifier.fillMaxSize()) {
             content()
-            layers.forEach { l -> key(l.id) { l.content() } }
+            layers.forEachIndexed { i, l -> key(l.id) { CompositionLocalProvider(LocalOnTop provides (i == layers.lastIndex)) { l.content() } } }
         }
     }
 }
+
+/** Whether any sheet lies over the app. */
+@Composable
+fun sheetsOpen(): Boolean = LocalLayers.current.isNotEmpty()
+
+/** Whether this sheet is the topmost one. */
+private val LocalOnTop = staticCompositionLocalOf { true }
 
 private val LocalSheetInsets = staticCompositionLocalOf<Modifier> { Modifier }
 
@@ -90,8 +102,13 @@ fun Sheet(name: String, onClose: () -> Unit, spot: Spot = if (LocalDesk.current)
     val rise = remember { Animatable(0f) }
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(220)) }
     val close by rememberUpdatedState(onClose)
+    // The laptop: the topmost sheet has the keyboard (before a field in it asks for it), so Esc closes that one.
+    val focus = remember { FocusRequester() }
+    val top = LocalDesk.current && LocalOnTop.current
+    LaunchedEffect(top) { if (top) runCatching { focus.requestFocus() } }
+    val keys = if (!LocalDesk.current) Modifier else Modifier.onKeyEvent { e -> (e.code == KeyCode.Escape && e.kind == KeyEventType.KeyDown).also { if (it) close() } }.focusRequester(focus).focusable()
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = (rise.value * 1.6f).coerceAtMost(1f) }.background(Color(0x9E000000))
+        keys.fillMaxSize().graphicsLayer { alpha = (rise.value * 1.6f).coerceAtMost(1f) }.background(Color(0x9E000000))
             // By finger or mouse only: a clickable also takes Space or Enter from a field inside as a tap on it (owner, 2026-11-19).
             .pointerInput(Unit) { detectTapGestures { close() } }.then(insets).padding(11.dp),
         contentAlignment = when (spot) { Spot.BOTTOM -> Alignment.BottomCenter; Spot.MIDDLE -> Alignment.Center; Spot.SIDE -> Alignment.CenterEnd },

@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.loopdo.android.BuildConfig
 import app.loopdo.android.tasks.TaskEditorPage
-import app.loopdo.android.tasks.TaskMenu
 import app.loopdo.android.ui.Fades
 import app.loopdo.android.ui.Page
 import app.loopdo.android.ui.Say
@@ -61,6 +60,7 @@ import app.loopdo.look.type
 import app.loopdo.screens.HabitPad
 import app.loopdo.screens.HabitSheet
 import app.loopdo.screens.TaskLine
+import app.loopdo.screens.TaskMenu
 import app.loopdo.screens.count
 import app.loopdo.screens.isDone
 import app.loopdo.screens.lateMeta

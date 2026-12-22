@@ -6,10 +6,12 @@ import app.loopdo.client.journal.LogBlock
 import app.loopdo.client.journal.LogItem
 import app.loopdo.client.journal.LogLine
 import app.loopdo.desktop.ui.JournalPane
-import app.loopdo.desktop.ui.JournalUi
+import app.loopdo.desktop.ui.Writer
+import app.loopdo.desktop.ui.WriterUi
+import app.loopdo.screens.rememberLogHands
 import app.loopdo.desktop.ui.Place
 import app.loopdo.desktop.ui.Shell
-import app.loopdo.desktop.ui.savedStatus
+import app.loopdo.desktop.ui.Saved
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -21,21 +23,20 @@ class JournalPaneRenderTest {
     private fun day(d: Int, mood: Int, vararg lines: Pair<String, String>) = DayView(
         LocalDate.of(2026, 11, d), mood,
         listOf(LogBlock(lines.mapIndexed { i, (t, x) -> LogItem.Line(i, LogLine(LocalTime.parse(t), x), "", "l$d$i") })),
-        emptyMap(), "", listOf("😞", "😕", "😐", "🙂", "😄")[mood - 1], if (d == 18) "today" else "",
+        emptyMap(), LocalDate.of(2026, 11, d).let { "%s %d Nov".format(it.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase), d) }, listOf("😞", "😕", "😐", "🙂", "😄")[mood - 1], if (d == 18) "today" else "",
     )
 
-    object FakeUi : JournalUi {
+    object FakeUi : WriterUi {
         override val draftVersion = kotlinx.coroutines.flow.MutableStateFlow(0L)
         override fun draftDates(): Set<LocalDate> = emptySet()
         override fun draftFor(date: LocalDate) = ""
         override fun keepDraft(date: LocalDate, text: String, earlierDay: Boolean) {}
         override fun addLines(date: LocalDate, input: String, onSaved: () -> Unit, onError: (String) -> Unit, earlierDay: Boolean) {}
-        override fun editLine(date: LocalDate, lineId: String, new: String, onSaved: () -> Unit, onError: (String) -> Unit) {}
-        override fun deleteLine(date: LocalDate, lineId: String) {}
+        override fun editLine(date: LocalDate, id: String, text: String, onSaved: () -> Unit, onError: (String) -> Unit) {}
+        override fun deleteLine(date: LocalDate, id: String) {}
         override fun setMood(date: LocalDate, mood: Int?) {}
         override fun addPhoto(date: LocalDate, file: File) {}
         override fun deletePhoto(id: String) {}
-        override suspend fun photo(id: String, localPath: String?): File? = null
     }
 
     @Test
@@ -45,7 +46,7 @@ class JournalPaneRenderTest {
         val moods = (4..18).associate { LocalDate.of(2026, 11, it) to listOf(2, 3, 2, 4, 3, 2, 5, 4, 3, 5, 3, 4, 5, 3, 4)[it - 4] }
         val m = JournalModel(today, feed, emptyList(), 12, LocalTime.of(20, 16), moods)
         val out = File("build/renders/journal.png")
-        selfCheck(out) { Shell(Place.JOURNAL, {}, savedStatus("all saved · 1 min ago")) { JournalPane(m, FakeUi) { null } } }
+        selfCheck(out) { Shell(Place.JOURNAL, {}, Saved("All saved", "1 min ago")) { JournalPane(m, FakeUi, rememberLogHands(), null, {}) { Writer(today.date, today.date, m.now, FakeUi, { null }) } } }
         assertTrue(out.length() > 10_000)
     }
 }

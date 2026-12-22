@@ -2,6 +2,7 @@ package app.loopdo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -47,12 +48,13 @@ class ReviewPaneTest {
         assertTrue(r.canEdit, "sunday is a focus day")
         val rec = Rec()
         setContent { LoopDoTheme { ReviewPane(r, rec) } }
-        onNodeWithText("[+ focus]").performClick()
-        onNodeWithText("[−]").performClick()
-        onAllNodes(androidx.compose.ui.test.hasText("gym")).onLast().performClick() // the picker row (the first "gym" is the week grid)
+        onNodeWithText("Focus").performClick(); waitForIdle()
+        onNodeWithText("gym").performClick(); waitForIdle() // the picker row (the week's lamps say it as one line)
+        onNodeWithContentDescription("One less").performClick()
+        onNodeWithText("Save").performClick()
         assertEquals("g", rec.added.single().first.itemId)
-        assertEquals((r.picker.first().goal ?: 0) - 1, rec.added.single().second, "a daily habit starts at 7; [−] makes it 6")
-        selfCheck(File("build/renders/review.png")) { ReviewPane(r, Rec()) }
+        assertEquals((r.picker.first().goal ?: 0) - 1, rec.added.single().second, "a daily habit starts at 7; one less makes it 6")
+        selfCheck(File("build/renders/review.png")) { app.loopdo.desktop.ui.Shell(app.loopdo.desktop.ui.Place.STATS, {}, app.loopdo.desktop.ui.Saved("All saved", "just now")) { ReviewPane(r, Rec()) } }
     }
 
     @Test
@@ -61,8 +63,8 @@ class ReviewPaneTest {
         val r = buildReview(rows(wed), wed, null)
         val rec = Rec()
         setContent { LoopDoTheme { ReviewPane(r, rec) } }
-        onNodeWithText("[+ focus]").performClick()
-        onNodeWithText("times next week").assertDoesNotExist()
+        onNodeWithText("Focus").assertDoesNotExist()
+        onNodeWithText("Set it on Sunday or Monday.").assertExists()
         assertTrue(rec.added.isEmpty())
     }
 }

@@ -1,16 +1,21 @@
 package app.loopdo.desktop
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.client.tasks.SaveScope
 import app.loopdo.client.tasks.TaskDetail
 import app.loopdo.client.tasks.TaskDraft
 import app.loopdo.desktop.ui.LoopDoTheme
-import app.loopdo.desktop.ui.TaskEditor
-import app.loopdo.desktop.ui.TaskEditorUi
-import app.loopdo.desktop.ui.parseDay
+import app.loopdo.screens.TaskEditor
+import app.loopdo.screens.TaskEditorUi
+import app.loopdo.screens.parseDay
 import app.loopdo.shared.task.RepeatRule
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -37,10 +42,10 @@ class TaskEditorTest {
 
     @Test
     fun `a copy of a series asks, and each answer maps to the phone's scope`() {
-        for ((answer, scope) in listOf("[this one]" to SaveScope.ONE, "[this and future]" to SaveScope.SERIES)) runComposeUiTest {
+        for ((answer, scope) in listOf("Only this one" to SaveScope.ONE, "This and the next ones" to SaveScope.SERIES)) runComposeUiTest {
             val rec = Rec()
-            setContent { LoopDoTheme { TaskEditor(copy, RepeatRule.Weekly(setOf(DayOfWeek.THURSDAY)), emptyList(), emptyList(), today, rec) {} } }
-            onNodeWithText("[save ↵]").performClick()
+            setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(copy, RepeatRule.Weekly(setOf(DayOfWeek.THURSDAY)), emptyList(), emptyList(), today, rec) {} } } }
+            onNodeWithText("Save").performScrollTo().performClick()
             assertEquals(0, rec.saves.size, "asks first")
             onNodeWithText(answer).performClick()
             assertEquals<List<Pair<SaveScope, String?>>>(listOf(scope to "s1"), rec.saves)

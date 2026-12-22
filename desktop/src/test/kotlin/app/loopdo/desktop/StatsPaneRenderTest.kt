@@ -6,7 +6,7 @@ import app.loopdo.desktop.ui.Place
 import app.loopdo.desktop.ui.Shell
 import app.loopdo.desktop.ui.StatsActions
 import app.loopdo.desktop.ui.StatsPane
-import app.loopdo.desktop.ui.savedStatus
+import app.loopdo.desktop.ui.Saved
 import app.loopdo.shared.habit.Habit
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.HabitLog
@@ -39,7 +39,7 @@ class StatsPaneRenderTest {
     private fun render(name: String, today: LocalDate, empty: Boolean = false) {
         val s = buildStats(rows(today, empty), today, today.year, PixelMode.MOOD, last30 = true)
         val out = File("build/renders/$name.png")
-        selfCheck(out) { Shell(Place.STATS, {}, savedStatus("all saved · just now")) { StatsPane(s, listOf("gym 3×  3/3 ✓", "pay rent  done tue ✓"), 2, NoOp) } }
+        selfCheck(out) { Shell(Place.STATS, {}, Saved("All saved", "just now")) { StatsPane(s, app.loopdo.client.stats.buildReview(rows(today, empty), today, app.loopdo.shared.stats.weekStart(today)), NoOp) } }
         assertTrue(out.length() > 10_000)
     }
 

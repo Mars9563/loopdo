@@ -36,6 +36,8 @@ dependencies {
 }
 
 tasks.test {
+    // Every class makes its own temp folder, socket and scene, so they can run side by side.
+    maxParallelForks = 4
     // The real data folder is never touched by tests.
     environment("LOOPDO_DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.path)
     // Live tests (real server, the throwaway test user) run only with -Ploopdo.live=1.

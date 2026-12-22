@@ -159,11 +159,10 @@ class DesktopGraph(val dataDir: File) {
     }
 
     /** This week's promises, checked ("last week you said" on ~/stats), from the phone's buildReview for this week. */
-    fun thisWeekPromises(): kotlinx.coroutines.flow.Flow<Pair<List<String>, Int>> =
+    fun thisWeek(): kotlinx.coroutines.flow.Flow<app.loopdo.client.stats.ReviewUi?> =
         app.loopdo.client.stats.StatsData(sync.db).rows().map { r ->
-            if (r.versions.isEmpty()) emptyList<String>() to 0
-            else { val today = dateResolver(r.versions)(trustedClock.now().instant)
-                app.loopdo.client.stats.buildReview(r, today, app.loopdo.shared.stats.weekStart(today)).let { it.lastWeekSaid to it.kept } }
+            if (r.versions.isEmpty()) null
+            else { val today = dateResolver(r.versions)(trustedClock.now().instant); app.loopdo.client.stats.buildReview(r, today, app.loopdo.shared.stats.weekStart(today)) }
         }
 
     fun tasksViewModel() = app.loopdo.client.tasks.TasksViewModel(app.loopdo.client.tasks.TaskData(sync.db), taskActions)

@@ -162,8 +162,8 @@ fun HowItWent(r: ReviewUi) = Column(Modifier.fillMaxWidth()) {
 }
 
 @Composable
-fun LastWeekSaid(r: ReviewUi) = Column(Modifier.fillMaxWidth()) {
-    Label("Last week you said", if (r.said.isEmpty()) null else "${r.kept} of ${r.said.size} kept")
+fun LastWeekSaid(r: ReviewUi, first: Boolean = false) = Column(Modifier.fillMaxWidth()) {
+    Label("Last week you said", if (r.said.isEmpty()) null else "${r.kept} of ${r.said.size} kept", first = first)
     if (r.said.isEmpty()) Note("No focus was set for this week.")
     r.said.forEachIndexed { i, s -> Fact(s.title, s.result, first = i == 0, color = when (s.kept) { true -> Look.green; false -> Look.hot; null -> Look.ink }) }
 }

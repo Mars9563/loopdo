@@ -6,7 +6,7 @@ import app.loopdo.desktop.ui.Place
 import app.loopdo.desktop.ui.SettingsActions
 import app.loopdo.desktop.ui.SettingsPane
 import app.loopdo.desktop.ui.Shell
-import app.loopdo.desktop.ui.savedStatus
+import app.loopdo.desktop.ui.Saved
 import app.loopdo.shared.remind.ReminderPrefs
 import java.io.File
 import java.time.LocalTime
@@ -26,7 +26,7 @@ class SettingsPaneRenderTest {
             override fun clearPin() {}; override fun signOut() {}
         }
         selfCheck(out) {
-            Shell(Place.SETTINGS, {}, savedStatus("all saved · just now")) {
+            Shell(Place.SETTINGS, {}, Saved("All saved", "just now")) {
                 SettingsPane(ui, LaptopSettings(pingsOn = true, autostartOn = true, pinOn = true, email = "you@example.com"), act)
             }
         }

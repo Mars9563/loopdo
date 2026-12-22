@@ -1,22 +1,17 @@
 package app.loopdo.desktop.ui
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,202 +19,112 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.loopdo.client.journal.DayView
 import app.loopdo.client.journal.LogItem
-import app.loopdo.client.today.HabitItem
+import app.loopdo.client.today.DayLine
 import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayModel
 import app.loopdo.client.today.TodayUi
 import app.loopdo.client.today.countdown
 import app.loopdo.client.today.short
-import app.loopdo.shared.habit.HabitKind
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import app.loopdo.look.DayDots
+import app.loopdo.look.Glass
+import app.loopdo.look.Icons
+import app.loopdo.look.Key
+import app.loopdo.look.Kind
+import app.loopdo.look.Label
+import app.loopdo.look.Look
+import app.loopdo.look.MoodKeys
+import app.loopdo.look.More
+import app.loopdo.look.Note
+import app.loopdo.look.PadGrid
+import app.loopdo.look.Swell
+import app.loopdo.look.Txt
+import app.loopdo.look.plate
+import app.loopdo.look.type
+import app.loopdo.screens.DayLogView
+import app.loopdo.screens.HabitPad
+import app.loopdo.screens.HabitSheet
+import app.loopdo.screens.LogHands
+import app.loopdo.screens.TaskLine
+import app.loopdo.screens.count
+import app.loopdo.screens.isDone
+import app.loopdo.screens.lateMeta
+import app.loopdo.screens.todayMeta
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val hm = DateTimeFormatter.ofPattern("HH:mm")
+/** Where Today leads: a habit's page, a task, its menu, the lists, a new task. */
+class TodayLinks(val onHabit: (String) -> Unit = {}, val onTask: (String) -> Unit = {}, val onMenu: (TaskItem) -> Unit = {}, val onTasks: () -> Unit = {}, val onAdd: () -> Unit = {})
 
-/** Small label row: "habits ……… 3/8" (lowercase, lichen; locked desktop-v1 `.lab`). */
-@Composable
-fun Label(left: String, right: String = "", leftColor: androidx.compose.ui.graphics.Color = Fern.lichen, rightContent: (@Composable () -> Unit)? = null) {
-    val t = LocalType.current
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(left, style = t.label.copy(color = leftColor))
-        Spacer(Modifier.weight(1f))
-        if (rightContent != null) rightContent() else BasicText(right, style = t.label.copy(color = if (leftColor == Fern.ember) Fern.ember else Fern.ink))
-    }
-}
-
-/** One 34 dp row: box, title, a right-aligned meta. */
-@Composable
-fun ItemRow(box: String, title: AnnotatedString, done: Boolean = false, onBox: (() -> Unit)? = null, onTitle: (() -> Unit)? = null, meta: @Composable () -> Unit = {}) {
-    val t = LocalType.current
-    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (box.isNotEmpty()) {
-            BasicText(box, style = t.body.copy(color = if (done) Fern.moss else Fern.lichen), modifier = if (onBox != null) Modifier.clickable(onClick = onBox) else Modifier)
-            Spacer(Modifier.width(10.dp))
-        }
-        BasicText(title, style = t.body.copy(color = if (done) Fern.moss else Fern.ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier))
-        Spacer(Modifier.width(8.dp))
-        meta()
-    }
-}
-
-private fun focusTitle(title: String, focus: Boolean) = buildAnnotatedString {
-    if (focus) { withStyle(SpanStyle(color = Fern.mint)) { append("› ") } }
-    append(title)
-}
-
-/** The locked desktop-v1 A: header, streak + focus line, habits | tasks | today's journal. */
+/** The day on one screen: the lit display, then habits, tasks and today's journal side by side, and the writer below. */
 @Composable
 fun TodayPane(
-    m: TodayModel, ui: TodayUi, journal: DayView?, focusLine: String, onWrite: () -> Unit, onAdd: (String) -> Unit,
-    writer: (@Composable () -> Unit)? = null, onOpenTask: (String) -> Unit = {}, onDeleteList: (String) -> Unit = {},
+    m: TodayModel, line: DayLine?, ui: TodayUi, links: TodayLinks, elsewhere: Int = 0,
+    journal: DayView? = null, hands: LogHands? = null, onMood: (Int?) -> Unit = {}, writer: @Composable () -> Unit = {},
 ) {
-    val t = LocalType.current
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("~/today", style = t.title.copy(color = Fern.mint))
-            Spacer(Modifier.width(14.dp))
-            BasicText(m.date.format(dayFmt).lowercase(Locale.ENGLISH), style = t.title.copy(color = Fern.hi))
-            Spacer(Modifier.weight(1f))
-            BasicText("[+ add]", style = t.small.copy(color = Fern.mint), modifier = Modifier.clickable { onAdd("") })
-            Spacer(Modifier.width(22.dp))
-            BasicText("[✎ write]", style = t.small.copy(color = Fern.ink), modifier = Modifier.clickable(onClick = onWrite))
-        }
-        Row(Modifier.fillMaxWidth().dashedBottom().padding(top = 6.dp, bottom = 14.dp)) {
-            val s = m.streaks
-            BasicText(buildAnnotatedString {
-                append("jrnl "); withStyle(SpanStyle(color = Fern.mint)) { append("${s.journal}d") }
-                append("    perfect "); withStyle(SpanStyle(color = Fern.mint)) { append("${s.perfect}d") }
-                append("    active "); withStyle(SpanStyle(color = Fern.mint)) { append("${s.active}d") }
-                if (s.freezes > 0) { append(" "); withStyle(SpanStyle(fontFamily = Glyphs, color = Fern.mint)) { append("\u2744\uFE0E") }; append("${s.freezes}") }
-            }, style = t.small)
-            Spacer(Modifier.weight(1f))
-            if (focusLine.isNotEmpty()) BasicText(focusLine, style = t.small)
-        }
-        Row(Modifier.fillMaxSize().padding(top = 4.dp)) {
-            Column(Modifier.weight(1.1f).fillMaxHeight().dashedRight().padding(top = 14.dp, end = 26.dp).verticalScroll(rememberScrollState())) {
-                HabitsColumn(m, ui)
+    var held by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.fillMaxWidth().height(176.dp).plate().padding(19.dp, 16.dp)) { Display(m, line) }
+        Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(2.dp)) {
+            BoxWithConstraints(Modifier.weight(1.15f).fillMaxHeight()) {
+                val rows = ((m.habits.size + 1) / 2).coerceAtLeast(1)
+                // The pads share the height that is there; from about a hand's width on they only grow empty.
+                val tall = ((maxHeight - 12.dp - 41.dp - 40.dp - 13.dp * (rows - 1)) / rows).coerceIn(102.dp, 176.dp)
+                PocketBox(Modifier.fillMaxSize()) {
+                    Label("Habits", if (m.habits.isEmpty()) null else "${m.habits.count { it.isDone }} of ${m.habits.size}", first = true)
+                    if (m.habits.isEmpty()) Note("No habits due today.", Modifier.padding(vertical = 6.dp))
+                    else PadGrid(m.habits) { h, mod -> HabitPad(h, ui, { held = h.id }, mod, tall) }
+                }
             }
-            Column(Modifier.weight(1f).fillMaxHeight().dashedRight().padding(top = 14.dp, start = 26.dp, end = 26.dp).verticalScroll(rememberScrollState())) {
-                TasksColumn(m, ui, onAdd, onOpenTask, onDeleteList)
-            }
-            Column(Modifier.weight(1.05f).fillMaxHeight().padding(top = 14.dp, start = 26.dp).verticalScroll(rememberScrollState())) {
-                JournalColumn(journal, onWrite, writer)
+            Pocket(1f) { Tasks(m, ui, links, elsewhere) }
+            Pocket(1f) {
+                val lines = journal?.blocks?.flatMap { it.items }?.count { it is LogItem.Line } ?: 0
+                Label("Journal", if (lines == 0) null else count(lines, "line"), first = true)
+                if (journal != null) {
+                    MoodKeys(journal.mood, Modifier.padding(bottom = 14.dp), size = 44.dp, onMood = onMood)
+                    if (journal.blocks.isEmpty()) Note("Nothing yet today. Your first line goes below.") else DayLogView(journal, hands)
+                }
             }
         }
+        Row(Modifier.fillMaxWidth().heightIn(min = 83.dp).plate().padding(19.dp, 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { writer() }
+            Key("Add task", kind = Kind.PALE, icon = Icons.plus, onClick = links.onAdd)
+        }
     }
+    m.habits.firstOrNull { it.id == held }?.let { h -> HabitSheet(h, ui, { links.onHabit(h.id) }) { held = null } }
 }
 
 @Composable
-private fun ColumnScope.HabitsColumn(m: TodayModel, ui: TodayUi) {
-    val t = LocalType.current
-    val total = m.habitsOpen.size + m.habitsDone.size
-    Label("habits", "${m.habitsDone.size}/$total")
-    if (total == 0) BasicText("no habits due today.", style = t.small)
-    m.habitsOpen.forEach { h -> HabitLine(h, ui, done = false) }
-    if (m.habitsDone.isNotEmpty()) Spacer(Modifier.height(14.dp))
-    m.habitsDone.forEach { h -> HabitLine(h, ui, done = true) }
-}
-
-@Composable
-private fun HabitLine(h: HabitItem, ui: TodayUi, done: Boolean) {
-    val t = LocalType.current
-    val count = h.kind == HabitKind.COUNT
-    ItemRow(if (done) "[x]" else "[ ]", focusTitle(h.title, h.focus != null), done, onBox = { if (done) ui.untick(h) else if (count) ui.complete(h) else ui.tick(h) }) {
-        when {
-            done -> BasicText(if (h.streak > 0) "${h.streak}d" else "", style = t.small.copy(color = Fern.moss))
-            h.focus != null -> BasicText(buildAnnotatedString {
-                withStyle(SpanStyle(color = Fern.ink)) { append("${h.focus!!.done}/${h.focus!!.goal}") }; append(" this week")
-                h.reminderTime?.let { append(" · @${it.format(hm)}") }
-            }, style = t.small)
-            count -> Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText("${h.count}/${h.target}", style = t.small.copy(color = Fern.ink))
-                Spacer(Modifier.width(8.dp))
-                BasicText("[+${h.step}]", style = t.small.copy(color = Fern.mint), modifier = Modifier.clickable { ui.tick(h) })
+private fun Display(m: TodayModel, line: DayLine?) = Glass(Modifier.fillMaxSize()) {
+    val left = m.endsIn.countdown() + " left"
+    Row(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
+        Column(Modifier.width(326.dp)) {
+            Txt(m.date.short(), Modifier.semantics { heading() }, type.date.copy(fontSize = type.date.fontSize * 1.42f, lineHeight = type.date.lineHeight * 1.36f), maxLines = 1)
+            Txt(left, style = type.body, color = Look.say)
+            Row(Modifier.padding(top = 11.dp), Arrangement.spacedBy(26.dp)) {
+                val s = m.streaks
+                listOf("Journal" to s.journal, "Perfect" to s.perfect, "Active" to s.active, "Freezes" to s.freezes).forEach { (name, n) ->
+                    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = if (name == "Freezes") "$n freezes held" else "$name: ${count(n, "day")} in a row" }) {
+                        Txt(n.toString(), style = type.pad.copy(letterSpacing = type.body.letterSpacing)); Txt(name, style = type.tiny)
+                    }
+                }
             }
-            h.reminderTime != null -> BasicText("@${h.reminderTime!!.format(hm)}", style = t.small)
         }
+        DayDots(line?.marks.orEmpty().map { Swell(it.at, it.strength) }, line?.now ?: 0f, Modifier.weight(1f), height = 112.dp, words = "Your day so far: ${count(line?.marks?.size ?: 0, "thing")} done, $left")
     }
 }
 
 @Composable
-private fun ColumnScope.TasksColumn(m: TodayModel, ui: TodayUi, onAdd: (String) -> Unit, onOpen: (String) -> Unit, onDeleteList: (String) -> Unit) {
-    val t = LocalType.current
-    if (m.late.isNotEmpty()) {
-        Label("late", "${m.late.size}", leftColor = Fern.ember)
-        m.late.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(task.lateSince?.let { "since ${it.short()}" } ?: "late", style = t.small.copy(color = Fern.ember)) } }
-        Spacer(Modifier.height(14.dp))
-    }
-    val left = m.dueToday.count { !it.done }
-    Label("today", "$left left")
-    if (m.dueToday.isEmpty()) BasicText("nothing due today.", style = t.small)
-    m.dueToday.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(if (task.focus) "focus" else task.listName?.let { "# $it" } ?: task.dueTime?.format(hm).orEmpty(), style = t.small) } }
-    Spacer(Modifier.height(14.dp))
-    Label("inbox", "${m.inbox.size}")
-    if (m.inbox.isEmpty()) BasicText("inbox is empty. [+ add] puts tasks here.", style = t.small)
-    m.inbox.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(task.due?.short().orEmpty(), style = t.small) } }
-    if (m.lists.isNotEmpty()) {
-        Spacer(Modifier.height(14.dp))
-        Label("lists")
-        m.lists.forEach { l -> ListGroupRows(l, m.date, ui, onOpen, onDeleteList) }
-    }
-}
-
-@Composable
-private fun TaskLine(task: TaskItem, ui: TodayUi, onOpen: (String) -> Unit, meta: @Composable () -> Unit) =
-    ItemRow(if (task.done) "[x]" else "[ ]", focusTitle(task.title, task.focus), task.done, onBox = { ui.toggleTask(task) }, onTitle = { onOpen(task.id) }) { if (!task.done) meta() }
-
-/** `# work 3 [>]`: click to open the list's tasks under it; right-click to delete the list (its tasks go to the inbox). */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun ListGroupRows(l: app.loopdo.client.today.ListGroup, today: java.time.LocalDate, ui: TodayUi, onOpen: (String) -> Unit, onDelete: (String) -> Unit) {
-    val t = LocalType.current
-    var open by remember { mutableStateOf(false) }
-    androidx.compose.foundation.ContextMenuArea(items = { listOf(androidx.compose.foundation.ContextMenuItem("delete list") { onDelete(l.id) }) }) {
-        ItemRow("", AnnotatedString("# ${l.name}"), onTitle = { open = !open }) {
-            BasicText("${l.items.size} ${if (open) "[^]" else "[>]"}", style = t.small, modifier = Modifier.clickable { open = !open })
-        }
-    }
-    if (open) Column(Modifier.padding(start = 16.dp)) { l.items.forEach { task -> TaskLine(task, ui, onOpen) { BasicText(app.loopdo.client.tasks.dueLabel(task, today).orEmpty(), style = t.small.copy(color = if (task.lateSince != null) Fern.ember else Fern.lichen)) } } }
-}
-
-@Composable
-private fun ColumnScope.JournalColumn(day: DayView?, onWrite: () -> Unit, writer: (@Composable () -> Unit)?) {
-    val t = LocalType.current
-    Label("journal", day?.moodFace.orEmpty())
-    val lines = day?.blocks?.flatMap { it.items }?.filterIsInstance<LogItem.Line>().orEmpty()
-    if (lines.isEmpty()) BasicText("nothing written today yet.", style = t.small)
-    lines.forEach { l ->
-        Row(Modifier.padding(vertical = 5.dp)) {
-            BasicText(l.line.time?.let { "[${it.format(hm)}]" } ?: "[--:--]", style = t.body.copy(color = Fern.mint))
-            Spacer(Modifier.width(12.dp))
-            BasicText(l.line.text, style = t.body)
-        }
-    }
-    Spacer(Modifier.height(14.dp))
-    if (writer != null) writer() else Column(
-        Modifier.fillMaxWidth().border(1.dp, Fern.mint.copy(alpha = .30f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onWrite).padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        BasicText("what's happening?", style = t.body.copy(color = Fern.lichen))
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            BasicText("[📷 photo]", style = t.small)
-            BasicText("[save ↵]", style = t.small.copy(color = Fern.mint))
-        }
-    }
-}
-
-/** "focus › gym 4× · › pay rent" from this week's focus marks (empty when there is none). */
-fun focusLine(habits: List<HabitItem>, tasks: List<TaskItem>): String {
-    val items = habits.filter { it.focus != null }.map { "› ${it.title} ${it.focus!!.goal}×" } + tasks.filter { it.focus }.map { "› ${it.title}" }
-    return if (items.isEmpty()) "" else "focus " + items.distinct().joinToString(" · ")
+private fun Tasks(m: TodayModel, ui: TodayUi, links: TodayLinks, elsewhere: Int) {
+    @Composable
+    fun line(t: TaskItem, meta: String, first: Boolean, late: Boolean = false) =
+        TaskLine(t, meta, { ui.toggleTask(t) }, { links.onTask(t.id) }, onHold = { links.onMenu(t) }, late = late, first = first)
+    if (m.late.isNotEmpty()) { Label("Late", "${m.late.size}", hot = true, first = true); m.late.forEachIndexed { i, t -> line(t, lateMeta(t, m.date), i == 0, late = true) } }
+    Label("Tasks", if (m.dueToday.isEmpty()) null else "${m.dueToday.count { !it.done }} left", first = m.late.isEmpty())
+    if (m.dueToday.isEmpty()) Note("Nothing due today.", Modifier.padding(top = 6.dp, bottom = 14.dp))
+    m.dueToday.forEachIndexed { i, t -> line(t, todayMeta(t), i == 0) }
+    if (elsewhere > 0) More("$elsewhere more in your lists", links.onTasks)
 }

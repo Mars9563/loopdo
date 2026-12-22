@@ -1,5 +1,7 @@
 package app.loopdo.screens
 
+import app.loopdo.look.LocalDesk
+import app.loopdo.look.rightClick
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,7 +128,7 @@ fun DayLogView(day: DayView, hands: LogHands?, modifier: Modifier = Modifier) = 
                 FlowRow(Modifier.padding(start = TIME, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
                     row.forEach { p ->
                         Picture(p.id, day.localPaths[p.id], "Photo" + (p.time?.let { ", ${it.stamp()}" } ?: ""), Modifier.width(118.dp).aspectRatio(4 / 3f).then(
-                            if (hands == null) Modifier else Modifier.combinedClickable(role = Role.Button, onClickLabel = "Open", onLongClickLabel = "Delete", onLongClick = { hands.deletePhoto(p.id) }, onClick = { hands.photo(p.id) }, indication = null, interactionSource = null),
+                            if (hands == null) Modifier else Modifier.rightClick { hands.deletePhoto(p.id) }.combinedClickable(role = Role.Button, onClickLabel = "Open", onLongClickLabel = "Delete", onLongClick = { hands.deletePhoto(p.id) }, onClick = { hands.photo(p.id) }, indication = null, interactionSource = null),
                         ))
                     }
                 }
@@ -140,7 +142,7 @@ private val TIME = 56.dp
 @Composable
 private fun LineOf(item: LogItem.Line, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?) = Row(
     Modifier.fillMaxWidth().then(
-        if (onEdit == null) Modifier else Modifier.combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Delete", onLongClick = onDelete),
+        if (onEdit == null) Modifier else Modifier.rightClick(onDelete).combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Delete", onLongClick = onDelete),
     ).heightIn(min = 40.dp).padding(vertical = 7.dp),
 ) {
     Txt(item.line.time?.stamp().orEmpty(), Modifier.width(TIME).padding(top = 2.dp), type.meta)
@@ -190,7 +192,7 @@ fun JournalMonth(m: JournalModel, month: YearMonth, onMonth: (YearMonth) -> Unit
             onClick = if (d.hasEntry) ({ onDay(d.date) }) else null,
         )
     }
-    Note("Brighter is a better mood. Tap a day to read it.", Modifier.padding(top = 16.dp))
+    Note("Brighter is a better mood. ${if (LocalDesk.current) "Click" else "Tap"} a day to read it.", Modifier.padding(top = 16.dp))
 }
 
 /** The sheets a journal day opens: edit or delete a line, a photo in full, its mood. */
@@ -203,15 +205,16 @@ fun LogSheets(hands: LogHands, m: JournalModel, ui: JournalUi) {
             val (date, id, time, was) = rest.split("|", limit = 4)
             var text by rememberSaveable(open) { mutableStateOf(was) }
             var error by rememberSaveable(open) { mutableStateOf<String?>(null) }
+            val save = { if (text.isNotBlank()) ui.editLine(LocalDate.parse(date), id, text, hands::close) { error = it } }
             Sheet("Edit line", hands::close) {
                 SheetTitle("Edit line", if (time.isEmpty()) null else "$time, the time stays")
-                Well(text, { text = it; error = null }, "", lines = 3, label = "Line", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                Well(text, { text = it; error = null }, "", lines = 3, label = "Line", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), onDone = save)
                 error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
                 Actions {
                     Key("Delete", kind = Kind.HOT_TEXT) { m.line(LocalDate.parse(date), id)?.let { hands.delete(LocalDate.parse(date), it) } ?: hands.close() }
                     Spacer(Modifier.weight(1f))
                     Key("Cancel", kind = Kind.TEXT, onClick = hands::close)
-                    Key("Save", kind = Kind.PALE, enabled = text.isNotBlank()) { ui.editLine(LocalDate.parse(date), id, text, hands::close) { error = it } }
+                    Key("Save", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = save)
                 }
             }
         }

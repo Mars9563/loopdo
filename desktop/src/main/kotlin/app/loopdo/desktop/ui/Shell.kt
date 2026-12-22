@@ -1,13 +1,16 @@
 package app.loopdo.desktop.ui
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,111 +18,140 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.loopdo.look.Icon
+import app.loopdo.look.Icons
+import app.loopdo.look.Look
+import app.loopdo.look.RoundKey
+import app.loopdo.look.Tell
+import app.loopdo.look.Txt
+import app.loopdo.look.cap
+import app.loopdo.look.focusRing
+import app.loopdo.look.glow
+import app.loopdo.look.keyFocus
+import app.loopdo.look.plate
+import app.loopdo.look.pocket
+import app.loopdo.look.pressed
+import app.loopdo.look.sentence
+import app.loopdo.look.sinks
+import app.loopdo.look.stamped
+import app.loopdo.look.type
+import kotlinx.coroutines.delay
 
-/** The five places of the locked rail, with their keys. */
-enum class Place(val path: String, val key: Char) {
-    TODAY("~/today", 't'), HABITS("~/habits", 'h'), TASKS("~/tasks", 'l'), JOURNAL("~/journal", 'j'), STATS("~/stats", 's'), SETTINGS("~/settings", ',')
+/** The rail's places, with their keys. */
+enum class Place(val title: String, val key: Char, val icon: ImageVector) {
+    TODAY("Today", 't', Icons.today), HABITS("Habits", 'h', Icons.habits), TASKS("Tasks", 'l', Icons.tasks), JOURNAL("Journal", 'j', Icons.journal), STATS("Stats", 's', Icons.stats), SETTINGS("Settings", ',', Icons.gear)
 }
 
-val Wallpaper: ImageBitmap by lazy {
-    org.jetbrains.skia.Image.makeFromEncoded(Fern::class.java.getResourceAsStream("/wall-fern.jpg")!!.use { it.readBytes() }).toComposeImageBitmap()
-}
+/** Whether everything has reached the server: "All saved", "just now". */
+data class Saved(val text: String, val note: String? = null, val ok: Boolean = true)
 
-/** A dashed 1 px line, the terminal-glass divider. */
-fun Modifier.dashedRight(color: Color = Fern.rule) = drawBehind {
-    var y = 0f
-    while (y < size.height) { drawLine(color, Offset(size.width, y), Offset(size.width, minOf(y + 3f, size.height))); y += 6f }
-}
+/** Something that just happened, with a way back when there is one. */
+data class Said(val text: String, val id: Long, val bad: Boolean = false, val undo: (() -> Unit)? = null, val gone: () -> Unit)
 
-fun Modifier.dashedBottom(color: Color = Fern.rule) = drawBehind {
-    var x = 0f
-    while (x < size.width) { drawLine(color, Offset(x, size.height), Offset(minOf(x + 3f, size.width), size.height)); x += 6f }
-}
-
-/**
- * The window (locked desktop-v1): fern wallpaper fading under the content, a status strip ("✓ all saved"), the left
- * rail with places + keys, the rail's own extra lines ([railExtra]) and the place's content.
- */
+/** The window: the rail with its places on the left, the place itself on the right, two dark lines between the plates. */
 @Composable
 fun Shell(
-    place: Place,
-    onPlace: (Place) -> Unit,
-    status: AnnotatedString,
-    railExtra: @Composable ColumnScope.() -> Unit = {},
-    railBottom: @Composable ColumnScope.() -> Unit = {},
-    content: @Composable () -> Unit,
-) {
-    val t = LocalType.current
-    Box(Modifier.fillMaxSize().background(Fern.night)) {
-        Image(Wallpaper, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(-0.64f, -0.24f))
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    0f to Fern.night.copy(alpha = .30f), .22f to Fern.night.copy(alpha = .55f),
-                    .45f to Fern.night.copy(alpha = .80f), 1f to Fern.night.copy(alpha = .90f),
-                ),
-            ),
-        )
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().height(36.dp).background(Color(0x8C070B13)).dashedBottom().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText("loopdo_", style = t.small.copy(color = Fern.ink))
-                Spacer(Modifier.weight(1f))
-                BasicText(status, style = t.small)
-            }
-            Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.width(236.dp).fillMaxHeight()
-                        .background(Brush.verticalGradient(listOf(Color(0x590C1420), Color(0x8C070C14))))
-                        .dashedRight().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 18.dp),
-                ) {
-                    BasicText(buildAnnotatedString { append("loopdo"); withStyle(SpanStyle(color = Fern.mint)) { append("_") } }, style = t.mark)
-                    Spacer(Modifier.height(22.dp))
-                    Place.entries.forEach { p ->
-                        val on = p == place
-                        Row(
-                            Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(9.dp))
-                                .background(if (on) Fern.mint.copy(alpha = .10f) else Color.Transparent)
-                                .clickable { onPlace(p) }.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            BasicText(p.path, style = t.body.copy(color = if (on) Fern.mint else Fern.lichen))
-                            BasicText(p.key.toString(), style = t.label.copy(color = if (on) Fern.leaf else Fern.moss))
-                        }
-                    }
-                    railExtra()
-                    Spacer(Modifier.weight(1f))
-                    railBottom()
-                }
-                Box(Modifier.fillMaxSize().padding(start = 34.dp, end = 34.dp, top = 24.dp, bottom = 22.dp)) { content() }
-            }
+    place: Place, onPlace: (Place) -> Unit, saved: Saved, left: String? = null,
+    railExtra: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
+) = Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.width(232.dp).fillMaxHeight().plate().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 19.dp)) {
+        Txt("loopdo_", Modifier.padding(start = 6.dp, bottom = 20.dp), type.mark.copy(fontSize = type.mark.fontSize * .76f, lineHeight = type.mark.lineHeight * .8f))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(2.dp)) {
+            Place.entries.forEach { p -> RailKey(p, p == place) { onPlace(p) } }
+            railExtra()
         }
+        Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+            Txt(saved.text, style = type.tiny.copy(fontWeight = FontWeight.SemiBold), color = if (saved.ok) Look.green else Look.amber)
+            saved.note?.let { Txt(it, style = type.tiny) }
+            left?.let { Txt(it, style = type.tiny) }
+        }
+    }
+    Box(Modifier.weight(1f).fillMaxHeight(), content = content)
+}
+
+@Composable
+private fun RailKey(p: Place, on: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val press = pressed(source)
+    val color = if (on) Look.lit else Look.dim
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 13.dp).sinks(press).cap(13.dp, lift = if (on) .2f else 1f).focusRing(keyFocus(source), 13.dp)
+            .drawBehind {
+                if (!on) return@drawBehind
+                val w = 3.dp.toPx(); val h = 26.dp.toPx(); val at = Offset(size.width - w, (size.height - h) / 2)
+                for (i in 3 downTo 1) drawRoundRect(Look.blue.copy(alpha = .10f), Offset(at.x - i * w, at.y - i * w), Size(w + i * w, h + 2 * i * w), CornerRadius(4 * w))
+                drawRoundRect(Look.blue, at, Size(w, h), CornerRadius(2.dp.toPx()))
+            }
+            .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.height(54.dp).padding(horizontal = 16.dp),
+        Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
+    ) {
+        Icon(p.icon, color, size = 21.dp)
+        Txt(p.title, Modifier.weight(1f), type.label.copy(shadow = if (on) glow() else stamped()), color)
+        Txt(p.key.uppercase(), style = type.tiny, color = color.copy(alpha = .75f))
     }
 }
 
-/** `✓ all saved · just now` with the tick in mint. */
-fun savedStatus(text: String, ok: Boolean = true): AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = if (ok) Fern.mint else Fern.pollen)) { append(if (ok) "✓ " else "↑ ") }
-    append(text)
+/** A place's header plate: its name, a quiet word, and its keys at the right. */
+@Composable
+fun PageTop(title: String, sub: String? = null, onBack: (() -> Unit)? = null, right: @Composable RowScope.() -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().height(77.dp).plate().padding(horizontal = 24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    onBack?.let { RoundKey(Icons.back, "Back", onClick = it) }
+    Column(Modifier.weight(1f)) {
+        Txt(title, Modifier.semantics { heading() }, type.title, maxLines = 1)
+        sub?.let { Txt(it, style = type.meta, maxLines = 1) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically, content = right)
+}
+
+/** A header and its columns. */
+@Composable
+fun Page(top: @Composable () -> Unit, columns: @Composable RowScope.() -> Unit) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
+    top()
+    Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(2.dp), content = columns)
+}
+
+/** One sunken column in its own plate; it scrolls by itself. [scroll] null = its content brings its own scrolling. */
+@Composable
+fun RowScope.Pocket(share: Float, scroll: ScrollState? = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = PocketBox(Modifier.weight(share).fillMaxHeight(), scroll, content)
+
+@Composable
+fun PocketBox(modifier: Modifier, scroll: ScrollState? = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = Box(modifier.plate().padding(6.dp)) {
+    Column(
+        Modifier.fillMaxSize().pocket(14.dp).clip(RoundedCornerShape(14.dp)).then(if (scroll == null) Modifier.padding(horizontal = 19.dp) else Modifier.verticalScroll(scroll).padding(19.dp, 19.dp, 19.dp, 22.dp)),
+        content = content,
+    )
+}
+
+/** Room between two parts. */
+@Composable
+fun Gap(h: Int) = Spacer(Modifier.height(h.dp))
+
+/** A message at the bottom right; it goes by itself, later when there is something to undo or to read twice. */
+@Composable
+fun BoxScope.Message(s: Said?) {
+    LaunchedEffect(s?.id) { s?.let { delay(if (it.undo != null || it.bad) 7_000 else 4_000); it.gone() } }
+    s?.let { Tell(it.text.sentence(), Modifier.align(Alignment.BottomEnd).padding(22.dp).widthIn(min = 304.dp, max = 460.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max), it.bad, "Undo".takeIf { _ -> it.undo != null }) { it.undo?.invoke() } }
 }

@@ -58,7 +58,7 @@ class ReviewFixesTest {
     fun `the account-switch refusal offers a way out`() = runComposeUiTest {
         var signedOut = false
         setContent { LoopDoTheme { BlockedScreen("this laptop still has changes from another account…") { signedOut = true } } }
-        onNodeWithText("[sign out]").performClick()
+        onNodeWithText("Sign out").performClick()
         assertTrue(signedOut)
     }
 }

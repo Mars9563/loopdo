@@ -2,10 +2,11 @@ package app.loopdo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
@@ -41,52 +42,60 @@ class SettingsPaneTest {
         override fun signOut() { log += "sign out" }
     }
 
+    private fun laptop(pings: Boolean = true, autostart: Boolean = true, pin: Boolean = false) = LaptopSettings(pings, autostart, pin, "you@example.com")
+
     @Test
-    fun `the locked rows are there, with the phone-only ones read-only`() = runComposeUiTest {
-        setContent { LoopDoTheme { SettingsPane(ui, LaptopSettings(pingsOn = true, autostartOn = true, pinOn = false, email = "you@example.com"), Acts()) } }
-        listOf("~/settings", "you", "name", "reminders · shared with the phone", "habits + tasks", "journal nudge", "day-end warning", "sunday review",
-            "this laptop", "pings on this laptop", "start at login", "quick add", "pin lock", "day", "change on the phone", "day ends", "04:00",
-            "time zone", "asia/kolkata", "data", "export · delete account", "on the phone", "account", "signed in as you@example.com", "[sign out]",
-        ).forEach { onAllNodesWithText(it, substring = true).onFirst().assertExists() }
+    fun `every row is there, with the phone-only ones read-only`() = runComposeUiTest {
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), Acts()) } }
+        listOf("Settings", "You", "Name", "Reminders", "shared with the phone", "Habits", "Tasks", "Journal", "Before the day ends", "Weekly review",
+            "This laptop", "Reminders here", "Start at login", "Quick add", "Pin lock", "Day", "change it on the phone", "Ends at", "04:00",
+            "Time zone", "Asia/Kolkata", "Data", "Export, delete account", "on the phone", "Account", "you@example.com", "Sign out",
+        ).forEach { onAllNodesWithText(it).onFirst().assertExists() }
     }
 
     @Test
     fun `this laptop's switches and the shared reminders call through`() = runComposeUiTest {
         val a = Acts()
-        setContent { LoopDoTheme { SettingsPane(ui, LaptopSettings(pingsOn = true, autostartOn = false, pinOn = false, email = "x"), a) } }
-        onNodeWithText("pings on this laptop", substring = true).performClick()
-        onNodeWithText("start at login", substring = true).performClick()
-        onNodeWithText("habits + tasks", substring = true).performClick()
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(autostart = false), a) } }
+        listOf("Reminders on this laptop", "Start at login", "Habit reminders").forEach { onNodeWithContentDescription(it).performScrollTo().performClick() }
         waitForIdle()
-        assertEquals(listOf("pings false", "autostart true", "prefs habits=false tasks=false journal=true"), a.log)
+        assertEquals(listOf("pings false", "autostart true", "prefs habits=false tasks=true journal=true"), a.log)
     }
 
     @Test
-    fun `pin lock on asks twice, off asks it once`() = runComposeUiTest {
+    fun `pin lock on asks twice, a wrong second one starts over`() = runComposeUiTest {
         val a = Acts()
-        var pinOn = false
-        setContent { LoopDoTheme { SettingsPane(ui, LaptopSettings(true, true, pinOn, "x"), a) } }
-        onNodeWithText("pin lock", substring = true).performClick()
-        waitForIdle()
-        onNodeWithText("new pin").assertExists()
-        onNode(hasSetTextAction()).performTextInput("4821")
-        waitForIdle()
-        onNodeWithText("once more").assertExists()
-        onNode(hasSetTextAction()).performTextInput("4821")
-        waitForIdle()
-        assertEquals("4821", a.stored, "set after the same 4 digits twice; log=${a.log}; matched=${onAllNodes(hasText("didn't match", substring = true)).fetchSemanticsNodes().size}")
-        assertTrue("pin set" in a.log)
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a) } }
+        onNodeWithContentDescription("Pin lock").performScrollTo().performClick(); waitForIdle()
+        fun type(pin: String) { onNode(hasSetTextAction()).performTextInput(pin); waitForIdle() }
+        onNodeWithText("New pin").assertExists(); type("4821")
+        onNodeWithText("Once more").assertExists(); type("4822")
+        onNodeWithText("They didn't match. Once more from the start.").assertExists()
+        assertEquals(null, a.stored)
+        type("4821"); type("4821")
+        assertEquals("4821", a.stored)
+        onNodeWithText("Once more").assertDoesNotExist()
+    }
+
+    @Test
+    fun `turning the pin lock off asks for the pin`() = runComposeUiTest {
+        val a = Acts().apply { stored = "4821" }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(pin = true), a) } }
+        onNodeWithContentDescription("Pin lock").performScrollTo().performClick(); waitForIdle()
+        onNode(hasSetTextAction()).performTextInput("1111"); waitForIdle()
+        onNodeWithText("That's not the pin.").assertExists()
+        assertEquals("4821", a.stored)
+        onNode(hasSetTextAction()).performTextInput("4821"); waitForIdle()
+        assertEquals(null, a.stored)
     }
 
     @Test
     fun `sign out asks once more first`() = runComposeUiTest {
         val a = Acts()
-        setContent { LoopDoTheme { SettingsPane(ui, LaptopSettings(true, true, false, "x"), a) } }
-        onNodeWithText("[sign out]").performClick()
-        waitForIdle()
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a) } }
+        onNodeWithText("Sign out").performScrollTo().performClick(); waitForIdle()
         assertTrue("sign out" !in a.log, "not on the first click")
-        onNodeWithText("[sign out: sure?]").performClick()
-        waitForIdle()
+        onNodeWithText("Sure? Sign out").performClick(); waitForIdle()
         assertEquals("sign out", a.log.last())
     }
 }

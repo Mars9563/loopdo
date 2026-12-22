@@ -1,5 +1,6 @@
 package app.loopdo.screens
 
+import app.loopdo.look.rightClick
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,7 @@ fun TaskLine(
     if (series) Box(Modifier.size(46.dp, 48.dp), Alignment.CenterStart) { Icon(Icons.repeat, Look.dim, Modifier.padding(start = 3.dp), 20.dp, "Repeats") }
     else Socket(t.done, late, t.title, onTick = onTick)
     Row(
-        Modifier.weight(1f).heightIn(min = 52.dp).combinedClickable(
+        Modifier.weight(1f).heightIn(min = 52.dp).rightClick(onHold).combinedClickable(
             remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = onOpen,
             onLongClickLabel = "Move or delete", onLongClick = onHold,
         ),

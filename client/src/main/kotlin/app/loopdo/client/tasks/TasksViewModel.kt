@@ -99,6 +99,8 @@ class TasksViewModel(
     val message: StateFlow<Snack?> = _message.asStateFlow()
     fun dismiss(id: Long) { _message.compareAndSet(_message.value?.takeIf { it.id == id }, null) }
     private fun show(text: String, bad: Boolean = false) { _message.value = Snack(text, bad) }
+    /** A refusal the screen has no place of its own for. */
+    fun showMessage(text: String) = show(text, bad = true)
 
     /** One action; a rule's refusal (plain words) goes to [onError] and nothing was written. */
     private fun run(done: String? = null, onError: (String) -> Unit = { show(it, bad = true) }, onDone: () -> Unit = {}, work: suspend () -> Unit) {

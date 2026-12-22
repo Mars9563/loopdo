@@ -58,6 +58,7 @@ fun Pad(
                 }
             }
             .focusRing(keyFocus(source), 15.dp)
+            .rightClick(onHold)
             .combinedClickable(source, indication = null, role = Role.Checkbox, onLongClickLabel = holdLabel, onLongClick = onHold, onClick = onTap)
             .semantics { stateDescription = if (done) "Done" else "Not done" }
             .heightIn(min = minHeight).padding(14.dp, 12.dp),

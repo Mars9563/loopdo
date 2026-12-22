@@ -7,7 +7,7 @@ import app.loopdo.client.today.ScheduleRow
 import app.loopdo.desktop.ui.HabitsPane
 import app.loopdo.desktop.ui.Place
 import app.loopdo.desktop.ui.Shell
-import app.loopdo.desktop.ui.savedStatus
+import app.loopdo.desktop.ui.Saved
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.Recurrence
 import java.io.File
@@ -19,6 +19,8 @@ import kotlin.test.assertTrue
 
 /** D4: ~/habits renders the locked desktop-screens-v1 F with sample history (PNG kept for a look). */
 class HabitsPaneRenderTest {
+    object NoList : app.loopdo.screens.HabitListUi { override fun reorder(ids: List<String>) {}; override fun restore(id: String) {}; override fun deleteForever(id: String) {} }
+
     companion object {
         val today: LocalDate = LocalDate.of(2026, 11, 19)
         fun sample(): HabitsData {
@@ -43,7 +45,7 @@ class HabitsPaneRenderTest {
     @Test
     fun `habits renders with sample history`() {
         val out = File("build/renders/habits.png")
-        selfCheck(out) { Shell(Place.HABITS, {}, savedStatus("all saved · just now")) { HabitsPane(sample(), "h1", {}, {}, {}, {}) } }
+        selfCheck(out) { Shell(Place.HABITS, {}, Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}, {}) } }
         assertTrue(out.length() > 10_000)
     }
 }

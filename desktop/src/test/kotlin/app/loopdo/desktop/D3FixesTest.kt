@@ -13,7 +13,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import app.loopdo.desktop.journal.compressPhoto
 import app.loopdo.desktop.shell.Command
 import app.loopdo.desktop.shell.route
-import app.loopdo.desktop.ui.JournalUi
+import app.loopdo.desktop.ui.WriterUi
 import app.loopdo.desktop.ui.LoopDoTheme
 import app.loopdo.desktop.ui.Writer
 import app.loopdo.desktop.ui.quickAllowed
@@ -37,7 +37,7 @@ class D3FixesTest {
     private val day = LocalDate.of(2026, 11, 19)
 
     /** A draft store like the laptop's: a version that moves on every save. */
-    class FakeUi(var refuse: String? = null) : JournalUi {
+    class FakeUi(var refuse: String? = null) : WriterUi {
         val drafts = mutableMapOf<LocalDate, String>()
         override val draftVersion = MutableStateFlow(0L)
         val saved = mutableListOf<Pair<LocalDate, String>>()
@@ -51,18 +51,17 @@ class D3FixesTest {
             refuse?.let { onError(it); return }
             saved += date to input; drafts.remove(date); draftVersion.value++; onSaved()
         }
-        override fun editLine(date: LocalDate, lineId: String, new: String, onSaved: () -> Unit, onError: (String) -> Unit) {}
-        override fun deleteLine(date: LocalDate, lineId: String) {}
+        override fun editLine(date: LocalDate, id: String, text: String, onSaved: () -> Unit, onError: (String) -> Unit) {}
+        override fun deleteLine(date: LocalDate, id: String) {}
         override fun setMood(date: LocalDate, mood: Int?) {}
         override fun addPhoto(date: LocalDate, file: File) {}
         override fun deletePhoto(id: String) {}
-        override suspend fun photo(id: String, localPath: String?): File? = null
     }
 
     @Test
     fun `text kept by quick add shows up in the open writer, and a saved draft clears it`() = runComposeUiTest {
         val ui = FakeUi()
-        setContent { LoopDoTheme { Writer(day, day, LocalTime.NOON, null, ui, { null }) } }
+        setContent { LoopDoTheme { Writer(day, day, LocalTime.NOON, ui, { null }) } }
         runOnIdle { ui.external(day, "met sam") }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("met sam")).fetchSemanticsNodes().isNotEmpty() }
         runOnIdle { ui.drafts.remove(day); ui.draftVersion.value++ } // quick add saved it
@@ -72,10 +71,10 @@ class D3FixesTest {
     @Test
     fun `a refused save keeps the text and the draft`() = runComposeUiTest {
         val ui = FakeUi(refuse = "the day has ended.")
-        setContent { LoopDoTheme { Writer(day, day, LocalTime.NOON, null, ui, { null }) } }
+        setContent { LoopDoTheme { Writer(day, day, LocalTime.NOON, ui, { null }) } }
         onNode(hasSetTextAction()).performTextInput("keep me")
         onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
-        onNodeWithText("the day has ended.").assertExists()
+        onNodeWithText("The day has ended.").assertExists()
         assertEquals("keep me", ui.drafts[day])
         assertTrue(ui.saved.isEmpty())
     }
@@ -86,9 +85,9 @@ class D3FixesTest {
         assertEquals(day, writerDate(day.plusDays(1), ui))
         assertEquals(day.plusDays(1), writerDate(day.plusDays(1), FakeUi()))
         runComposeUiTest {
-            setContent { LoopDoTheme { Writer(writerDate(day.plusDays(1), ui), day.plusDays(1), LocalTime.of(4, 1), null, ui, { null }) } }
+            setContent { LoopDoTheme { Writer(writerDate(day.plusDays(1), ui), day.plusDays(1), LocalTime.of(4, 1), ui, { null }) } }
             onNodeWithText("late thought").assertExists()
-            onNodeWithText("unsaved from before the day ended", substring = true).assertExists()
+            onNodeWithText("Not saved before", substring = true).assertExists()
         }
     }
 
@@ -97,7 +96,7 @@ class D3FixesTest {
         val ui = FakeUi()
         val friday = day.minusDays(4)
         ui.drafts[friday] = "late friday thought"
-        setContent { LoopDoTheme { Writer(writerDate(day, ui), day, LocalTime.NOON, null, ui, { null }) } }
+        setContent { LoopDoTheme { Writer(writerDate(day, ui), day, LocalTime.NOON, ui, { null }) } }
         onNode(hasSetTextAction()).performTextInput(".")
         onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
         waitForIdle()

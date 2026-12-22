@@ -83,8 +83,10 @@ fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: Loca
     }
     if (LocalDesk.current && onRange == null) {
         Spacer(Modifier.height(14.dp))
-        val day = parseDay(typed, today)?.takeIf { it >= earliest }
-        Well(typed, { typed = it }, "Or type it, like 21 Nov", onDone = { day?.let(::tap) })
+        val read = parseDay(typed, today)
+        val day = read?.takeIf { it >= earliest }
+        Well(typed, { typed = it }, "Or type it, like 21 Nov", label = "Date", onDone = { day?.let(::tap) })
+        if (typed.isNotBlank()) Note(if (day != null) "Enter picks ${day.short()} ${day.year}." else if (read != null) "Pick today or a later day." else "Type a day like 21 Nov, tomorrow or 2026-11-21.", Modifier.padding(top = 8.dp))
     }
     Actions {
         Spacer(Modifier.weight(1f))

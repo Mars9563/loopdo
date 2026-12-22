@@ -10,7 +10,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** D8: [google ↗] opens the browser; the screen waits for it, and a closed tab or timeout leaves a plain line. */
+/** D8: "Continue with Google" opens the browser; the screen waits for it, and a closed tab or timeout leaves a plain line. */
 @OptIn(ExperimentalTestApi::class)
 class SignInGoogleTest {
     @Test
@@ -18,10 +18,10 @@ class SignInGoogleTest {
         val done = CompletableDeferred<Result<Unit>>()
         var calls = 0
         setContent { LoopDoTheme { SignInScreen(signIn = { _, _ -> Result.success(Unit) }, google = { calls++; done.await() }) } }
-        onNodeWithText("[google ↗]", substring = true).performClick()
+        onNodeWithText("Continue with Google").performClick()
         waitForIdle()
-        onNodeWithText("finish in your browser…", substring = true).assertExists()
-        onNodeWithText("finish in your browser…", substring = true).performClick() // a second click while waiting
+        onNodeWithText("Finish in your browser.").assertExists()
+        onNodeWithText("Finish in your browser.").performClick() // a second click while waiting
         waitForIdle()
         assertEquals(1, calls, "one at a time")
         runOnIdle { done.complete(Result.success(Unit)) }
@@ -37,10 +37,10 @@ class SignInGoogleTest {
                     google = { Result.failure(IllegalStateException("nothing came back from the browser. try again.")) })
             }
         }
-        onNodeWithText("[google ↗]", substring = true).performClick()
+        onNodeWithText("Continue with Google").performClick()
         waitForIdle()
-        onNodeWithText("nothing came back from the browser. try again.").assertExists()
-        onNodeWithText("[google ↗]", substring = true).assertExists()
+        onNodeWithText("Nothing came back from the browser. Try again.").assertExists()
+        onNodeWithText("Continue with Google").assertExists()
     }
 
     @Test
@@ -53,11 +53,11 @@ class SignInGoogleTest {
                 })
             }
         }
-        onNodeWithText("[google ↗]", substring = true).performClick()
+        onNodeWithText("Continue with Google").performClick()
         waitForIdle()
-        onNodeWithText("[cancel]").performClick()
+        onNodeWithText("Cancel").performClick()
         waitForIdle()
         assertEquals(true, cancelled, "the browser wait is stopped (supabase-kt stops its callback server)")
-        onNodeWithText("[google ↗]", substring = true).assertExists()
+        onNodeWithText("Continue with Google").assertExists()
     }
 }

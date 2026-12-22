@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -116,7 +117,7 @@ fun Line(label: String, modifier: Modifier = Modifier, first: Boolean = false, n
 @Composable
 fun Fact(label: String, value: String, modifier: Modifier = Modifier, first: Boolean = false, color: Color = Look.ink) = Row(
     modifier.fillMaxWidth().groove(!first).heightIn(min = 40.dp).padding(vertical = 6.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-) { Txt(label, Modifier.weight(1f), type.small, Look.dim); Txt(value, Modifier.weight(1.6f), type.small, color, TextAlign.End) }
+) { Txt(label, Modifier.widthIn(max = 200.dp), type.small, Look.dim); Txt(value, Modifier.weight(1f), type.small, color, TextAlign.End) }
 
 /** A quiet row that leads somewhere else. */
 @Composable
@@ -148,7 +149,7 @@ fun Well(
         before?.invoke()
         BasicTextField(
             text, { val typed = it.text != text.text; text = it; if (typed) onChange(it.text) },
-            field.weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
+            field.deskField(onDone).typingField().weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
             enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(Look.blue), singleLine = grow == 1, minLines = lines, maxLines = grow,
             keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
             decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = type.body, color = Look.dim, maxLines = 1); inner() } },
@@ -293,21 +294,24 @@ fun Socket(done: Boolean, late: Boolean, label: String, modifier: Modifier = Mod
 
 // ---- mood ----
 
-/** Five round keys, at most one lit; tapping the lit one clears it. */
+/** Five round keys, at most one lit; tapping the lit one clears it. They shrink together where [size] has no room (the smallest window). */
 @Composable
-fun MoodKeys(mood: Int?, modifier: Modifier = Modifier, size: Dp = 52.dp, onMood: (Int?) -> Unit) = Row(modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+fun MoodKeys(mood: Int?, modifier: Modifier = Modifier, size: Dp = 52.dp, onMood: (Int?) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val each = minOf(size, (maxWidth - 24.dp) / 5)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
     (1..5).forEach { m ->
         val on = mood == m
         val source = remember { MutableInteractionSource() }
         Box(
-            Modifier.size(size).sinks(pressed(source), .94f).then(if (on) Modifier.sunk(size / 2, Color(0xFF0A0B0D)) else Modifier.cap(size / 2, Color(0xFF2A2C31), Color(0xFF18191C)))
-                .focusRing(keyFocus(source), size / 2)
+            Modifier.size(each).sinks(pressed(source), .94f).then(if (on) Modifier.sunk(each / 2, Color(0xFF0A0B0D)) else Modifier.cap(each / 2, Color(0xFF2A2C31), Color(0xFF18191C)))
+                .focusRing(keyFocus(source), each / 2)
                 .combinedClickable(source, indication = null, role = Role.RadioButton) { onMood(if (on) null else m) }
                 .semantics { contentDescription = "Mood: ${MOOD_WORDS[m - 1]}"; selected = on }
                 .drawBehind { if (on) drawCircle(Brush.radialGradient(listOf(Color(0x55BECDFF), Color.Transparent), center, this.size.width / 2)) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.face(m), if (on) Look.lit else Look.dim, size = size / 2) }
+        ) { Icon(Icons.face(m), if (on) Look.lit else Look.dim, size = each / 2) }
     }
+}
 }
 
 // ---- month ----

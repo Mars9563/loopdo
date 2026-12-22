@@ -1,21 +1,17 @@
 package app.loopdo.desktop.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,18 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.loopdo.client.tasks.RepeatingRow
 import app.loopdo.client.tasks.TaskView
 import app.loopdo.client.tasks.TasksPage
 import app.loopdo.client.tasks.dueLabel
@@ -45,162 +35,164 @@ import app.loopdo.client.tasks.taskTag
 import app.loopdo.client.tasks.upcomingGroup
 import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayUi
+import app.loopdo.look.Actions
+import app.loopdo.look.Confirm
+import app.loopdo.look.Fold
+import app.loopdo.look.Icon
+import app.loopdo.look.Icons
+import app.loopdo.look.Key
+import app.loopdo.look.Kind
+import app.loopdo.look.Label
+import app.loopdo.look.Look
+import app.loopdo.look.Note
+import app.loopdo.look.Sheet
+import app.loopdo.look.SheetTitle
+import app.loopdo.look.Txt
+import app.loopdo.look.Well
+import app.loopdo.look.cap
+import app.loopdo.look.focusRing
+import app.loopdo.look.groove
+import app.loopdo.look.keyFocus
+import app.loopdo.look.sentence
+import app.loopdo.look.type
+import app.loopdo.screens.TaskLine
+import app.loopdo.screens.count
 
 /** What the page asks for besides ticking: lists, and a line typed into one. */
 interface TasksPaneUi {
-    fun addTo(listId: String?, title: String, onDone: () -> Unit)
+    fun addTo(listId: String?, title: String, onDone: () -> Unit, onError: () -> Unit)
     fun newList(name: String, onMade: (String) -> Unit, onError: (String) -> Unit)
     fun rename(id: String, name: String, onDone: () -> Unit, onError: (String) -> Unit)
     fun delete(id: String)
 }
 
-/** The keyboard's part of the page: `r` renames the selected list, `⌫` deletes it (twice: the first asks). */
+/** The keyboard's part of the page: `r` renames the picked list, Backspace asks to delete it. */
 class TasksKeys {
     var renaming by mutableStateOf<String?>(null)
     var deleting by mutableStateOf<String?>(null)
-    fun rename(view: TaskView) { if (view is TaskView.OneList) { renaming = view.id; deleting = null } }
-    /** True = confirmed, delete it now. */
-    fun delete(view: TaskView): Boolean {
-        if (view !is TaskView.OneList) return false
-        if (deleting == view.id) { deleting = null; return true }
-        deleting = view.id; renaming = null
-        return false
-    }
+    fun rename(view: TaskView) { if (view is TaskView.OneList) renaming = view.id }
+    fun delete(view: TaskView) { if (view is TaskView.OneList) deleting = view.id }
 }
 
-/**
- * ~/tasks on the laptop (locked lists-tasks-v1, M11): the views and lists, the chosen one's tasks grouped by when, and
- * the task editor beside them ([editor]; null = nothing open).
- */
+/** The views and lists, the picked one's tasks grouped by when, and the task editor beside them ([editor]; null = nothing open). */
 @Composable
 fun TasksPane(
     all: TasksPage, view: TaskView, onView: (TaskView) -> Unit, today: TodayUi, ui: TasksPaneUi, keys: TasksKeys,
-    openTask: String?, onOpen: (String) -> Unit, onAdd: () -> Unit, editor: (@Composable () -> Unit)?,
+    repeating: List<RepeatingRow>, openTask: String?, onOpen: (String) -> Unit, onMenu: (TaskItem) -> Unit, onAdd: () -> Unit, editor: (@Composable () -> Unit)?,
 ) {
-    val t = LocalType.current
-    val list = (view as? TaskView.OneList)?.let { v -> all.lists.firstOrNull { it.id == v.id } }
-    val title = when (view) {
-        TaskView.All -> "all"; TaskView.Today -> "today"; TaskView.Upcoming -> "upcoming"; TaskView.Inbox -> "inbox"; TaskView.Done -> "done"; TaskView.Repeating -> "repeating"
-        is TaskView.OneList -> "# ${list?.name.orEmpty()}"
+    Page({ PageTop("Tasks", "${all.open} open") { Key("Task", kind = Kind.PALE, icon = Icons.plus, say = "New task", onClick = onAdd) } }) {
+        PocketBox(Modifier.width(240.dp).fillMaxHeight()) { Views(all, view, repeating.size, onView, ui, keys) }
+        Pocket(1.25f) { Tasks(all, view, repeating, today, ui, openTask, onOpen, onMenu) }
+        Pocket(1f) { if (editor != null) editor() else Note("Pick a task to change it here.") }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("~/tasks", style = t.title.copy(color = Fern.mint))
-            Spacer(Modifier.width(14.dp))
-            BasicText(title, style = t.title.copy(color = Fern.hi), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            BasicText("[+ task] ", style = t.small.copy(color = Fern.mint), modifier = Modifier.clickable(onClick = onAdd))
-            BasicText("n", style = t.small)
-        }
-        Row(Modifier.fillMaxSize().padding(top = 4.dp)) {
-            Column(Modifier.width(230.dp).fillMaxHeight().dashedRight().padding(end = 18.dp).verticalScroll(rememberScrollState())) {
-                Views(all, view, onView, ui, keys)
-            }
-            Column(Modifier.weight(1f).fillMaxHeight().then(if (editor != null) Modifier.dashedRight() else Modifier).padding(horizontal = 18.dp).verticalScroll(rememberScrollState())) {
-                Tasks(all, view, list?.name, today, ui, openTask, onOpen)
-            }
-            if (editor != null) Column(Modifier.width(370.dp).fillMaxHeight().padding(start = 18.dp).verticalScroll(rememberScrollState())) { editor() }
-        }
-    }
+    keys.renaming?.let { id -> all.lists.firstOrNull { it.id == id }?.let { l -> ListSheet(l.name, all.only(TaskView.OneList(id)).open, { name, err -> ui.rename(id, name, { keys.renaming = null }, err) }, { keys.renaming = null; keys.deleting = id }) { keys.renaming = null } } }
+    keys.deleting?.let { id -> all.lists.firstOrNull { it.id == id }?.let { l ->
+        Confirm("Delete ${l.name}?", all.only(TaskView.OneList(id)).open.let { if (it == 0) "It has no open tasks." else "Its ${count(it, "open task")} ${if (it == 1) "goes" else "go"} to the inbox." }, "Delete list", { keys.deleting = null; ui.delete(id) }) { keys.deleting = null }
+    } }
 }
 
 @Composable
-private fun Views(all: TasksPage, view: TaskView, onView: (TaskView) -> Unit, ui: TasksPaneUi, keys: TasksKeys) {
-    val t = LocalType.current
-    var newList by remember { mutableStateOf<String?>(null) }
+private fun Views(all: TasksPage, view: TaskView, repeating: Int, onView: (TaskView) -> Unit, ui: TasksPaneUi, keys: TasksKeys) {
+    Label("Views", first = true)
+    listOf("All" to TaskView.All, "Today" to TaskView.Today, "Upcoming" to TaskView.Upcoming, "Inbox" to TaskView.Inbox).forEach { (l, v) ->
+        ViewKey(l, if (v == TaskView.Upcoming) all.upcoming.size else all.only(v).open, v == view) { onView(v) }
+    }
+    ViewKey("Repeating", repeating, view == TaskView.Repeating) { onView(TaskView.Repeating) }
+    ViewKey("Done", null, view == TaskView.Done) { onView(TaskView.Done) }
+    Label("Lists")
+    all.lists.forEach { l -> val v = TaskView.OneList(l.id); ViewKey(l.name, all.only(v).open, v == view) { onView(v) } }
+    var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    @Composable
-    fun line(label: String, count: Int, v: TaskView) {
-        val on = v == view
-        Row(
-            Modifier.fillMaxWidth().height(32.dp).background(if (on) Fern.mint.copy(alpha = .10f) else Color.Transparent, RoundedCornerShape(8.dp)).clickable { keys.deleting = null; onView(v) }.padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(label, style = t.body.copy(color = if (on) Fern.mint else Fern.ink), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            BasicText("$count", style = t.small)
-        }
-    }
-    Label("views")
-    line("all", all.open, TaskView.All)
-    line("today", all.only(TaskView.Today).open, TaskView.Today)
-    line("upcoming", all.upcoming.size, TaskView.Upcoming)
-    line("inbox", all.only(TaskView.Inbox).open, TaskView.Inbox)
-    line("done", all.done.size, TaskView.Done)
-    Spacer(Modifier.height(12.dp))
-    Label("lists", rightContent = { BasicText("[+ list]", style = t.label.copy(color = Fern.mint), modifier = Modifier.clickable { newList = if (newList == null) "" else null; error = null }) })
-    all.lists.forEach { l ->
-        if (keys.renaming == l.id) NameField(l.name, { keys.renaming = null; error = null }) { name -> ui.rename(l.id, name, { keys.renaming = null; error = null }) { error = it } }
-        else line("# ${l.name}", all.only(TaskView.OneList(l.id)).open, TaskView.OneList(l.id))
-    }
-    if (newList != null) {
-        NameField("", { newList = null; error = null }) { name -> ui.newList(name, { id -> newList = null; error = null; onView(TaskView.OneList(id)) }) { error = it } }
-        BasicText("enter makes the list · esc cancels", style = t.label, modifier = Modifier.padding(top = 4.dp))
-    }
-    error?.let { BasicText(it, style = t.small.copy(color = Fern.ember), modifier = Modifier.padding(top = 6.dp)) }
-    if (view is TaskView.OneList && keys.deleting == view.id) {
-        BasicText("delete this list? its tasks go to the inbox.", style = t.small.copy(color = Fern.ember), modifier = Modifier.padding(top = 10.dp))
-        Row(Modifier.padding(top = 4.dp)) {
-            BasicText("[delete ⌫]", style = t.small.copy(color = Fern.ember), modifier = Modifier.clickable { keys.deleting = null; ui.delete(view.id) })
-            Spacer(Modifier.width(14.dp))
-            BasicText("[keep]", style = t.small, modifier = Modifier.clickable { keys.deleting = null })
-        }
-    } else BasicText(buildAnnotatedString {
-        append("click a list to see all its tasks · "); withStyle(SpanStyle(color = Fern.mint)) { append("r") }; append(" renames the selected list · ")
-        withStyle(SpanStyle(color = Fern.mint)) { append("⌫") }; append(" deletes it (tasks go to the inbox)")
-    }, style = t.label, modifier = Modifier.padding(top = 10.dp))
+    var busy by remember { mutableStateOf(false) }
+    val make = { if (name.isNotBlank() && !busy) { busy = true; ui.newList(name.trim(), { id -> busy = false; name = ""; onView(TaskView.OneList(id)) }) { busy = false; error = it } } }
+    Well(name, { name = it; error = null }, "New list", Modifier.padding(top = 12.dp), onDone = make)
+    error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
+    if (view is TaskView.OneList) Key("Rename or delete", Modifier.padding(top = 16.dp)) { keys.rename(view) }
 }
 
-/** A name typed in place: enter saves it once, esc cancels. */
 @Composable
-private fun NameField(start: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
-    var name by remember { mutableStateOf(start) }
+private fun ViewKey(label: String, n: Int?, on: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val color = if (on) Look.lit else Look.dim
+    Row(
+        Modifier.fillMaxWidth().then(if (on) Modifier.cap(10.dp, lift = .6f) else Modifier).focusRing(keyFocus(source), 10.dp)
+            .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.heightIn(min = 46.dp).padding(horizontal = 13.dp, vertical = 6.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        Txt(label, Modifier.weight(1f), type.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color, maxLines = 2)
+        n?.let { Txt("$it", style = type.meta, color = color) }
+    }
+}
+
+/** A list's name, and the way to delete it. */
+@Composable
+private fun ListSheet(name: String, open: Int, onSave: (String, (String) -> Unit) -> Unit, onDelete: () -> Unit, onClose: () -> Unit) = Sheet("Rename list", onClose) {
+    var text by remember { mutableStateOf(name) }
+    var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
-    Box(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        TermField(name, { name = it }, Modifier.focusRequester(focus).onPreviewKeyEvent { if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { onCancel(); true } else false }, onEnter = { if (name.isNotBlank()) onSave(name.trim()) })
-    }
+    val save = { if (text.isNotBlank()) onSave(text.trim()) { error = it } }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    SheetTitle("Rename list", "$open open")
+    Well(text, { text = it; error = null }, "Name", field = Modifier.focusRequester(focus), onDone = save)
+    error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
+    Actions {
+        Key("Delete list", kind = Kind.HOT_TEXT, onClick = onDelete)
+        Spacer(Modifier.weight(1f))
+        Key("Cancel", kind = Kind.TEXT, onClick = onClose)
+        Key("Save", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = save)
+    }
 }
 
 @Composable
-private fun Tasks(all: TasksPage, view: TaskView, listName: String?, today: TodayUi, ui: TasksPaneUi, openTask: String?, onOpen: (String) -> Unit) {
-    val t = LocalType.current
+private fun Tasks(all: TasksPage, view: TaskView, repeating: List<RepeatingRow>, today: TodayUi, ui: TasksPaneUi, openTask: String?, onOpen: (String) -> Unit, onMenu: (TaskItem) -> Unit) {
     val p = all.only(view)
-    val one = view is TaskView.OneList || view == TaskView.Inbox
-    @Composable
-    fun row(task: TaskItem, meta: String, series: Boolean = false, warn: Boolean = false) =
-        Box(Modifier.fillMaxWidth().background(if (task.id == openTask) Fern.mint.copy(alpha = .10f) else Color.Transparent, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp)) {
-            ItemRow(if (series) " ↻ " else if (task.done) "[x]" else "[ ]", AnnotatedString(task.title), task.done, onBox = if (series) null else ({ today.toggleTask(task) }), onTitle = { onOpen(task.id) }) {
-                BasicText(meta, style = t.small.copy(color = if (warn) Fern.ember else Fern.lichen), maxLines = 1)
-            }
-        }
-    if (one || view == TaskView.All) {
+    val list = (view as? TaskView.OneList)?.let { v -> all.lists.firstOrNull { it.id == v.id } }
+    val one = list != null || view == TaskView.Inbox
+    if (view != TaskView.Repeating && view != TaskView.Done) {
         var line by remember(view) { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
-        val where = (view as? TaskView.OneList)?.let { "# ${listName.orEmpty()}" } ?: "inbox"
-        Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp), contentAlignment = Alignment.CenterStart) {
-            TermField(line, { line = it }, onEnter = {
-                if (line.isNotBlank() && !busy) { busy = true; ui.addTo((view as? TaskView.OneList)?.id, line.trim()) { busy = false; line = "" } }
-            })
-            if (line.isEmpty()) BasicText("+ add to $where (enter)", style = t.small, modifier = Modifier.padding(start = 12.dp))
+        val add = { if (line.isNotBlank() && !busy) { busy = true; ui.addTo(list?.id, line.trim(), { busy = false; line = "" }) { busy = false } } }
+        Well(line, { line = it }, "Add to ${list?.name ?: "Inbox"}", Modifier.padding(bottom = 14.dp), onDone = add,
+            after = if (line.isBlank()) null else ({ Key("Add", Modifier.padding(end = 4.dp), Kind.TEXT, onClick = add) }))
+    }
+    if (view == TaskView.Repeating) return Repeating(repeating, openTask, onOpen)
+
+    var first = true
+    @Composable
+    fun head(text: String, n: Int?, hot: Boolean = false) { Label(text, n?.toString(), hot = hot, first = first); first = false }
+    @Composable
+    fun row(t: TaskItem, meta: String, top: Boolean, late: Boolean = false, series: Boolean = false) =
+        TaskLine(t, meta, { today.toggleTask(t) }, { onOpen(t.id) }, onHold = if (series) null else ({ onMenu(t) }), late = late, series = series, first = top, open = t.id == openTask)
+    fun tag(t: TaskItem, day: Boolean) = taskTag(t, all.today, day, list = !one)
+
+    if (p.late.isNotEmpty()) { head("Late", p.late.size, hot = true); p.late.forEachIndexed { i, t -> row(t, tag(t, true), i == 0, late = true) } }
+    if (p.dueToday.isNotEmpty()) { head("Today", p.dueToday.count { !it.done }); p.dueToday.forEachIndexed { i, t -> row(t, tag(t, one && t.due != all.today), i == 0) } }
+    if (view == TaskView.Upcoming) p.upcoming.groupBy { upcomingGroup(it.date, all.today) }.forEach { (group, rows) ->
+        head(group.sentence(), rows.size); rows.forEachIndexed { i, u -> row(u.item, tag(u.item, true), i == 0, series = u.series) }
+    } else if (p.upcoming.isNotEmpty()) { head("Upcoming", p.upcoming.size); p.upcoming.forEachIndexed { i, u -> row(u.item, tag(u.item, true), i == 0, series = u.series) } }
+    if (p.noDate.isNotEmpty()) { head("No date", p.noDate.size); p.noDate.forEachIndexed { i, t -> row(t, tag(t, false), i == 0) } }
+    val done = @Composable { p.done.forEachIndexed { i, t -> row(t, listOfNotNull(t.doneOn?.let { dueLabel(t.copy(due = it), all.today) }, t.listName.takeIf { !one }).joinToString(", "), i == 0) } }
+    if (view == TaskView.Done) { head("Last 3 days", p.done.size); done() }
+    else if (one && p.done.isNotEmpty()) { var open by remember(view) { mutableStateOf(false) }; Fold("Done in the last 3 days", open, { open = !open }) { done() } }
+    if (if (view == TaskView.Done) p.done.isEmpty() else p.open == 0 && p.dueToday.isEmpty()) Note(when (view) {
+        TaskView.Done -> "Nothing ticked in the last days."
+        TaskView.Upcoming -> "Nothing planned for a later day."
+        TaskView.Today -> "Nothing due today."
+        else -> "Nothing here yet. Type a task above."
+    }, Modifier.padding(vertical = 6.dp))
+}
+
+/** The repeating tasks themselves: each makes its next task by itself. */
+@Composable
+private fun Repeating(rows: List<RepeatingRow>, openTask: String?, onOpen: (String) -> Unit) = Column {
+    Note(if (rows.isEmpty()) "Nothing repeats yet. Give a task a repeat and it shows here." else "Each one makes its next task by itself. Click to change or stop it.", Modifier.padding(bottom = 10.dp))
+    rows.forEachIndexed { i, r ->
+        Row(
+            Modifier.fillMaxWidth().groove(i > 0).combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = "Edit", onClick = { onOpen(r.id) }).heightIn(min = 58.dp),
+            Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
+        ) {
+            Icon(Icons.repeat, Look.dim, Modifier.size(20.dp))
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) { Txt(r.title, color = if (r.id == openTask) Look.lit else Look.ink); Txt(r.line.sentence(), style = type.meta) }
         }
     }
-    if (p.late.isNotEmpty()) { Label("late", "${p.late.size}", leftColor = Fern.ember); p.late.forEach { row(it, taskTag(it, all.today, day = true, list = !one), warn = true) } }
-    if (p.dueToday.isNotEmpty()) { Label("today ${p.dueToday.count { !it.done }}"); p.dueToday.forEach { row(it, if (it.done) "" else taskTag(it, all.today, day = one, list = !one)) } }
-    if (view == TaskView.Upcoming) p.upcoming.groupBy { upcomingGroup(it.date, all.today) }.forEach { (group, rows) ->
-        Label(group); rows.forEach { row(it.item, taskTag(it.item, all.today, day = false, list = true), it.series) }
-    } else if (p.upcoming.isNotEmpty()) { Label("upcoming ${p.upcoming.size}"); p.upcoming.forEach { row(it.item, taskTag(it.item, all.today, day = true, list = !one), it.series) } }
-    if (p.noDate.isNotEmpty()) { Label("no date ${p.noDate.size}"); p.noDate.forEach { row(it, taskTag(it, all.today, day = false, list = !one)) } }
-    val doneMeta = { task: TaskItem -> task.doneOn?.let { d -> dueLabel(task.copy(due = d), all.today) }.orEmpty() }
-    if (view == TaskView.Done) { Label("done · last 3 days"); p.done.forEach { row(it, doneMeta(it)) } }
-    else if (one && p.done.isNotEmpty()) {
-        var open by remember(view) { mutableStateOf(false) }
-        Label("done · last 3 days ${p.done.size}", rightContent = { BasicText(if (open) "[v]" else "[>]", style = t.label, modifier = Modifier.clickable { open = !open }) })
-        if (open) p.done.forEach { row(it, doneMeta(it)) }
-    }
-    val empty = if (view == TaskView.Done) p.done.isEmpty() else p.open == 0 && p.dueToday.isEmpty()
-    if (empty) BasicText(when (view) {
-        TaskView.Done -> "nothing ticked in the last days."
-        TaskView.Upcoming -> "nothing planned for a later day."
-        TaskView.Today -> "nothing due today."
-        else -> "nothing here. type a task above."
-    }, style = t.small, modifier = Modifier.padding(top = 6.dp))
 }
