@@ -19,8 +19,8 @@ android {
         applicationId = "app.loopdo"
         minSdk = 33 // SystemClock.currentNetworkTimeClock()
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
