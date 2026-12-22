@@ -243,7 +243,7 @@ fun Balance(label: String, part: Float, value: String) = Row(Modifier.fillMaxWid
 // ---- lamps ----
 
 /** A day of a habit, as one small lamp. [ASK] = done, but the time couldn't be proven. */
-enum class Lamp(val words: String) { DONE("Done"), MISSED("Missed"), FROZEN("Freeze"), NOT_DUE("Not due"), OPEN("Still open"), ASK("Time not proven"), NONE("") }
+enum class Lamp(val words: String) { DONE("Done"), MISSED("Missed"), FROZEN("Freeze"), NOT_DUE("Not due"), OPEN("Today"), ASK("Time not proven"), NONE("") }
 
 @Composable
 fun LampDot(lamp: Lamp, modifier: Modifier = Modifier, size: Dp = 12.dp) = Box(modifier.size(size).drawBehind {

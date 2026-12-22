@@ -20,10 +20,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -98,11 +100,25 @@ fun Sheet(name: String, onClose: () -> Unit, spot: Spot = if (LocalDesk.current)
             Modifier.widthIn(max = width).fillMaxWidth().then(if (spot == Spot.SIDE) Modifier.fillMaxSize() else Modifier)
                 .graphicsLayer { translationY = 26.dp.toPx() * (1 - rise.value) }
                 .plate(22.dp).pointerInput(Unit) { detectTapGestures { } }
-                .semantics { paneTitle = name }
-                .verticalScroll(rememberScrollState()).padding(18.dp, 19.dp, 18.dp, 18.dp),
-            content = content,
-        )
+                .semantics { paneTitle = name },
+        ) {
+            val foot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+            CompositionLocalProvider(LocalFoot provides foot) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(18.dp, 19.dp, 18.dp, if (foot.value == null) 18.dp else 4.dp), content = content)
+                foot.value?.let { Box(Modifier.padding(18.dp, 0.dp, 18.dp, 18.dp)) { it() } }
+            }
+        }
     }
+}
+
+private val LocalFoot = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>> { error("Foot is only for a Sheet") }
+
+/** A sheet's keys that stay in sight while the rest scrolls, so the keyboard never hides the one that saves. */
+@Composable
+fun Foot(content: @Composable () -> Unit) {
+    val foot = LocalFoot.current
+    val now by rememberUpdatedState(content)
+    DisposableEffect(foot) { foot.value = { now() }; onDispose { foot.value = null } }
 }
 
 /** A sheet's title, with a quiet word at the right. */

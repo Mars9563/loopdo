@@ -24,6 +24,7 @@ import app.loopdo.client.tasks.repeatLine
 import app.loopdo.client.today.short
 import app.loopdo.look.Actions
 import app.loopdo.look.Field
+import app.loopdo.look.Foot
 import app.loopdo.look.Key
 import app.loopdo.look.Keys
 import app.loopdo.look.Kind
@@ -127,10 +128,12 @@ fun AddSheet(
             Note(repeatLine(r, due ?: today).sentence() + ".", Modifier.padding(top = 10.dp))
         }
     }
-    Actions {
-        Spacer(Modifier.weight(1f))
-        Key("Cancel", kind = Kind.TEXT, onClick = onDismiss)
-        Key(if (journal) "Save" else "Add", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = ::submit)
+    Foot {
+        Actions {
+            Spacer(Modifier.weight(1f))
+            Key("Cancel", kind = Kind.TEXT, onClick = onDismiss)
+            Key(if (journal) "Save" else "Add", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = ::submit)
+        }
     }
 
     if (pickDate) DateSheet("When", picked, today, today, { picked = it; day = When.PICKED }, { pickDate = false })

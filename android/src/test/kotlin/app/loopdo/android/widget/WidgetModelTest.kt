@@ -92,7 +92,7 @@ class WidgetModelTest {
     fun headerAndJournalLamp() {
         assertEquals("Sat 14 Nov", m.dateLabel)
         assertEquals("3h 18m left", m.left)
-        assertEquals(listOf("Journal ${today.streaks.journal}", "Perfect ${today.streaks.perfect}", "Active ${today.streaks.active}"), m.streaks.take(3))
+        assertEquals(listOf("Journal ${today.streaks.journal}", "Perfect ${today.streaks.perfect}", "Active ${today.streaks.active}", "Freezes ${today.streaks.freezes}"), m.streaks)
         assertEquals(false, m.journalWritten)
         assertEquals(true, widgetModel(TodayFixture.today(journalDays = setOf(d(14))), TodayFixture.dayEndAt).journalWritten)
     }

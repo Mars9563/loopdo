@@ -8,7 +8,6 @@ import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayModel
 import app.loopdo.client.today.countdown
 import app.loopdo.client.today.short
-import app.loopdo.screens.count
 import app.loopdo.screens.days
 import app.loopdo.shared.habit.HabitKind
 import java.time.Instant
@@ -82,7 +81,7 @@ fun widgetModel(t: TodayModel, dayEndAt: Instant): WidgetModel {
     val s = t.streaks
     return WidgetModel(
         date = t.date, dateLabel = t.date.short(), left = t.endsIn.countdown() + " left", dayEndAt = dayEndAt,
-        streaks = listOf("Journal ${s.journal}", "Perfect ${s.perfect}", "Active ${s.active}", if (s.freezes > 0) count(s.freezes, "freeze") else ""),
+        streaks = listOf("Journal ${s.journal}", "Perfect ${s.perfect}", "Active ${s.active}", "Freezes ${s.freezes}"),
         rows = habits + (late + today).mapIndexed { i, task -> taskRow(task, t.date, split = i == 0 && habits.isNotEmpty()) },
         journalWritten = t.journalToday,
     )

@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.loopdo.look.Actions
+import app.loopdo.look.Foot
 import app.loopdo.look.Key
 import app.loopdo.look.Kind
 import app.loopdo.look.Look
@@ -38,10 +39,12 @@ fun WriterSheet(
     notice?.let { Note(it.sentence(), Modifier.padding(top = 14.dp), Look.amber) }
     Well(text, onText, "What's happening?", Modifier.padding(top = 17.dp), Modifier.focusRequester(focus), lines = 2, label = "Journal line", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
     error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
-    Actions {
-        Key("Open app", kind = Kind.TEXT, onClick = onOpenApp)
-        Spacer(Modifier.weight(1f))
-        Key("Cancel", kind = Kind.TEXT, onClick = onCancel)
-        Key("Save", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = onSave)
+    Foot {
+        Actions {
+            Key("Open app", kind = Kind.TEXT, onClick = onOpenApp)
+            Spacer(Modifier.weight(1f))
+            Key("Cancel", kind = Kind.TEXT, onClick = onCancel)
+            Key("Save", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = onSave)
+        }
     }
 }

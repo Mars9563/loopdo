@@ -104,7 +104,7 @@ private fun DoneFact(w: WeekReview) = Row(Modifier.fillMaxWidth().heightIn(min =
 fun WeekSummary(w: WeekReview) = Column(Modifier.fillMaxWidth()) {
     if (w.total == 0) return@Column Note("Nothing was due this week yet.", Modifier.padding(vertical = 6.dp))
     DoneFact(w)
-    w.best?.let { Fact("Best", "${it.title}, ${it.done} of ${it.due}") }
+    w.best?.takeIf { it.done > 0 }?.let { Fact("Best", "${it.title}, ${it.done} of ${it.due}") }
     if (w.slipped.isNotEmpty()) Fact("Slipped", w.slipped.joinToString(", "), color = Look.hot)
 }
 
