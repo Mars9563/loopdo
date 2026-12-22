@@ -22,11 +22,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.loopdo.android.LoopDoApp
 import app.loopdo.android.MainActivity
 import app.loopdo.client.today.short
+import app.loopdo.screens.stamp
 import app.loopdo.android.ui.theme.LoopDoTheme
 import kotlinx.coroutines.launch
 
 /**
- * The widget's `[✎ journal]`: the day's entry (mood + text) floating over the home screen.
+ * The widget's Journal: the day's entry (mood + text) floating over the home screen.
  * The LoopDo date is captured when it opens and the save goes to that date, even after day end
  * (journal entries stay editable; only ticks are frozen).
  */
@@ -55,10 +56,10 @@ class JournalPopupActivity : ComponentActivity() {
             val now = graph.trustedClock.now().instant
             val zone = app.loopdo.shared.day.settingsAt(graph.todayData.versionsNow(), now).zone
             val stampTime = (if (earlier) draftAt ?: now else now).atZone(zone).toLocalTime()
-            val stamp = String.format(java.util.Locale.ROOT, "[%02d:%02d]", stampTime.hour, stampTime.minute)
+            val stamp = stampTime.stamp()
             val notice = if (earlier) "unsaved text from ${date.short()}: save it or clear it." else null
             setContent {
-                LoopDoTheme(backdrop = false) {
+                LoopDoTheme(ground = false) {
                     var text by rememberSaveable { mutableStateOf(startText) }
                     // Once saved the draft is cleared; a late keyboard event must not write it back (#8).
                     var saved by remember { mutableStateOf(false) }
@@ -68,16 +69,15 @@ class JournalPopupActivity : ComponentActivity() {
                     if (!earlier) LaunchedEffect(Unit) {
                         while (true) {
                             kotlinx.coroutines.delay(10_000)
-                            val t = graph.trustedClock.now().instant.atZone(zone).toLocalTime()
-                            shownStamp = String.format(java.util.Locale.ROOT, "[%02d:%02d]", t.hour, t.minute)
+                            shownStamp = graph.trustedClock.now().instant.atZone(zone).toLocalTime().stamp()
                         }
                     }
                     val error by vm.error.collectAsStateWithLifecycle()
                     app.loopdo.android.journal.WriterSheet(
-                        title = "~/journal ${date.short()}", stamp = shownStamp,
+                        title = date.short(), stamp = shownStamp,
                         text = text, onText = { if (!saved) { text = it; vm.keepLineDraft(date, it, graph.trustedClock.now().instant, earlierDay = earlier) } },
                         mood = mood, onMood = { mood = it; vm.setMood(date, it) },
-                        error = error, onPhoto = null, notice = notice,
+                        error = error, notice = notice,
                         onCancel = { finish() },
                         onSave = { vm.saveLine(date, text, earlierDay = earlier) { saved = true; finish() } },
                         // The typed text stays as the shared line draft: the app's writer opens with it.

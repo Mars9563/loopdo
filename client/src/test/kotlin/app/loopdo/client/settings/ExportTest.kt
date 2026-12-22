@@ -50,6 +50,6 @@ class ExportTest {
         assertEquals(listOf("p1"), r.missing)
         assertTrue("photos/2026-11-18/p1.webp" !in e)
         assertTrue("1 photo wasn't on this phone" in e.getValue("README.txt"))
-        assertEquals("saved: 1 day, 0 photos, ${formatBytes(r.bytes)} · 1 photo wasn't on this phone", exportResultLine(r))
+        assertEquals("saved: 1 day, 0 photos, ${formatBytes(r.bytes)}. 1 photo wasn't on this phone", exportResultLine(r))
     }
 }

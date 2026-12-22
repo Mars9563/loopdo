@@ -76,4 +76,4 @@ fun formatBytes(b: Long): String = when {
 /** The line shown after an export (spec §3.2). */
 fun exportResultLine(r: ExportResult): String =
     "saved: ${plural(r.days, "day")}, ${plural(r.photos, "photo")}, ${formatBytes(r.bytes)}" +
-        if (r.missing.isEmpty()) "" else " · ${plural(r.missing.size, "photo")} ${if (r.missing.size == 1) "wasn't" else "weren't"} on this phone"
+        if (r.missing.isEmpty()) "" else ". ${plural(r.missing.size, "photo")} ${if (r.missing.size == 1) "wasn't" else "weren't"} on this phone"

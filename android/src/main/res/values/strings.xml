@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">loopdo_</string>
-    <string name="widget_description">today\'s habits and tasks: tick them right here, even offline.</string>
+    <string name="widget_description">Today\'s habits and tasks. Tick them right here, even offline.</string>
+    <string name="widget_add">Add</string>
+    <string name="widget_journal">Journal</string>
+    <string name="widget_undo">Undo</string>
+    <string name="widget_open">Open loopdo_</string>
+    <string name="widget_loading">Your day appears here in a moment</string>
+    <string name="widget_empty">Nothing is due today</string>
 </resources>

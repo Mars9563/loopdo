@@ -67,6 +67,9 @@ fun withPrefs(settingsJson: String?, p: ReminderPrefs): String {
     return JsonObject(old + ("reminders" to reminders)).toString()
 }
 
+/** A message that says something worked (the rest say what went wrong). */
+fun isGoodNews(message: String): Boolean = message.startsWith("saved") || message.startsWith("the new")
+
 /** ADMIN row (only the admin sees it); "[…]" until the server answered. */
 fun adminRow(isAdmin: Boolean, signupsOpen: Boolean?): String? = when {
     !isAdmin -> null

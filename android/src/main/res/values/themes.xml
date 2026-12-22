@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The user's wallpaper shows behind the app; Compose draws the locked dark tint over it. -->
+    <!-- The app's own dark plate, also while it starts; Compose draws the grain over it. -->
     <style name="Theme.LoopDo" parent="android:Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowShowWallpaper">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/plate</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

@@ -61,7 +61,7 @@ class JournalViewModelTest {
 
     @Test
     fun dayBarShowsMoodAndToday() {
-        assertEquals(listOf("sat 14 nov", "🙂", "today"), model.feed[0].let { listOf(it.label, it.moodFace, it.dayTag) })
+        assertEquals(listOf("Sat 14 Nov", "🙂", "today"), model.feed[0].let { listOf(it.label, it.moodFace, it.dayTag) })
         assertEquals(listOf("Fri 13 Nov", "😐", ""), model.feed[1].let { listOf(it.label, it.moodFace, it.dayTag) })
         assertEquals("", model.feed[2].moodFace)
     }

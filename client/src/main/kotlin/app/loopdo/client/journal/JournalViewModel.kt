@@ -85,13 +85,13 @@ class JournalViewModel(
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    data class Snack(val text: String, val id: Long = System.nanoTime())
+    data class Snack(val text: String, val bad: Boolean = false, val id: Long = System.nanoTime())
     private val _snack = MutableStateFlow<Snack?>(null)
     val snack: StateFlow<Snack?> = _snack.asStateFlow()
     fun dismiss(id: Long) { _snack.compareAndSet(_snack.value?.takeIf { it.id == id }, null) }
 
     /** One action; a refusal (plain words) goes to [onError] and the screen keeps what was typed. */
-    private fun run(onError: (String) -> Unit = { _snack.value = Snack(it) }, onDone: () -> Unit = {}, work: suspend () -> Unit) {
+    private fun run(onError: (String) -> Unit = { _snack.value = Snack(it, bad = true) }, onDone: () -> Unit = {}, work: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 work(); onDone()

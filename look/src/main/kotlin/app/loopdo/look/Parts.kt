@@ -133,7 +133,7 @@ fun More(text: String, onClick: () -> Unit) = Row(
  */
 @Composable
 fun Well(
-    value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, field: Modifier = Modifier, lines: Int = 1, label: String = hint,
+    value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, field: Modifier = Modifier, lines: Int = 1, label: String = hint, /** How many lines it may grow to while typing. */ grow: Int = if (lines == 1) 1 else 10,
     keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, hidden: VisualTransformation = VisualTransformation.None, enabled: Boolean = true,
     before: (@Composable () -> Unit)? = null, after: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -149,7 +149,7 @@ fun Well(
         BasicTextField(
             text, { val typed = it.text != text.text; text = it; if (typed) onChange(it.text) },
             field.weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
-            enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(Look.blue), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 10,
+            enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(Look.blue), singleLine = grow == 1, minLines = lines, maxLines = grow,
             keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
             decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = type.body, color = Look.dim, maxLines = 1); inner() } },
         )
@@ -211,7 +211,9 @@ fun Segments(done: Float, pieces: Int, modifier: Modifier = Modifier, color: Col
             val r = CornerRadius(1.5.dp.toPx()); val spill = 3.dp.toPx()
             drawRoundRect(Look.slot, at, s, r)
             if (on > .02f) {
-                drawRoundRect(c.copy(alpha = (if (size.height > 4.dp.toPx()) .1f else .22f) * on), Offset(at.x - g / 2, -spill), Size(w + g, size.height + 2 * spill), CornerRadius(spill))
+                // The light around a lit piece, fading out in steps too small to see.
+                val steps = 5; val light = (if (size.height > 4.dp.toPx()) .16f else .3f) * on / steps
+                for (k in 1..steps) { val e = 1.5f * spill * k / steps; drawRoundRect(c.copy(alpha = light), Offset(at.x - e, -e), Size(w + 2 * e, size.height + 2 * e), CornerRadius(r.x + e)) }
                 drawRoundRect(c.copy(alpha = on), at, s, r)
             }
         }

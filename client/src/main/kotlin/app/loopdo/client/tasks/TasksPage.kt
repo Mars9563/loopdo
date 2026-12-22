@@ -21,6 +21,8 @@ sealed interface TaskView {
     /** Tasks without a list, dated or not. */
     data object Inbox : TaskView
     data object Done : TaskView
+    /** The repeating ones themselves, not their tasks. */
+    data object Repeating : TaskView
     data class OneList(val id: String) : TaskView
 }
 
@@ -51,6 +53,7 @@ data class TasksPage(
             is TaskView.OneList -> keep { it.listId == view.id }
             TaskView.Today -> copy(upcoming = emptyList(), noDate = emptyList(), done = emptyList())
             TaskView.Upcoming -> copy(late = emptyList(), dueToday = emptyList(), noDate = emptyList(), done = emptyList())
+            TaskView.Repeating -> TasksPage(today, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), lists)
             TaskView.Done -> copy(late = emptyList(), dueToday = emptyList(), upcoming = emptyList(), noDate = emptyList())
         }
     }

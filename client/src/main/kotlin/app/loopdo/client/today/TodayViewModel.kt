@@ -35,7 +35,7 @@ import java.time.LocalTime
 import java.util.UUID
 
 /** A bottom message, optionally with `[undo]`. [id] restarts the hide timer. */
-data class Snack(val text: String, val undo: (suspend () -> Unit)?, val id: Long = System.nanoTime())
+data class Snack(val text: String, val undo: (suspend () -> Unit)?, val id: Long = System.nanoTime(), /** It didn't work. */ val bad: Boolean = false)
 
 /** What the today screen can ask for (the view model, or a no-op for the debug demo). */
 interface TodayUi {
@@ -95,7 +95,7 @@ class TodayViewModel(
             notices.pending.collect { list ->
                 if (list.isEmpty()) return@collect
                 val text = if (list.size == 1) list[0].message() else "${list.size} changes were refused by the server and undone."
-                _snack.value = Snack(text, null)
+                _snack.value = Snack(text, null, bad = true)
                 notices.consume(list)
             }
         }
@@ -122,12 +122,12 @@ class TodayViewModel(
         try {
             block()
         } catch (e: StaleDayException) {
-            _snack.value = Snack("the day just ended, so that wasn't ticked. this is the new day.", null)
+            _snack.value = Snack("the day just ended, so that wasn't ticked. this is the new day.", null, bad = true)
         } catch (e: IllegalArgumentException) {
-            _snack.value = Snack(e.message ?: "that didn't work.", null)
+            _snack.value = Snack(e.message ?: "that didn't work.", null, bad = true)
         } catch (e: Exception) {
             logE("loopdo_today", "action failed", e)
-            _snack.value = Snack("couldn't save that. try again.", null)
+            _snack.value = Snack("couldn't save that. try again.", null, bad = true)
         }
     }
 
@@ -169,7 +169,7 @@ class TodayViewModel(
         } else if (actions.reopenTask(id)) {
             _snack.value = Snack("${t.title} open again", undo = { actions.completeTask(id) })
         } else {
-            _snack.value = Snack("a dated task can only be unticked on the day it was done.", null)
+            _snack.value = Snack("a dated task can only be unticked on the day it was done.", null, bad = true)
         }
     }
 

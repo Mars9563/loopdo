@@ -11,9 +11,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.loopdo.client.tasks.ListInfo
+import app.loopdo.client.tasks.STOPPED
 import app.loopdo.client.tasks.SaveScope
 import app.loopdo.client.tasks.Subtask
 import app.loopdo.client.tasks.TaskDetail
@@ -56,6 +59,7 @@ import app.loopdo.look.type
 import app.loopdo.shared.task.RepeatRule
 import app.loopdo.shared.task.parseRepeatRule
 import app.loopdo.shared.task.toJson
+import kotlinx.coroutines.flow.onEach
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -87,6 +91,26 @@ class TaskBinding(
     override fun toggleStep(id: String) { vm.toggleSubtask(id) }
     override fun deleteStep(id: String) { vm.deleteSubtask(id) }
     override fun newList(name: String, onDone: (String) -> Unit, onError: (String) -> Unit) { vm.newList(name, onDone, onError) }
+}
+
+/** A stored task with what the editor needs to know about its series. */
+class StoredTask(val detail: TaskDetail, val rule: RepeatRule?, val stopped: Boolean, val skip: Boolean, val steps: List<Subtask>) {
+    /** The day it has been late since: the server's record once it was moved, else its own day while it is late now. */
+    fun lateSince(today: LocalDate): LocalDate? = (detail.lateSince ?: detail.due?.takeIf { it < today && detail.completedOn == null })?.takeIf { !detail.isTemplate }
+}
+
+/** Task [id] as it is stored now; null while it loads. [onGone] = it was deleted meanwhile (another device). */
+@Composable
+fun storedTask(vm: TasksViewModel, id: String, onGone: () -> Unit): StoredTask? {
+    var seen by remember(id) { mutableStateOf(false) }
+    val gone by rememberUpdatedState(onGone)
+    val detail by remember(id) { vm.task(id).onEach { if (it != null) seen = true else if (seen) gone() } }.collectAsState(null)
+    val steps by remember(id) { vm.subtasks(id) }.collectAsState(emptyList())
+    val templates by vm.templates.collectAsState()
+    val d = detail ?: return null
+    val series = templates.firstOrNull { it.id == d.templateId }
+    val stopped = series?.generatedThrough == STOPPED
+    return StoredTask(d, series?.rule?.takeIf { !stopped }, stopped, series?.skipIfMissed == true && !stopped, steps)
 }
 
 /**

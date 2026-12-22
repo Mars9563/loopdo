@@ -6,21 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,28 +28,34 @@ import app.loopdo.client.onboarding.localRowCount
 import app.loopdo.client.onboarding.startState
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.map
-import app.loopdo.android.ui.nav.LoopDoNavBar
-import app.loopdo.android.ui.nav.Tab
-import app.loopdo.android.ui.placeholder.ComingSoon
-import app.loopdo.android.ui.theme.Bracket
-import app.loopdo.android.ui.theme.BracketItem
-import app.loopdo.android.ui.theme.BracketRow
-import app.loopdo.android.ui.theme.LoopDoColors
+import app.loopdo.android.ui.Bare
+import app.loopdo.android.ui.Heading
+import app.loopdo.android.ui.Mark
+import app.loopdo.android.ui.Page
+import app.loopdo.android.ui.Say
+import app.loopdo.android.ui.Shell
+import app.loopdo.android.ui.Tab
 import app.loopdo.android.ui.theme.LoopDoTheme
-import app.loopdo.android.ui.theme.LoopDoType
+import app.loopdo.look.Actions
+import app.loopdo.look.Key
+import app.loopdo.look.Kind
+import app.loopdo.look.Look
+import app.loopdo.look.Note
+import app.loopdo.look.Txt
+import app.loopdo.look.sentence
 import kotlinx.coroutines.launch
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     companion object {
-        /** Open on a tab ("journal" from the journal pop-up's [open app ↗]). */
+        /** Open on a tab ("journal" from the journal pop-up's Open app). */
         const val EXTRA_TAB = "tab"
         /** Open the habits tab on one habit's detail (its id). */
         const val EXTRA_HABIT = "habit"
         /** Open one task in the task editor (its id; the widget's task names). */
         const val EXTRA_TASK = "task"
-        /** With EXTRA_TAB "journal": open today's writer at once (the journal reminder's [write], M7). */
+        /** With EXTRA_TAB "journal": open today's writer at once (the journal reminder's Write, M7). */
         const val EXTRA_WRITE = "write"
-        /** With EXTRA_TAB "stats": open the weekly review (the Sunday ping's [review >], M8). */
+        /** With EXTRA_TAB "stats": open the weekly review (the Sunday ping's Review, M8). */
         const val EXTRA_REVIEW = "review"
         private const val LOCK_AUTHENTICATORS =
             androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -85,7 +83,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         )
         prompt.authenticate(
             androidx.biometric.BiometricPrompt.PromptInfo.Builder()
-                .setTitle("unlock loopdo_")
+                .setTitle("Unlock loopdo_")
                 .setAllowedAuthenticators(LOCK_AUTHENTICATORS)
                 .build(),
         )
@@ -94,7 +92,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private fun noWayToUnlock(graph: AppGraph) {
         graph.appLock.cannotAuthenticate()
         setRecentsScreenshotEnabled(true)
-        android.widget.Toast.makeText(this, "the phone has no screen lock any more, so the app lock is off.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "The phone has no screen lock any more, so the app lock is off.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Whether this phone can ask for fingerprint or its screen lock (needed before the switch turns on). */
@@ -117,7 +115,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         exportDocument.launch("loopdo-export-$today.zip")
     }
 
-    /** Asks for notifications once ever (M7, spec §5.2); later only the [⚙] row offers Android's settings. */
+    /** Asks for notifications once ever (M7, spec §5.2); later only the row in Settings offers Android's settings. */
     fun askNotificationsOnce(): Boolean {
         val prefs = getSharedPreferences("reminders-ui", MODE_PRIVATE)
         if (prefs.getBoolean("notif_asked", false) || notificationsAllowed()) return false
@@ -126,7 +124,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         return true
     }
 
-    /** Asks once ever for "Unrestricted" battery (owner, 2026-11-19); later only the [⚙] row offers it. */
+    /** Asks once ever for "Unrestricted" battery (owner, 2026-11-19); later only the row in Settings offers it. */
     fun askBatteryOnce(otherAskShowing: Boolean): Boolean {
         val prefs = getSharedPreferences("reminders-ui", MODE_PRIVATE)
         if (!app.loopdo.android.notify.shouldAskBattery(batteryUnrestricted(), prefs.getBoolean("battery_asked", false), otherAskShowing)) return false
@@ -183,7 +181,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     return@LoopDoTheme
                 }
                 when (startState(session, hasSynced, hasSettings, onboarded)) {
-                    StartState.Loading -> Unit // the tinted wallpaper for a moment while the saved session loads
+                    StartState.Loading -> Unit // the bare plate for a moment while the saved session loads
                     StartState.SignedOut -> AuthFlow(graph.auth, graph.google)
                     StartState.SyncingFirstTime -> FirstSyncScreen(rows)
                     StartState.NeedsOnboarding -> OnboardingScreen(graph.onboarding, settingsAlreadySaved = hasSettings)
@@ -200,7 +198,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 }
 
 /** A launch's destination; [nonce] makes the same link work again later. */
-/** [write]: open today's journal writer (the journal reminder's [write], M7). */
+/** [write]: open today's journal writer (the journal reminder's Write, M7). */
 data class Link(val tab: Tab?, val habit: String?, val task: String?, val write: Boolean = false, val review: Boolean = false, val nonce: Long = System.nanoTime())
 
 private fun linkOf(intent: android.content.Intent?): Link? = intent?.let {
@@ -226,9 +224,10 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
     // A link is handed to its tab once; the tab clears it when it has opened it, so switching tabs
     // and coming back doesn't open the same task or habit again.
     var pending by remember { mutableStateOf<Link?>(null) }
-    androidx.compose.runtime.LaunchedEffect(link) { link?.let { tab = it.tab ?: tab; pending = it } }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(link) { link?.let { tab = it.tab ?: tab; pending = it; if (it.tab == Tab.TODAY) settingsOpen = false } }
     // A link is dropped only once its screen has used it: the signed-in app can be built twice on a cold start
-    // (M8: a [review >] link opened Today), and after the app lock it must not open the same thing again (M7 review).
+    // (M8: a review link opened Today), and after the app lock it must not open the same thing again (M7 review).
     val handled = { pending?.let(activity::linkHandedOver); pending = null }
     val todayVm = viewModel { graph.todayViewModel() }
     val habitsVm = viewModel { graph.habitsViewModel() }
@@ -236,28 +235,27 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
     val journalVm = viewModel { graph.journalViewModel() }
     val statsVm = viewModel { graph.statsViewModel() }
     val settingsVm = viewModel { graph.settingsViewModel() }
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    // M9: today's "↑n" — re-checked every minute, since it appears once something has waited 10 minutes.
+    // M9: today's line about waiting changes, checked every minute, since it appears once something has waited 10 minutes.
     val waiting by remember { graph.dataSafety.waiting() }.collectAsStateWithLifecycle(null)
     var minute by remember { mutableStateOf(0L) }
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); minute++ } }
-    val waitingMark = remember(waiting, minute) { waiting?.let { app.loopdo.client.settings.todayMark(it, graph.trustedClock.now().instant) } }
+    val waitingCount = remember(waiting, minute) { waiting?.let { app.loopdo.client.settings.todayMark(it, graph.trustedClock.now().instant) } }
+    /** What the activity itself has to say; shown in Settings, where it was asked for. */
+    var said by remember { mutableStateOf<Say?>(null) }
+    fun tell(text: String, bad: Boolean = false) { said = Say(text, System.nanoTime(), bad) { said = null } }
     var lockOn by remember { mutableStateOf(graph.appLock.enabled) }
     val toggleLock = {
         when {
-            lockOn -> { graph.appLock.setEnabled(false); lockOn = false; activity.setRecentsScreenshotEnabled(true); todayVm.showMessage("app lock off.") }
-            activity.canLock() -> { graph.appLock.setEnabled(true); lockOn = true; activity.setRecentsScreenshotEnabled(false); todayVm.showMessage("app lock on: it asks after a minute away.") }
-            else -> todayVm.showMessage("set a screen lock or fingerprint on the phone first.")
+            lockOn -> { graph.appLock.setEnabled(false); lockOn = false; activity.setRecentsScreenshotEnabled(true); tell("app lock off") }
+            activity.canLock() -> { graph.appLock.setEnabled(true); lockOn = true; activity.setRecentsScreenshotEnabled(false); tell("app lock on. it asks after a minute away.") }
+            else -> tell("set a screen lock or fingerprint on the phone first.", bad = true)
         }
     }
-    // M7: notifications are asked for once, with one line first; if refused, [⚙] shows a row to Android's settings.
+    // M7: notifications are asked for once, with one line first; if refused, Settings shows a row to Android's settings.
     var notificationsOff by remember { mutableStateOf(!activity.notificationsAllowed()) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        notificationsOff = !activity.notificationsAllowed()
-        onPauseOrDispose { }
-    }
     var batteryUnrestricted by remember { mutableStateOf(activity.batteryUnrestricted()) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        notificationsOff = !activity.notificationsAllowed()
         batteryUnrestricted = activity.batteryUnrestricted()
         onPauseOrDispose { }
     }
@@ -275,39 +273,41 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
             )
         }
     }
-    val signOut = { graph.scope.launch { graph.auth.signOut().onFailure { todayVm.showMessage(it.message ?: "couldn't sign out. try again.") } }; Unit }
-    // M9: an account waiting to be deleted shows only this (locked settings-v1 D), on every phone.
+    val signOut = { graph.scope.launch { graph.auth.signOut().onFailure { tell(it.message ?: "couldn't sign out. try again.", bad = true) } }; Unit }
+    // M9: an account waiting to be deleted shows only this, on every phone.
     val deleting by settingsVm.deleting.collectAsStateWithLifecycle()
     deleting?.let { d ->
-        val msg by settingsVm.message.collectAsStateWithLifecycle()
-        Box(Modifier.fillMaxSize().statusBarsPadding()) {
-            app.loopdo.android.settings.DeletingScreen(d, onKeep = { settingsVm.keepAccount() }, onExport = exportNow, onSignOut = signOut, message = msg)
-        }
-        return
+        val message by settingsVm.message.collectAsStateWithLifecycle()
+        return app.loopdo.android.settings.DeletingPage(d, message ?: said?.text, onKeep = { settingsVm.keepAccount() }, onExport = exportNow, onSignOut = signOut)
     }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxSize().statusBarsPadding()) {
+    // A tab keeps its place (an open editor, a scrolled feed) while another one is looked at.
+    val places = rememberSaveableStateHolder()
+    val go = { t: Tab ->
+        // The tab you are on goes back a step, like Back, so an editor still asks before it drops anything.
+        if (t != tab) tab = t else if (activity.onBackPressedDispatcher.hasEnabledCallbacks()) activity.onBackPressedDispatcher.onBackPressed()
+    }
+    Shell(tab, go) {
+        places.SaveableStateProvider(tab.name) {
             when (tab) {
-                Tab.TODAY -> if (settingsOpen) app.loopdo.android.settings.SettingsScreen(
+                Tab.TODAY -> if (settingsOpen) app.loopdo.android.settings.SettingsPages(
                     settingsVm,
                     app.loopdo.android.settings.SettingsHost(
                         lockOn = lockOn, onToggleLock = toggleLock,
                         notificationsOff = notificationsOff, onAllowNotifications = { activity.openNotificationSettings() },
                         batteryUnrestricted = batteryUnrestricted, onAllowBattery = { activity.openBatteryAsk() },
-                        onSignOut = signOut,
-                        onExport = exportNow,
+                        onSignOut = signOut, onExport = exportNow, said = said,
                     ),
                     onClose = { settingsOpen = false },
-                ) else TodayScreen(todayVm, tasksVm, pending?.task?.let { app.loopdo.android.today.OpenTask(it, pending!!.nonce) }, onLinkHandled = handled, onOpenHabit = { id -> pending = Link(Tab.HABITS, id, null); tab = Tab.HABITS }, lockOn = lockOn, onToggleLock = toggleLock, notificationsOff = notificationsOff, onAllowNotifications = { activity.openNotificationSettings() }, onOpenSettings = { settingsOpen = true }, waitingMark = waitingMark) {
-                    graph.scope.launch { graph.auth.signOut().onFailure { todayVm.showMessage(it.message ?: "couldn't sign out. try again.") } }
-                }
+                ) else TodayScreen(
+                    todayVm, tasksVm, pending?.task?.let { app.loopdo.android.today.OpenTask(it, pending!!.nonce) }, handled, waitingCount,
+                    onHabit = { pending = Link(Tab.HABITS, it, null); tab = Tab.HABITS }, onTasks = { tab = Tab.TASKS }, onSettings = { settingsOpen = true },
+                )
                 Tab.TASKS -> app.loopdo.android.tasks.TasksTab(todayVm, tasksVm)
-                Tab.JOURNAL -> app.loopdo.android.journal.JournalTab(journalVm, openWriter = pending?.write == true) { handled() }
                 Tab.HABITS -> app.loopdo.android.habits.HabitsTab(habitsVm, pending?.habit, pending?.nonce ?: 0L) { handled() }
+                Tab.JOURNAL -> app.loopdo.android.journal.JournalTab(journalVm, openWriter = pending?.write == true) { handled() }
                 Tab.STATS -> app.loopdo.android.stats.StatsTab(statsVm, openReview = pending?.review == true) { handled() }
             }
         }
-        LoopDoNavBar(selected = tab, onSelect = { tab = it })
     }
 }
 
@@ -315,26 +315,21 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
 @Composable
 private fun DemoApp() {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxSize().statusBarsPadding()) {
-            if (tab == Tab.TODAY) app.loopdo.android.today.TodayContent(
-                remember { app.loopdo.client.today.demoToday() }, null, app.loopdo.client.today.DemoUi, onSignOut = {},
-            ) else ComingSoon(tab)
-        }
-        LoopDoNavBar(selected = tab, onSelect = { tab = it })
+    Shell(tab, { tab = it }) {
+        if (tab == Tab.TODAY) app.loopdo.android.today.TodayContent(
+            remember { app.loopdo.client.today.demoToday() }, remember { app.loopdo.client.today.demoLine() }, null, app.loopdo.client.today.DemoUi, app.loopdo.android.today.TodayLinks(), elsewhere = 6,
+        ) else Page({ Heading(tab.label) }) { Note("The demo shows Today only.") }
     }
 }
 
 /**
  * A different account signed in while the previous one still has changes the server hasn't got.
  * Nothing of the previous account is shown or uploaded under the new one; it waits until that
- * account signs in again and syncs (review finding I1). Not mocked: a plain error state.
+ * account signs in again and syncs (review finding I1).
  */
 @Composable
-private fun SwitchRefused(message: String, onSignOut: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp)) {
-        Text("~/sync", style = LoopDoType.title.copy(color = LoopDoColors.accent), modifier = Modifier.padding(vertical = 12.dp))
-        Text(message, style = LoopDoType.body.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 24.dp, bottom = 12.dp))
-        BracketRow(BracketItem("sign out", primary = true, onClick = onSignOut))
-    }
+private fun SwitchRefused(message: String, onSignOut: () -> Unit) = Bare(center = true) {
+    Mark()
+    Txt(message.sentence(), Modifier.padding(top = 10.dp), color = Look.hot)
+    Actions { Key("Sign out", kind = Kind.PALE, onClick = onSignOut) }
 }

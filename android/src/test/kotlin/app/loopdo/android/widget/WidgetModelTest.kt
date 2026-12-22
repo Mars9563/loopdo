@@ -1,48 +1,108 @@
 package app.loopdo.android.widget
 
-import app.loopdo.client.onboarding.StartState
 import app.loopdo.android.today.TodayFixture
 import app.loopdo.android.today.TodayFixture.d
+import app.loopdo.client.notify.TapKind
+import app.loopdo.client.notify.WidgetTap
+import app.loopdo.client.onboarding.StartState
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WidgetModelTest {
     private val today = TodayFixture.today()
     private val m = widgetModel(today, TodayFixture.dayEndAt)
+    private fun row(id: String) = m.rows.first { it.id == id }
+    private fun tap(kind: TapKind, id: String, done: Boolean, step: Int = 1) = WidgetTap(kind, id, d(14), done, step)
 
     @Test
-    fun habitsOpenThenDoneWithTheRightColumn() {
-        assertEquals(listOf("water", "gym", "meditate", "japanese 20m"), m.habits.map { it.title })
-        val (water, gym, med, jp) = m.habits
-        assertEquals(WidgetRow("water", true, "water", false, "5/8", Tone.TEXT, plusStep = 1), water)
-        assertEquals(WidgetRow("gym", true, "gym", false, "@18:00", Tone.DIM, plusStep = null), gym)
-        val streaks = today.habitsDone.associate { it.id to it.streak }
-        assertEquals(WidgetRow("med", true, "meditate", true, "${streaks["med"]}d", Tone.TEXT, plusStep = null), med)
-        assertTrue(jp.done)
-        assertEquals(2 to 4, m.habitsDone to m.habitsTotal)
+    fun habitsInTheOwnersOrderThenTasksLateFirst() {
+        assertEquals(listOf("water", "gym", "med", "jp", "rent", "apply", "call"), m.rows.map { it.id })
+        assertEquals(listOf(Ring.OPEN, Ring.OPEN, Ring.DONE, Ring.DONE, Ring.LATE, Ring.OPEN, Ring.DONE), m.rows.map { it.ring })
+        assertEquals("rent", m.rows.single { it.split }.id)
+        assertEquals(3, m.done)
     }
 
     @Test
-    fun tasksLateFirstThenTodayThenDone() {
-        assertEquals(
-            listOf(
-                WidgetRow("rent", false, "pay rent", false, "!late 13nov", Tone.WARN, plusStep = null),
-                WidgetRow("apply", false, "apply: 2 jobs", false, "", Tone.DIM, plusStep = null), // no list tag in the widget
-                WidgetRow("call", false, "call home", true, "", Tone.DIM, plusStep = null),
-            ),
-            m.tasks,
+    fun whatStandsAtTheRight() {
+        assertEquals("5 of 8", row("water").right)
+        assertEquals("18:00", row("gym").right)
+        assertEquals(app.loopdo.screens.days(today.habits.first { it.id == "med" }.streak), row("med").right)
+        assertEquals("Late 1 day", row("rent").right)
+        assertEquals("", row("call").right)
+    }
+
+    /** Each circle and key names its own item, what it was drawn as, and the day it was drawn for. */
+    @Test
+    fun everyTapNamesItsOwnRow() {
+        assertEquals(tap(TapKind.COMPLETE, "water", false), row("water").check)
+        assertEquals(tap(TapKind.PLUS, "water", false), row("water").plus)
+        assertEquals(tap(TapKind.TICK, "gym", false), row("gym").check)
+        assertEquals(tap(TapKind.UNTICK, "med", true), row("med").check)
+        assertEquals(tap(TapKind.TASK, "call", true), row("call").check)
+        m.rows.forEach { r -> assertTrue(listOfNotNull(r.check, r.plus).all { it.id == r.id && it.date == m.date }) }
+    }
+
+    /** A full count habit can't be emptied by a stray tap: its circle opens the habit. */
+    @Test
+    fun aFullCountHabitOpensInstead() {
+        val full = widgetModel(today.copy(habits = today.habits.map { if (it.id == "water") it.copy(count = 8) else it }), TodayFixture.dayEndAt).rows.first()
+        assertEquals(Ring.DONE, full.ring); assertNull(full.check); assertNull(full.plus)
+    }
+
+    /** Ticking never moves a row: the same items, in the same places, with the same numbers. */
+    @Test
+    fun aFinishedRowStaysWhereItWas() {
+        val rent = today.late.single()
+        val after = today.copy(
+            habits = today.habits.map { if (it.id == "gym") it.copy(count = 1) else it }, late = emptyList(),
+            dueToday = today.dueToday + rent.copy(done = true, lateSince = null, doneOn = today.date),
         )
-        assertEquals(2, m.tasksOpen)
+        val now = widgetModel(after, TodayFixture.dayEndAt)
+        assertEquals(m.rows.map { it.key }, now.rows.map { it.key })
+        assertEquals(Ring.DONE, now.rows.first { it.id == "rent" }.ring)
     }
 
     @Test
-    fun headerAndJournalDot() {
-        assertEquals("sat 14 nov", m.dateLabel)
-        assertEquals("3h18m", m.countdown)
+    fun rowNumbersComeFromTheItemNotItsPlace() {
+        val a = UUID.randomUUID().toString(); val b = UUID.randomUUID().toString()
+        assertEquals(rowKey(true, a), rowKey(true, a))
+        assertNotEquals(rowKey(true, a), rowKey(false, a))
+        assertNotEquals(rowKey(true, a), rowKey(true, b))
+        val many = (1..20_000).map { rowKey(it % 2 == 0, UUID.randomUUID().toString()) }
+        assertEquals(many.size, many.toSet().size)
+    }
+
+    @Test
+    fun undoTakesBackExactlyTheLastTap() {
+        fun undo(id: String, plus: Boolean = false) = row(id).let { saidFor((if (plus) it.plus else it.check)!!, it) }
+        assertEquals(WidgetSaid("gym done", tap(TapKind.UNTICK, "gym", true)), undo("gym"))
+        assertEquals(WidgetSaid("water, 6 of 8", tap(TapKind.SET, "water", false, 5)), undo("water", plus = true))
+        assertEquals(WidgetSaid("water done", tap(TapKind.SET, "water", true, 5)), undo("water"))
+        assertEquals(WidgetSaid("meditate not done", tap(TapKind.TICK, "med", false)), undo("med"))
+        assertEquals(WidgetSaid("pay rent done", tap(TapKind.TASK, "rent", true)), undo("rent"))
+        assertNull(saidFor(tap(TapKind.SET, "water", false, 5), row("water")))
+    }
+
+    @Test
+    fun headerAndJournalLamp() {
+        assertEquals("Sat 14 Nov", m.dateLabel)
+        assertEquals("3h 18m left", m.left)
+        assertEquals(listOf("Journal ${today.streaks.journal}", "Perfect ${today.streaks.perfect}", "Active ${today.streaks.active}"), m.streaks.take(3))
         assertEquals(false, m.journalWritten)
         assertEquals(true, widgetModel(TodayFixture.today(journalDays = setOf(d(14))), TodayFixture.dayEndAt).journalWritten)
+    }
+
+    @Test
+    fun theStripNeverLightsUpFullyTooEarly() {
+        assertEquals(3 to 7, pieces(3, 7))
+        assertEquals(23 to 24, pieces(49, 50))
+        assertEquals(24 to 24, pieces(50, 50))
+        assertEquals(0 to 0, pieces(0, 0))
     }
 
     @Test

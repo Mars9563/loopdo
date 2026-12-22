@@ -1,39 +1,9 @@
 package app.loopdo.android.today
 
-import app.loopdo.client.today.short
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-
-import app.loopdo.shared.task.parseRepeatRule
-import app.loopdo.shared.task.toJson
-
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,199 +11,128 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import app.loopdo.android.ui.theme.Bracket
-import app.loopdo.android.ui.theme.BracketItem
-import app.loopdo.android.ui.theme.BracketRow
-import app.loopdo.android.ui.theme.DashedRule
-import app.loopdo.android.ui.theme.LoopDoColors
-import app.loopdo.android.ui.theme.LoopDoType
+import app.loopdo.android.ui.Gap
+import app.loopdo.client.tasks.repeatChipCycle
+import app.loopdo.client.tasks.repeatChipLabel
+import app.loopdo.client.tasks.repeatLine
+import app.loopdo.client.today.short
+import app.loopdo.look.Actions
+import app.loopdo.look.Field
+import app.loopdo.look.Key
+import app.loopdo.look.Keys
+import app.loopdo.look.Kind
+import app.loopdo.look.Look
+import app.loopdo.look.Note
+import app.loopdo.look.Selector
+import app.loopdo.look.Sheet
+import app.loopdo.look.Well
+import app.loopdo.look.sentence
+import app.loopdo.screens.DateSheet
+import app.loopdo.screens.ListKeys
+import app.loopdo.screens.RepeatDetails
+import app.loopdo.screens.TimeSheet
+import app.loopdo.shared.task.RepeatRule
+import app.loopdo.shared.task.parseRepeatRule
+import app.loopdo.shared.task.toJson
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
+
+/** Makes a list and answers with its id, or with what went wrong. */
+typealias NewList = (name: String, onMade: (String) -> Unit, onError: (String) -> Unit) -> Unit
 
 private enum class When { TODAY, TOMORROW, PICKED, NONE }
 
-/** The widget's `[+ add]` card (locked widget-v4, pop-up 1), over the dimmed app; `[↻ repeat]` cycles a repeat (M5, locked habits-tasks-v1 screen 8). */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** Add a task or a line for today's journal: from the round key in the app, and from the widget as a pop-up. */
 @Composable
 fun AddSheet(
-    today: LocalDate,
-    lists: List<Pair<String, String>>,
-    text: String,
-    onText: (String) -> Unit,
-    journal: Boolean,
-    onJournal: (Boolean) -> Unit,
-    error: String? = null,
+    today: LocalDate, lists: List<Pair<String, String>>, text: String, onText: (String) -> Unit, journal: Boolean, onJournal: (Boolean) -> Unit,
     onDismiss: () -> Unit,
-    onAddTask: (title: String, due: LocalDate?, time: LocalTime?, listId: String?, listName: String?, repeat: app.loopdo.shared.task.RepeatRule?) -> Unit,
-    onAddJournal: (String) -> Unit,
-    /** `[+ list]` in the list chips. */
-    onNewList: app.loopdo.android.tasks.NewList,
+    onAddTask: (title: String, due: LocalDate?, time: LocalTime?, listId: String?, listName: String?, repeat: RepeatRule?) -> Unit,
+    onAddJournal: (String) -> Unit, onNewList: NewList,
+    /** A refusal, in plain words; the text stays. */
+    error: String? = null,
     /** The list it opens with (from a list's page); the task then starts without a date. */
     startList: String? = null,
-) {
-    var whenChoice by rememberSaveable { mutableStateOf(if (startList == null) When.TODAY else When.NONE) }
+) = Sheet("Add", onDismiss) {
+    var day by rememberSaveable { mutableStateOf(if (startList == null) When.TODAY else When.NONE) }
     var picked by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
     var listId by rememberSaveable { mutableStateOf(startList) }
     /** A list made here, until [lists] has it: "id\nname". */
-    var madeList by rememberSaveable { mutableStateOf<String?>(null) }
-    val allLists = lists + listOfNotNull(madeList?.split('\n', limit = 2)?.let { it[0] to it[1] }).filter { m -> lists.none { it.first == m.first } }
-    /** The name being typed after [+ list]; null = closed. */
+    var made by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = lists + listOfNotNull(made?.split('\n', limit = 2)?.let { it[0] to it[1] }).filter { m -> lists.none { it.first == m.first } }
     var newList by rememberSaveable { mutableStateOf<String?>(null) }
     var listError by rememberSaveable { mutableStateOf<String?>(null) }
-    var makingList by remember { mutableStateOf(false) }
+    var making by remember { mutableStateOf(false) }
+    var pickList by rememberSaveable { mutableStateOf(false) }
     /** The repeat as its JSON (rotation-safe), or null = once. */
-    var repeatJson by rememberSaveable { mutableStateOf<String?>(null) }
-    val repeat = repeatJson?.let(::parseRepeatRule)
-    var pickingDate by remember { mutableStateOf(false) }
-    var pickingTime by remember { mutableStateOf(false) }
-    var pickingList by rememberSaveable { mutableStateOf(false) }
+    var rule by rememberSaveable { mutableStateOf<String?>(null) }
+    val repeat = rule?.let(::parseRepeatRule)
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    BackHandler(onBack = onDismiss)
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    val due = when (whenChoice) {
-        When.TODAY -> today
-        When.TOMORROW -> today.plusDays(1)
-        When.PICKED -> picked
-        When.NONE -> null
-    }
-    val canAdd = text.isNotBlank()
-    fun makeList(then: (String, String) -> Unit = { _, _ -> }) {
+    val due = when (day) { When.TODAY -> today; When.TOMORROW -> today.plusDays(1); When.PICKED -> picked; When.NONE -> null }
+    fun make(then: (String, String) -> Unit = { _, _ -> }) {
         val name = newList?.trim().orEmpty()
-        if (name.isEmpty() || makingList) return
-        makingList = true
-        onNewList(name, { id -> makingList = false; madeList = "$id\n$name"; listId = id; newList = null; listError = null; pickingList = false; then(id, name) }, { makingList = false; listError = it })
+        if (name.isEmpty() || making) return
+        making = true
+        onNewList(name, { id -> making = false; made = "$id\n$name"; listId = id; newList = null; listError = null; pickList = false; then(id, name) }) { making = false; listError = it }
     }
     fun submit() {
-        if (!canAdd) return
+        if (text.isBlank()) return
         fun add(list: String?, name: String?) = onAddTask(text, due, time.takeIf { due != null }, list, name, repeat)
         when {
             journal -> onAddJournal(text)
-            !newList.isNullOrBlank() -> makeList { id, name -> add(id, name) } // a list name typed but not sent yet: make it first
-            else -> add(listId, allLists.firstOrNull { it.first == listId }?.second)
+            !newList.isNullOrBlank() -> make { id, name -> add(id, name) } // a list name typed but not made yet: make it first
+            else -> add(listId, all.firstOrNull { it.first == listId }?.second)
         }
     }
 
-    val none = remember { MutableInteractionSource() }
-    Box(
-        Modifier.fillMaxSize().background(Color(0x8C000000)).clickable(none, indication = null, onClick = onDismiss)
-            .navigationBarsPadding().imePadding(),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        val shape = RoundedCornerShape(24.dp)
-        Column(
-            Modifier.padding(14.dp).fillMaxWidth().shadow(20.dp, shape)
-                .background(Brush.linearGradient(listOf(Color(0xEB162032), Color(0xEB080C14))), shape)
-                .border(1.dp, Color(0x33BED7FF), shape)
-                .clickable(none, indication = null) {} // taps on the card don't close it
-                // Scrolls when the keyboard leaves less room than the card needs (e.g. with the weekday row), never cut off.
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        ) {
-            BracketRow(
-                BracketItem("task", primary = !journal, idle = journal) { onJournal(false) },
-                BracketItem("journal line", primary = journal, idle = !journal) { onJournal(true) },
-            )
-            DashedRule(Modifier.padding(bottom = 10.dp))
-            Box(
-                Modifier.fillMaxWidth().background(Color(0x40000000), RoundedCornerShape(12.dp))
-                    .border(1.dp, LoopDoColors.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            ) {
-                if (text.isEmpty()) Text(
-                    if (journal) "a line for today's entry" else "what needs doing?",
-                    style = LoopDoType.body.copy(color = LoopDoColors.done),
-                )
-                BasicTextField(
-                    value = text, onValueChange = onText, singleLine = true,
-                    textStyle = LoopDoType.body, cursorBrush = SolidColor(LoopDoColors.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
+    Selector(listOf(false to "Task", true to "Journal line"), journal, onChoose = onJournal)
+    Gap(16.dp)
+    Well(
+        text, onText, if (journal) "A line for today" else "What needs doing?", field = Modifier.focusRequester(focus), label = if (journal) "A line for today" else "Task",
+        keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = ::submit,
+    )
+    error?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
+    if (!journal) Column(Modifier.padding(top = 18.dp)) {
+        Field("When") {
+            Keys {
+                Key("Today", on = day == When.TODAY) { day = When.TODAY }
+                Key("Tomorrow", on = day == When.TOMORROW) { day = When.TOMORROW }
+                Key(picked?.takeIf { day == When.PICKED }?.short() ?: "Pick a date", on = day == When.PICKED) { pickDate = true }
+                Key("No date", on = day == When.NONE) { day = When.NONE; time = null }
             }
-            // Refusals in red under the field, in plain words (locked style); the text stays.
-            error?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
-            if (!journal) {
-                Text("WHEN", style = LoopDoType.label, modifier = Modifier.padding(top = 12.dp))
-                FlowRow {
-                    Chip("today", whenChoice == When.TODAY) { whenChoice = When.TODAY }
-                    Chip("tomorrow", whenChoice == When.TOMORROW) { whenChoice = When.TOMORROW }
-                    Chip(picked?.takeIf { whenChoice == When.PICKED }?.short() ?: "pick date", whenChoice == When.PICKED) { pickingDate = true }
-                    Chip("no date", whenChoice == When.NONE) { whenChoice = When.NONE; time = null }
-                }
-                Text("EXTRAS", style = LoopDoType.label, modifier = Modifier.padding(top = 4.dp))
-                FlowRow {
-                    // A time needs a date; tapping a set time clears it.
-                    Chip(time?.let { "@ $it" } ?: "@ time", time != null, enabled = due != null) { if (time != null) time = null else pickingTime = true }
-                    Chip("# " + (allLists.firstOrNull { it.first == listId }?.second ?: "inbox"), listId != null) { pickingList = !pickingList }
-                    Chip(app.loopdo.client.tasks.repeatChipLabel(repeat), repeat != null) {
-                        repeatJson = app.loopdo.client.tasks.repeatChipCycle(repeat, due ?: today)?.toJson()
-                    }
-                }
-                if (pickingList) {
-                    app.loopdo.android.tasks.ListPicker(allLists, listId, { listId = it; pickingList = false; newList = null }, newList, { newList = it; listError = null }, { makeList() })
-                    listError?.let { Text(it, style = LoopDoType.small.copy(color = LoopDoColors.warn), modifier = Modifier.padding(top = 6.dp)) }
-                }
-                repeat?.let { r ->
-                    if (r is app.loopdo.shared.task.RepeatRule.Weekly) app.loopdo.android.tasks.RepeatDetails(r, due ?: today, showNext = false) { repeatJson = it.toJson() }
-                    Text("· " + app.loopdo.client.tasks.repeatLine(r, due ?: today), style = LoopDoType.small.copy(color = LoopDoColors.dim), modifier = Modifier.padding(bottom = 4.dp))
-                }
-            }
-            BracketRow(
-                BracketItem("cancel", idle = true, onClick = onDismiss),
-                BracketItem("add ↵", primary = true, enabled = canAdd) { submit() },
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        }
+        Keys {
+            Key(time?.toString() ?: "Time", on = time != null, enabled = due != null) { pickTime = true }
+            Key(all.firstOrNull { it.first == listId }?.second ?: "Inbox", on = listId != null || pickList, say = "List: " + (all.firstOrNull { it.first == listId }?.second ?: "Inbox")) { pickList = !pickList }
+            Key(repeatChipLabel(repeat), on = repeat != null) { rule = repeatChipCycle(repeat, due ?: today)?.toJson() }
+        }
+        if (pickList) {
+            Gap(13.dp)
+            ListKeys(all, listId, { listId = it; pickList = false; newList = null }, newList, { newList = it; listError = null }, { make() })
+            listError?.let { Note(it.sentence(), Modifier.padding(top = 8.dp), Look.hot) }
+        }
+        repeat?.let { r ->
+            if (r is RepeatRule.Weekly) RepeatDetails(r) { rule = it.toJson() }
+            Note(repeatLine(r, due ?: today).sentence() + ".", Modifier.padding(top = 10.dp))
         }
     }
+    Actions {
+        Spacer(Modifier.weight(1f))
+        Key("Cancel", kind = Kind.TEXT, onClick = onDismiss)
+        Key(if (journal) "Save" else "Add", kind = Kind.PALE, enabled = text.isNotBlank(), onClick = ::submit)
+    }
 
-    if (pickingDate) {
-        val todayMs = today.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = (picked ?: today.plusDays(2)).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayMs
-                override fun isSelectableYear(year: Int) = year >= today.year
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickingDate = false },
-            confirmButton = {
-                Bracket("ok", primary = true) {
-                    state.selectedDateMillis?.let {
-                        picked = java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                        whenChoice = When.PICKED
-                    }
-                    pickingDate = false
-                }
-            },
-            dismissButton = { Bracket("cancel", idle = true) { pickingDate = false } },
-        ) { DatePicker(state) }
-    }
-    if (pickingTime) {
-        val state = rememberTimePickerState(initialHour = time?.hour ?: 18, initialMinute = time?.minute ?: 0, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { pickingTime = false },
-            confirmButton = { Bracket("ok", primary = true) { time = LocalTime.of(state.hour, state.minute); pickingTime = false } },
-            dismissButton = { Bracket("cancel", idle = true) { pickingTime = false } },
-            text = { TimePicker(state) },
-        )
-    }
+    if (pickDate) DateSheet("When", picked, today, today, { picked = it; day = When.PICKED }, { pickDate = false })
+    if (pickTime) TimeSheet("Time", time, { time = it }, { pickTime = false }, onNone = { time = null })
 }
-
-@Composable
-private fun Chip(label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) =
-    Bracket(label, primary = on, idle = !on, enabled = enabled, onClick = onClick)

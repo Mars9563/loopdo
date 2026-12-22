@@ -9,7 +9,9 @@ import java.time.LocalDate
 
 enum class TapResult { DONE, STALE, FAILED }
 
-enum class TapKind(val path: String) { TICK("tick"), PLUS("plus"), UNTICK("untick"), TASK("task"), COMPLETE("complete") }
+enum class TapKind(val path: String) { TICK("tick"), PLUS("plus"), UNTICK("untick"), TASK("task"), COMPLETE("complete"),
+    /** The widget's Undo on a count habit: back to [WidgetTap.step], the count before the tap. */
+    SET("set") }
 
 /** One tap target: what to do to which item, as shown on [date] ([done] = the row showed it done). */
 data class WidgetTap(val kind: TapKind, val id: String, val date: LocalDate, val done: Boolean, val step: Int = 1)

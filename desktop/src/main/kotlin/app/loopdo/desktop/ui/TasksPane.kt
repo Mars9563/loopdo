@@ -80,7 +80,7 @@ fun TasksPane(
     val t = LocalType.current
     val list = (view as? TaskView.OneList)?.let { v -> all.lists.firstOrNull { it.id == v.id } }
     val title = when (view) {
-        TaskView.All -> "all"; TaskView.Today -> "today"; TaskView.Upcoming -> "upcoming"; TaskView.Inbox -> "inbox"; TaskView.Done -> "done"
+        TaskView.All -> "all"; TaskView.Today -> "today"; TaskView.Upcoming -> "upcoming"; TaskView.Inbox -> "inbox"; TaskView.Done -> "done"; TaskView.Repeating -> "repeating"
         is TaskView.OneList -> "# ${list?.name.orEmpty()}"
     }
     Column(Modifier.fillMaxSize()) {

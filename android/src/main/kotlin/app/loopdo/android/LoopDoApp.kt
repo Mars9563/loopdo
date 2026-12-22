@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.sync.withLock
 import app.loopdo.client.onboarding.hasDaySettings
 import app.loopdo.client.onboarding.isOnboarded
 import app.loopdo.client.today.toModel
@@ -108,8 +108,12 @@ class AppGraph(context: android.content.Context) {
     }
     fun uploadPhotosSoon() = runCatching { app.loopdo.android.journal.PhotoWorker.enqueue(appContext) }
 
-    /** Widget taps: the same actions as the app, then a redraw (Task 5 adds the refresh schedule). */
-    private val widgetRefresh = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** What the widget's last tap did, while it can be undone there. */
+    @Volatile private var widgetSaid: app.loopdo.android.widget.WidgetSaid? = null
+    /** Taps are done one after the other, in the order they came. */
+    private val tapping = kotlinx.coroutines.sync.Mutex()
+    /** Each redraw reads the data inside the lock, so the last one drawn is always the newest. */
+    private val drawing = kotlinx.coroutines.sync.Mutex()
 
     private val widgetRefresher = app.loopdo.android.widget.WidgetRefresher(appContext)
 
@@ -133,15 +137,17 @@ class AppGraph(context: android.content.Context) {
     }
 
     /**
-     * Rebuilds an open widget session now, starts a closed one, and re-arms the day-end and 15-minute alarms.
+     * Draws the widget from the data as it is now and re-arms the day-end and 15-minute alarms.
      * It runs at app start, at day end, every ~15 minutes and after every change, so repeating tasks'
      * occurrences are created here first (M5).
      */
     suspend fun redrawWidget() {
         ensureInstances()
-        widgetRefresh.tryEmit(Unit)
-        app.loopdo.android.widget.LoopDoWidget().updateAll(appContext)
-        val ready = widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready
+        val ready = drawing.withLock {
+            val state = widgetSnapshot()
+            app.loopdo.android.widget.LoopDoWidget.draw(appContext, state, widgetSaid)
+            state as? app.loopdo.android.widget.WidgetState.Ready
+        }
         widgetRefresher.schedule(ready?.model?.dayEndAt, trustedClock.now().instant)
         // M7: every redraw trigger (a change, sync, sign-in/out, boot, clock change, app update) also re-plans the
         // reminders. Launched, not awaited: a reminder button redraws from inside the scheduler's lock.
@@ -149,12 +155,10 @@ class AppGraph(context: android.content.Context) {
     }
 
     init {
-        // Changes that arrive while no widget session is open (sync, the app) still reach the widget.
+        // A change (sync, the app), sign-in/out or a refused account switch reaches the widget. Signing out keeps the
+        // local rows, so the database alone would never say so.
         @OptIn(kotlinx.coroutines.FlowPreview::class)
-        scope.launch { todayData.rows().debounce(500).collect { runCatching { redrawWidget() } } }
-        // Sign-in/out: show (or hide) the data even when no widget session is open.
-        scope.launch { auth.session.drop(1).collect { runCatching { redrawWidget() } } }
-        scope.launch { sync.blocked.drop(1).collect { runCatching { redrawWidget() } } }
+        scope.launch { app.loopdo.android.widget.widgetTriggers(todayData.rows().debounce(500), auth.session.drop(1), sync.blocked.drop(1)).collect { runCatching { redrawWidget() } } }
         // M6.5: a day's text saved before lines were rows (also arriving by sync) becomes rows, once. Watches the
         // settings too, since the move needs the day settings (they may arrive after the entries on a new phone).
         scope.launch {
@@ -178,10 +182,20 @@ class AppGraph(context: android.content.Context) {
         })
     }
 
-    /** Live widget state: the database's changes plus explicit redraws. */
-    fun widgetStates() = app.loopdo.android.widget.widgetStates(
-        app.loopdo.android.widget.widgetTriggers(todayData.rows(), auth.session, sync.blocked, widgetRefresh),
-    ) { widgetSnapshot() }
+    /** A tap on the widget: does it, and says so there with an Undo for a few seconds. */
+    suspend fun widgetTap(tap: app.loopdo.client.notify.WidgetTap, undo: Boolean) {
+        val said = tapping.withLock {
+            val row = (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.rows?.firstOrNull { it.id == tap.id }
+            val s = row?.takeIf { !undo }?.let { app.loopdo.android.widget.saidFor(tap, it) }
+            widgetSaid = s
+            if (widgetCommands.handle(tap) != app.loopdo.client.notify.TapResult.DONE && s != null) { widgetSaid = null; redrawWidget() }
+            widgetSaid
+        } ?: return
+        scope.launch {
+            kotlinx.coroutines.delay(8_000)
+            if (widgetSaid === said) { widgetSaid = null; redrawWidget() }
+        }
+    }
 
     val widgetCommands by lazy {
         app.loopdo.client.notify.WidgetCommands(
