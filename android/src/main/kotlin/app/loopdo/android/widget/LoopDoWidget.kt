@@ -133,6 +133,6 @@ class LoopDoWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val graph = (context.applicationContext as LoopDoApp).graph
         val done = goAsync()
-        graph.scope.launch { try { graph.redrawWidget() } finally { done.finish() } }
+        graph.scope.launch { try { graph.redrawWidgetAnew() } finally { done.finish() } }
     }
 }

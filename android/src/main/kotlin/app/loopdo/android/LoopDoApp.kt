@@ -141,11 +141,19 @@ class AppGraph(context: android.content.Context) {
      * It runs at app start, at day end, every ~15 minutes and after every change, so repeating tasks'
      * occurrences are created here first (M5).
      */
-    suspend fun redrawWidget() {
-        ensureInstances()
+    suspend fun redrawWidget() { ensureInstances(); drawWidget() }
+
+    /** What the widget shows now. A redraw while a finger is down makes Android drop that tap, so the same picture is never drawn twice. */
+    private var drawn: Pair<app.loopdo.android.widget.WidgetState, app.loopdo.android.widget.WidgetSaid?>? = null
+
+    /** The launcher asks for the picture again (a new or a resized widget, a restart). */
+    suspend fun redrawWidgetAnew() { drawing.withLock { drawn = null }; redrawWidget() }
+
+    private suspend fun drawWidget() {
         val ready = drawing.withLock {
             val state = widgetSnapshot()
-            app.loopdo.android.widget.LoopDoWidget.draw(appContext, state, widgetSaid)
+            val said = widgetSaid
+            if (drawn != state to said) { app.loopdo.android.widget.LoopDoWidget.draw(appContext, state, said); drawn = state to said }
             state as? app.loopdo.android.widget.WidgetState.Ready
         }
         widgetRefresher.schedule(ready?.model?.dayEndAt, trustedClock.now().instant)
@@ -188,10 +196,11 @@ class AppGraph(context: android.content.Context) {
         val drink = from.kind == app.loopdo.client.notify.TapKind.DRINK
         val tap = if (drink) from.copy(id = java.util.UUID.randomUUID().toString()) else from
         val said = tapping.withLock {
-            val row = (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.let { m -> if (drink) m.water else m.rows.firstOrNull { it.id == tap.id } }
+            val model = (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model
+            val row = model?.let { m -> if (drink) m.water else m.rows.firstOrNull { it.id == tap.id } }
             val s = row?.takeIf { !undo }?.let { app.loopdo.android.widget.saidFor(tap, it) }
             widgetSaid = s
-            if (widgetCommands.handle(tap) != app.loopdo.client.notify.TapResult.DONE && s != null) { widgetSaid = null; redrawWidget() }
+            if (widgetCommands.handle(tap, model?.date) != app.loopdo.client.notify.TapResult.DONE && s != null) { widgetSaid = null; redrawWidget() }
             widgetSaid
         } ?: return
         scope.launch {
@@ -204,7 +213,7 @@ class AppGraph(context: android.content.Context) {
         app.loopdo.client.notify.WidgetCommands(
             actions,
             readyOn = { (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.date }, water = lifeActions,
-        ) { redrawWidget() }
+        ) { drawWidget() } // fast; what the tap changed redraws once more, with the repeating tasks
     }
 
     /** M7: the phone's own reminders (alarms + notifications), ready on the same day the widget is. */

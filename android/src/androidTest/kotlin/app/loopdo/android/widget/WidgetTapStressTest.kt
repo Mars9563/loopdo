@@ -106,7 +106,7 @@ class WidgetTapStressTest {
                     val r = s[random.nextInt(s.size)]
                     assertEquals("the row shows another item's name", titles[r.key], r.title)
                     tap(r.x, r.y); taps++; expected[r.key] = !r.done; history += "${r.title}->${!r.done}"
-                    SystemClock.sleep(30L + random.nextInt(90))
+                    SystemClock.sleep(170L + random.nextInt(230)) // as fast as a quick thumb. Android drops a press that a redraw lands on, so faster than that a tap can be lost
                 }
                 val wait = SystemClock.uptimeMillis() + 4_000
                 fun now() = rows().filter { it.key in expected }.associate { it.key to (it.ring == Ring.DONE) }

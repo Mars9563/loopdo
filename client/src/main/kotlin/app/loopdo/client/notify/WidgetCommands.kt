@@ -34,10 +34,10 @@ class WidgetCommands(
     suspend fun toggleTask(id: UUID, done: Boolean) = run { if (done) actions.reopenTask(id) else actions.completeTask(id) }
 
     /** What one tap did. The widget ignores it; a reminder's buttons (M7) show "the day has ended." on STALE. */
-    suspend fun handle(tap: WidgetTap): TapResult {
+    suspend fun handle(tap: WidgetTap, /** The day the app is ready on, when the caller has just looked. */ day: LocalDate? = null): TapResult {
         // The row may be older than the app's state (sign-out, a refused account switch, day end):
         // act only if the app is ready on the very day the row showed, else just redraw (final review I5).
-        val ready = runCatching { readyOn() }.getOrNull()
+        val ready = day ?: runCatching { readyOn() }.getOrNull()
         if (ready != tap.date) {
             runCatching { redraw() }
             return if (ready == null) TapResult.FAILED else TapResult.STALE

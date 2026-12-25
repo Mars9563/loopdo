@@ -74,7 +74,7 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
         val done = goAsync()
         graph.scope.launch {
             try {
-                graph.redrawWidget()
+                graph.redrawWidgetAnew()
                 // M7: plan the reminders before the receiver finishes; after a boot the process may be killed as
                 // soon as it is idle, before the replan redrawWidget only launches (final review I2).
                 runCatching { graph.reminders.replan() }
