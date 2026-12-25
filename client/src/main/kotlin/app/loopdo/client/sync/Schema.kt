@@ -18,7 +18,7 @@ object LoopDoSchema {
         Table("profiles", t("display_name", "onboarded_at", "settings", "delete_requested_at", "wipe_claimed_at") + i("is_admin") + stamps),
         Table("day_settings_versions", t("user_id", "effective_at", "time_zone", "day_end", "floor_date") + stamps),
         // evidence: proof of when an archive was made, sent up only (the server checks it, never stores it).
-        Table("habits", t("user_id", "title", "kind", "reminder_time", "archived_on", "unit", "deleted_at", "evidence") + i("target", "sort_order", "step") + stamps),
+        Table("habits", t("user_id", "title", "kind", "reminder_time", "archived_on", "unit", "color", "deleted_at", "evidence") + i("target", "sort_order", "step") + stamps),
         Table("habit_schedules", t("user_id", "habit_id", "valid_from", "recurrence", "weekdays", "evidence") + i("target") + stamps),
         // M6.5: the old count goes up with each change (the server adds differences) and _metadata carries the retry key.
         Table(
@@ -46,6 +46,20 @@ object LoopDoSchema {
         Table("journal_photos", t("user_id", "entry_id", "r2_key", "added_at") + i("width", "height", "bytes", "sort_order") + stamps),
         // D7: a laptop's "in use" signal (one row per laptop; the phone reads active_until at ping time).
         Table("device_presence", t("user_id", "device_id", "active_until") + stamps),
+        // Life features (migration 0014): never deleted, deleted_at is set. Rules: shared/life.
+        Table("tracker_targets", t("user_id", "tracker", "valid_from") + i("value") + stamps),
+        Table("water_logs", t("user_id", "loopdo_date", "logged_at", "deleted_at") + i("ml") + stamps),
+        Table("sleep_logs", t("user_id", "loopdo_date", "deleted_at") + i("slept_min", "woke_min") + stamps),
+        Table("food_logs", t("user_id", "loopdo_date", "logged_at", "what", "deleted_at") + i("part", "kcal") + stamps),
+        Table("books", t("user_id", "title", "author", "cloth", "deleted_at") + i("pages", "sort_order") + stamps),
+        Table("book_reads", t("user_id", "book_id", "started_on", "finished_on", "front_at", "deleted_at") + stamps),
+        Table("reading_logs", t("user_id", "read_id", "loopdo_date", "logged_at", "deleted_at") + i("pages") + stamps),
+        Table("money_categories", t("user_id", "name", "deleted_at") + i("sort_order") + stamps),
+        Table("spends", t("user_id", "loopdo_date", "logged_at", "category_id", "what", "deleted_at") + i("amount") + stamps),
+        Table("goals", t("user_id", "title", "kind", "end_date", "after_goal_id", "direction", "passed_on", "layout_phone", "layout_laptop", "deleted_at") +
+            i("year", "target", "jlpt", "sort_order") + stamps),
+        Table("goal_links", t("user_id", "goal_id", "kind", "item_id", "tracker", "deleted_at") + stamps),
+        Table("weigh_ins", t("user_id", "goal_id", "slot", "weighed_on") + i("grams") + stamps),
         // Local-only: never uploaded.
         Table.localOnly("drafts", t("kind", "payload", "reason", "created_at")),
         Table.localOnly("upload_state", t("first_failure_at") + i("tx_id")),

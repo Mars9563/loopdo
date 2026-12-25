@@ -93,6 +93,7 @@ object OpMapper {
         "profiles" to setOf("settings"),
         "habit_schedules" to setOf("weekdays", "evidence"),
         "weekly_focus" to setOf("evidence"),
+        "goals" to setOf("layout_phone", "layout_laptop"),
     )
 
     /** Decided by the server (from the token or its own rules); never sent, or the API refuses the op. */
@@ -131,6 +132,11 @@ object OpMapper {
         "subtasks" to listOf("title"),
         "lists" to listOf("name"),
         "habits" to listOf("title"),
+        "books" to listOf("title", "author"),
+        "food_logs" to listOf("what"),
+        "spends" to listOf("what"),
+        "money_categories" to listOf("name"),
+        "goals" to listOf("title"),
     )
 }
 
@@ -152,6 +158,7 @@ fun SetAside.message(): String {
         "SERVER_ERROR" -> "the server kept failing on a change for a day, so it was undone."
         "FOCUS_CLOSED" -> "the focus can only change on sunday or monday, so that change was undone."
         "FOCUS_FULL" -> "that week already has 2 focus items, so this one was undone."
+        "TOO_EARLY" -> "that can only be done once its date has come, so it was undone."
         "INVALID_FOCUS" -> "that focus couldn't be saved as it was, so it was undone."
         else -> "the server refused a change ($code), so it was undone."
     }

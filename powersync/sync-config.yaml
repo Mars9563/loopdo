@@ -44,3 +44,39 @@ streams:
   device_presence:
     auto_subscribe: true
     query: SELECT * FROM device_presence WHERE user_id = auth.user_id()
+  tracker_targets:
+    auto_subscribe: true
+    query: SELECT * FROM tracker_targets WHERE user_id = auth.user_id()
+  water_logs:
+    auto_subscribe: true
+    query: SELECT * FROM water_logs WHERE user_id = auth.user_id()
+  sleep_logs:
+    auto_subscribe: true
+    query: SELECT * FROM sleep_logs WHERE user_id = auth.user_id()
+  food_logs:
+    auto_subscribe: true
+    query: SELECT * FROM food_logs WHERE user_id = auth.user_id()
+  books:
+    auto_subscribe: true
+    query: SELECT * FROM books WHERE user_id = auth.user_id()
+  book_reads:
+    auto_subscribe: true
+    query: SELECT * FROM book_reads WHERE user_id = auth.user_id()
+  reading_logs:
+    auto_subscribe: true
+    query: SELECT * FROM reading_logs WHERE user_id = auth.user_id()
+  money_categories:
+    auto_subscribe: true
+    query: SELECT * FROM money_categories WHERE user_id = auth.user_id()
+  spends:
+    auto_subscribe: true
+    query: SELECT * FROM spends WHERE user_id = auth.user_id()
+  goals:
+    auto_subscribe: true
+    query: SELECT * FROM goals WHERE user_id = auth.user_id()
+  goal_links:
+    auto_subscribe: true
+    query: SELECT * FROM goal_links WHERE user_id = auth.user_id()
+  weigh_ins:
+    auto_subscribe: true
+    query: SELECT * FROM weigh_ins WHERE user_id = auth.user_id()

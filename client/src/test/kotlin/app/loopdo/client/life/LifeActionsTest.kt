@@ -1,0 +1,125 @@
+package app.loopdo.client.life
+
+import app.loopdo.client.sync.LoopDoSchema
+import app.loopdo.client.time.AnchorStore
+import app.loopdo.client.time.DeviceClocks
+import app.loopdo.client.time.SignedAnchor
+import app.loopdo.client.time.TrustedClock
+import app.loopdo.shared.life.GoalKind
+import app.loopdo.shared.life.Tracker
+import com.powersync.DatabaseDriverFactory
+import com.powersync.PowerSyncDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The life actions on a real local database: what they store, and that every undo brings back exactly what was there. */
+class LifeActionsTest {
+    private var now = Instant.parse("2026-12-25T12:00:00Z")
+    private val clocks = object : DeviceClocks {
+        override fun wallClock() = now
+        override fun elapsedRealtimeMs() = 1000L
+        override fun bootCount() = 1
+        override fun networkTime() = now
+    }
+    private val anchors = object : AnchorStore { override fun current(): SignedAnchor? = null; override fun save(a: SignedAnchor) {} }
+    private val user = UUID.randomUUID()
+    private val dir = Files.createTempDirectory("loopdo-life").toFile()
+    private val db = PowerSyncDatabase(DatabaseDriverFactory(), LoopDoSchema.schema, dbFilename = "t.db", dbDirectory = dir.path)
+    private val act = LifeActions(db, TrustedClock(clocks, anchors), { it.atZone(ZoneOffset.UTC).toLocalDate() }, { user })
+    private val today = LocalDate.parse("2026-12-25")
+
+    @AfterTest fun close() = runBlocking { db.close(); dir.deleteRecursively(); Unit }
+    private suspend fun rows() = LifeData(db).rows().first()
+
+    @Test fun waterForTodayOrAnyEarlierDay() = runBlocking {
+        act.drink(250); act.drink(350, LocalDate.parse("2026-12-01")); val undo = act.drink(750)
+        assertFailsWith<IllegalArgumentException> { act.drink(250, today.plusDays(1)) }
+        assertEquals(listOf(250, 350, 750), rows().drinks.map { it.ml }.sorted()); undo(); assertEquals(listOf(250, 350), rows().drinks.map { it.ml }.sorted())
+        act.removeDrink(rows().drinks.first { it.ml == 350 }.id)(); assertEquals(2, rows().drinks.size)
+    }
+
+    @Test fun aNightWrittenAgainReplacesItAndUndoBringsTheOldOneBack() = runBlocking {
+        val first = act.sleep(1410, 390); val second = act.sleep(1380, 420)
+        assertEquals(listOf(1380 to 420), rows().nights.map { it.sleptMin to it.wokeMin })
+        second(); assertEquals(listOf(1410 to 390), rows().nights.map { it.sleptMin to it.wokeMin })
+        first(); assertTrue(rows().nights.isEmpty())
+        act.sleep(0, 480); assertEquals(1, rows().nights.size) // the removed row is used again
+        assertFailsWith<IllegalArgumentException> { act.sleep(400, 410) }; Unit
+    }
+
+    @Test fun mealsCanBeFixed() = runBlocking {
+        act.eat(1, 640, " Dal "); val m = rows().meals.single(); assertEquals("Dal", m.what)
+        val undo = act.editMeal(m.id, 2, 700, ""); assertEquals(Triple(2, 700, null), rows().meals.single().let { Triple(it.part, it.kcal, it.what) })
+        undo(); assertEquals(m, rows().meals.single())
+    }
+
+    @Test fun aBookReadTwiceKeepsBothReadings() = runBlocking {
+        val b = act.addBook("Kokoro", null, 100, "navy", startNow = true); val r = rows().readings.single()
+        val undo = act.read(r.id, 100, finishes = true); assertEquals(today, rows().readings.single().finished)
+        undo(); assertNull(rows().readings.single().finished); assertTrue(rows().pages.isEmpty())
+        assertFailsWith<IllegalStateException> { act.startBook(b) }
+        act.finish(r.id); now = now.plusSeconds(86_400); act.startBook(b)
+        assertEquals(listOf(today, null), rows().readings.map { it.finished }); assertTrue(rows().pages.isEmpty())
+    }
+
+    @Test fun moneyKeepsOldSpendsUnderARemovedCategory() = runBlocking {
+        val food = act.addCategory("Food"); act.spend(40_00, food, "Milk"); val s = rows().spends.single()
+        act.editSpend(s.id, 45_50, food, "Milk", today.minusDays(1))(); assertEquals(s, rows().spends.single())
+        act.removeCategory(food); assertTrue(rows().categories.single().deleted); assertEquals(1, rows().spends.size)
+        assertEquals(food, act.addCategory(" food ")); assertTrue(!rows().categories.single().deleted)
+        assertFailsWith<IllegalArgumentException> { act.spend(0, food, null) }; Unit
+    }
+
+    @Test fun targetsAndSettings() = runBlocking {
+        act.setTarget(Tracker.WATER, 3000); act.setTarget(Tracker.WATER, 2750); assertEquals(1, rows().targets.getValue(Tracker.WATER).size)
+        now = now.plusSeconds(86_400); act.setTarget(Tracker.WATER, 2000)
+        assertEquals(2750, rows().target(Tracker.WATER, today)); assertEquals(2000, rows().target(Tracker.WATER, today.plusDays(1)))
+        db.execute("INSERT INTO profiles (id, settings) VALUES (?, ?)", listOf(user.toString(), """{"reminders":{"habits":false},"later":1}"""))
+        act.setPrefs { it.copy(off = setOf(Tracker.FOOD), currency = "JPY", cups = listOf(Cup("Glass", 300)), pings = mapOf(Tracker.WATER to TrackerPing(true, LocalTime.of(15, 30)))) }
+        val json = db.get("SELECT settings FROM profiles") { it.getString(0)!! }
+        assertTrue("\"habits\":false" in json && "\"later\":1" in json, json)
+        val p = rows().prefs; assertTrue(!p.on(Tracker.FOOD) && p.on(Tracker.WATER)); assertEquals("JPY", p.currency); assertEquals(LocalTime.of(15, 30), p.ping(Tracker.WATER).at); assertTrue(!p.ping(Tracker.SLEEP).on)
+        assertEquals(TrackerPrefs(), trackerPrefs("""{"trackers":{"currency":"???","cups":[]}}""")); assertEquals(TrackerPrefs(), trackerPrefs("not json"))
+    }
+
+    @Test fun passingAGoalMovesItsHabitsAndLeavesItsTasks() = runBlocking {
+        val vocab = Feed.OfHabit(UUID.randomUUID().toString()); val kanji = Feed.OfHabit(UUID.randomUUID().toString()); val form = Feed.OfTask(UUID.randomUUID().toString())
+        val n5 = act.createGoal(GoalDraft("JLPT N5", end = today, jlpt = 5, feeds = listOf(vocab, kanji, form, Feed.OfTracker(Tracker.SLEEP))))
+        val n4 = act.createGoal(GoalDraft("JLPT N4", end = LocalDate.parse("2027-07-04"), after = n5, jlpt = 4, feeds = listOf(kanji)))
+        val place = act.createGoal(GoalDraft("Iceland", GoalKind.PLACE, after = n4))
+        suspend fun fed(g: String) = rows().links.filter { it.goalId == g }.map { it.item ?: it.tracker!!.key }.toSet()
+        val before = listOf(n5, n4, place).associateWith { fed(it) }
+        assertFailsWith<IllegalStateException> { act.pass(n4) } // its date hasn't come
+        val undo = act.pass(n5)
+        assertEquals(setOf(vocab.id, kanji.id, "sleep"), fed(n4)); assertTrue(fed(n5).isEmpty()); assertEquals(today, rows().goals.first { it.id == n5 }.passedOn)
+        undo(); assertEquals(before, listOf(n5, n4, place).associateWith { fed(it) }); assertNull(rows().goals.first { it.id == n5 }.passedOn)
+        // N4 deleted: Iceland now follows N5, and back.
+        val back = act.removeGoal(n4); assertEquals(n5, rows().goals.first { it.id == place }.after); back(); assertEquals(n4, rows().goals.first { it.id == place }.after)
+    }
+
+    @Test fun aTaskFeedsOneGoalAndLinksMove() = runBlocking {
+        val task = Feed.OfTask(UUID.randomUUID().toString()); val a = act.createGoal(GoalDraft("A", feeds = listOf(task))); val b = act.createGoal(GoalDraft("B"))
+        val undo = act.attach(b, listOf(task)); assertEquals(listOf(b), rows().links.map { it.goalId }); undo(); assertEquals(listOf(a), rows().links.map { it.goalId })
+        val move = act.moveLink(rows().links.single().id, b); assertEquals(listOf(b), rows().links.map { it.goalId }); move(); assertEquals(listOf(a), rows().links.map { it.goalId })
+        act.place(a, mapOf("g:$a" to (.5f to .25f)), laptop = false); assertEquals(.25f, rows().goals.first { it.id == a }.phone.getValue("g:$a").second); assertTrue(rows().goals.first { it.id == a }.laptop.isEmpty())
+    }
+
+    @Test fun theYearGoalsAndTheSealedWeight() = runBlocking {
+        val g = act.yearGoal(GoalKind.WEIGHT, 2026, "Weight", null, "down"); assertEquals(g, act.yearGoal(GoalKind.WEIGHT, 2026, "Weight", null, "stay"))
+        act.weigh(g, 2026, 70_500, end = false); assertFailsWith<IllegalStateException> { act.weigh(g, 2026, 68_000, end = true) }
+        now = Instant.parse("2027-01-01T12:00:00Z"); act.weigh(g, 2026, 68_000, end = true)
+        assertEquals(listOf("end" to 68_000, "start" to 70_500), rows().weighIns.map { it.slot to it.grams }.sortedBy { it.first }); assertEquals("stay", rows().goals.single().direction)
+    }
+}
