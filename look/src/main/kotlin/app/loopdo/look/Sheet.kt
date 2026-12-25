@@ -83,9 +83,10 @@ private val LocalSheetInsets = staticCompositionLocalOf<Modifier> { Modifier }
 fun OnTop(name: String, content: @Composable () -> Unit) {
     val layers = LocalLayers.current
     val now by rememberUpdatedState(content)
+    val light by rememberUpdatedState(LocalAccent.current) // a sheet shines like the page that opened it
     DisposableEffect(layers) {
         // A steady id, so what a sheet remembers survives a rotation.
-        val l = Layer(name + layers.count { it.id.startsWith(name) }) { now() }
+        val l = Layer(name + layers.count { it.id.startsWith(name) }) { CompositionLocalProvider(LocalAccent provides light) { now() } }
         layers += l
         onDispose { layers -= l }
     }

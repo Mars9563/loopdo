@@ -136,7 +136,7 @@ fun More(text: String, onClick: () -> Unit) = Row(
 @Composable
 fun Well(
     value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, field: Modifier = Modifier, lines: Int = 1, label: String = hint, /** How many lines it may grow to while typing. */ grow: Int = if (lines == 1) 1 else 10,
-    keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, hidden: VisualTransformation = VisualTransformation.None, enabled: Boolean = true,
+    keyboard: KeyboardOptions = KeyboardOptions.Default, onDone: (() -> Unit)? = null, hidden: VisualTransformation = VisualTransformation.None, enabled: Boolean = true, style: androidx.compose.ui.text.TextStyle? = null,
     before: (@Composable () -> Unit)? = null, after: (@Composable RowScope.() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -152,9 +152,9 @@ fun Well(
         BasicTextField(
             text, { val typed = it.text != text.text; text = it; if (typed) onChange(it.text) },
             field.deskField(onDone).typingField().weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
-            enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(light), singleLine = grow == 1, minLines = lines, maxLines = grow,
+            enabled = enabled, textStyle = style ?: type.body, cursorBrush = SolidColor(light), singleLine = grow == 1, minLines = lines, maxLines = grow,
             keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
-            decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = type.body, color = Look.dim, maxLines = 1); inner() } },
+            decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = style ?: type.body, color = Look.dim, maxLines = 1); inner() } },
         )
         after?.invoke(this)
     }

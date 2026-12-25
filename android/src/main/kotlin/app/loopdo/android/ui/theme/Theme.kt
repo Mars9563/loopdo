@@ -37,6 +37,9 @@ val Mono = FontFamily(
     Font(R.font.jetbrains_mono_extrabold, FontWeight.ExtraBold),
 )
 
+/** Shippori Mincho (OFL): book covers and spines only. */
+val BookSerif = FontFamily(Font(R.font.shippori_mincho_bold, FontWeight.Bold))
+
 // Material draws only the clock dial; everything else is the shared kit (look/).
 private val scheme = darkColorScheme(
     primary = Hue.SWITCH.from, onPrimary = Look.paleInk, background = Look.plate0, surface = Look.plate0, onSurface = Look.ink,
@@ -46,7 +49,7 @@ private val scheme = darkColorScheme(
 /** The phone's world: the dark plate under everything, and a place for sheets above it. Pop-ups over the home screen pass [ground] false. */
 @Composable
 fun LoopDoTheme(ground: Boolean = true, content: @Composable () -> Unit) = MaterialTheme(scheme, typography = mono()) {
-    LookTheme(Mono, back = { BackHandler(onBack = it) }) {
+    LookTheme(Mono, BookSerif, back = { BackHandler(onBack = it) }) {
         CompositionLocalProvider(LocalTimeDial provides { start, onChange -> ClockDial(start, onChange) }) {
             Box(if (ground) Modifier.fillMaxSize().plate(light = false) else Modifier.fillMaxSize()) {
                 SheetHost(Modifier.systemBarsPadding().imePadding()) { content() }

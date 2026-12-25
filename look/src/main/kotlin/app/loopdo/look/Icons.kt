@@ -40,6 +40,20 @@ object Icons {
     val scale by lazy { line("scale", "M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z", "M8 11a5.5 5.5 0 0 1 8 0l-2.5 2.5h-3z") }
     val link by lazy { line("link", "M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2") }
     val repeat get() = habits
+    val drop by lazy { line("drop", "M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z") }
+    val glass by lazy { line("glass", "M6 4h12l-1.6 16H7.6z", "M6.9 12h10.2") }
+    val bottle by lazy { line("bottle", "M10 3h4v3.5l2 3V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9.5l2-3z", "M8 13h8") }
+    val mug by lazy { line("mug", "M5 6h11v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM16 9h2.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5H16") }
+    val food by lazy { line("food", "M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16.5 3c-2 1.5-2.5 4-2.5 7h2.5zM16.5 10v11") }
+    val library by lazy { line("library", "M5 4h4v16H5zM9 4h4v16H9zM14.2 5.2l3.8-1 3.4 15-3.8 1z") }
+    val money by lazy { line("money", "M6 3h12v18l-2.4-1.6L13.2 21 12 20.2 10.8 21l-2.4-1.6L6 21z", "M9 8h6M9 12h6") }
+    val goals by lazy { line("goals", circle(6f, 6f, 2.5f), circle(18f, 18f, 2.5f), "M6 8.5c0 8 12 1 12 7") }
+    /** A cup's picture: by its name, else by how much it holds. */
+    fun cup(name: String, ml: Int) = when {
+        name.contains("mug", true) || name.contains("cup", true) || name.contains("tea", true) || name.contains("coffee", true) -> mug
+        name.contains("bottle", true) || name.contains("flask", true) || ml >= 500 -> bottle
+        else -> glass
+    }
     private val mouths = listOf("M8 16.5q4-4 8 0", "M8.5 15.8q3.5-2 7 0", "M8.5 15.2h7", "M8.5 14.6q3.5 2.4 7 0", "M7.8 13.8q4.2 5 8.4 0")
     private val faces by lazy { mouths.mapIndexed { i, m -> line("mood${i + 1}", circle(12f, 12f, 9f), "M9 9.8v.01M15 9.8v.01", m) } }
     /** 1 awful … 5 great. */

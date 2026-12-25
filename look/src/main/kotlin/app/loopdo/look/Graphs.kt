@@ -109,7 +109,7 @@ private fun mid(w: Float, n: Int, i: Int) = 8 + step(w, n) * (i + .5f)
 fun weeks(days: Int = 31): Map<Int, String> = (0 until days step 7).associateWith { "${it + 1}" }
 
 private fun DrawScope.limit(y: Float, x0: Float, x1: Float) =
-    drawLine(Color(0xCCE8ECFA), Offset(x0, y), Offset(x1, y), 1.2f, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(.1f, 6f)))
+    drawLine(Color(0xCCE8ECFA), Offset(x0, y), Offset(x1, y), 1.2f, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(2f, 5f)))
 
 private fun DrawScope.blank(x: Float, y: Float) = drawCircle(Color(0xFF7B8193), 2.6f, Offset(x, y), style = Stroke(1.2f))
 
@@ -133,7 +133,7 @@ fun area(w: Float, h: Float, v: List<Float?>, hue: Hue, max: Float, ghost: List<
             drawPath(shape, body)
             if (over && lim != null && high > lim) clipRect(0f, 0f, w, y(lim)) { drawPath(shape, hot) }
             drawPath(edge, Color(0x80FFFFFF), style = Stroke(1.2f))
-            p.lastOrNull()?.let { e -> drawCircle(hue.from.copy(alpha = .35f), 8f, e); drawCircle(Color.White, 3.5f, e) }
+            p.lastOrNull()?.takeIf { v.last() != null }?.let { e -> drawCircle(hue.from.copy(alpha = .35f), 8f, e); drawCircle(Color.White, 3.5f, e) }
         } },
         over = { v.forEachIndexed { i, q -> if (q == null) blank(x(i), h - 6) }; lim?.let { limit(y(it), 8f, w - 8) } },
     )

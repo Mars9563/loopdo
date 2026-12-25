@@ -62,9 +62,9 @@ val LocalLookType = staticCompositionLocalOf<LookType> { error("LookTheme is mis
 val LocalBack = staticCompositionLocalOf<@Composable (() -> Unit) -> Unit> { { } }
 
 @Composable
-fun LookTheme(family: FontFamily, back: @Composable (() -> Unit) -> Unit = {}, content: @Composable () -> Unit) {
+fun LookTheme(family: FontFamily, books: FontFamily = FontFamily.Serif, back: @Composable (() -> Unit) -> Unit = {}, content: @Composable () -> Unit) {
     val type = remember(family) { LookType(family) }
-    CompositionLocalProvider(LocalLookType provides type, LocalBack provides back, content = content)
+    CompositionLocalProvider(LocalLookType provides type, LocalBookFont provides books, LocalBack provides back, content = content)
 }
 
 /**

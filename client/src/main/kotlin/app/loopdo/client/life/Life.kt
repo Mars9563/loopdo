@@ -204,7 +204,8 @@ class Life(val rows: LifeRows, val today: LocalDate, val zone: ZoneId, val time:
     fun limit(m: YearMonth): Long = target(Tracker.MONEY, minOf(today, m.atEndOfMonth()))
     val left: Long get() = limit(month) - spent(month)
     val daysToGo: Int get() = month.lengthOfMonth() - today.dayOfMonth
-    val fits: Long get() = dayFits(limit(month), spent(month), today)
+    /** What a day may still cost, in whole rupees (dollars, euros) when it is at least one. */
+    val fits: Long get() = dayFits(limit(month), spent(month), today).let { if (it >= 100) it / 100 * 100 else it }
     val categories: List<Category> get() = rows.categories.filter { !it.deleted }
     /** A category keeps its colour when others are added or taken away. */
     fun colorOf(categoryId: String): String = CATEGORY_COLORS[rows.categories.indexOfFirst { it.id == categoryId }.coerceAtLeast(0) % CATEGORY_COLORS.size]

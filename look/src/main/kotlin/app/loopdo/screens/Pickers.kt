@@ -71,8 +71,9 @@ private fun HideKeyboard() {
 
 /** One day, or with [onRange] a first and a last day, from [earliest] on. */
 @Composable
-fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit, end: LocalDate? = null, onRange: ((LocalDate, LocalDate) -> Unit)? = null) = Sheet(title, onClose) {
+fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit, end: LocalDate? = null, /** The last day there is to pick. */ latest: LocalDate? = null, onRange: ((LocalDate, LocalDate) -> Unit)? = null) = Sheet(title, onClose) {
     HideKeyboard()
+    fun open(d: LocalDate) = d >= earliest && (latest == null || d <= latest)
     var month by rememberSaveable { mutableStateOf(YearMonth.from(maxOf(start ?: earliest, earliest)).toString()) }
     var a by rememberSaveable { mutableStateOf(start?.toString()) }
     var b by rememberSaveable { mutableStateOf(end?.toString()) }
@@ -85,18 +86,19 @@ fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: Loca
         else -> b = d.toString()
     }
     SheetTitle(title, if (onRange != null && from != null && to != null) (if (from == to) from.short() else "${from.short()} to ${to.short()}") else null)
-    MonthHead(m.name(), "Month before", "Month after", m > YearMonth.from(earliest), true, { month = m.minusMonths(1).toString() }, { month = m.plusMonths(1).toString() })
+    MonthHead(m.name(), "Month before", "Month after", m > YearMonth.from(earliest), latest == null || m < YearMonth.from(latest), { month = m.minusMonths(1).toString() }, { month = m.plusMonths(1).toString() })
     WeekHead()
     MonthGrid(m.atDay(1).dayOfWeek.value - 1, (1..m.lengthOfMonth()).map(m::atDay)) { d ->
         val on = from != null && to != null && d in from..to
-        DayTile(d.dayOfMonth, if (on) DayFace.DONE else DayFace.PLAIN, d == today, d < earliest, Modifier.weight(1f), words = d.short() + if (on) ", chosen" else "", onClick = if (d < earliest) null else ({ tap(d) }))
+        DayTile(d.dayOfMonth, if (on) DayFace.DONE else DayFace.PLAIN, d == today, !open(d), Modifier.weight(1f), words = d.short() + if (on) ", chosen" else "", onClick = if (!open(d)) null else ({ tap(d) }))
     }
     if (LocalDesk.current && onRange == null) {
         Spacer(Modifier.height(14.dp))
-        val read = parseDay(typed, today)
-        val day = read?.takeIf { it >= earliest }
+        // Without a year, a day that must be past is the last one of that name.
+        val read = parseDay(typed, today)?.let { if (latest != null && it > latest && !Regex("\\d{4}").containsMatchIn(typed)) it.minusYears(1) else it }
+        val day = read?.takeIf(::open)
         Well(typed, { typed = it }, "Or type it, like 21 Nov", label = "Date", onDone = { day?.let(::tap) })
-        if (typed.isNotBlank()) Note(if (day != null) "Enter picks ${day.short()} ${day.year}." else if (read != null) "Pick today or a later day." else "Type a day like 21 Nov, tomorrow or 2026-11-21.", Modifier.padding(top = 8.dp))
+        if (typed.isNotBlank()) Note(if (day != null) "Enter picks ${day.short()} ${day.year}." else if (read != null) (if (latest != null) "Pick today or an earlier day." else "Pick today or a later day.") else "Type a day like 21 Nov, tomorrow or 2026-11-21.", Modifier.padding(top = 8.dp))
     }
     Actions {
         Spacer(Modifier.weight(1f))

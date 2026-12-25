@@ -23,11 +23,14 @@ val Mono: FontFamily by lazy {
     )
 }
 
+/** Shippori Mincho (OFL): book covers and spines only. */
+val BookSerif: FontFamily by lazy { FontFamily(Font("shippori-bold", fontBytes("shippori_mincho_bold.ttf"), FontWeight.Bold)) }
+
 /** The shared look as a desk app. [zoom] scales everything drawn inside (the app's zoom, see [UiZoom]; 1 in tests and renders). */
 @Composable
 fun LoopDoTheme(zoom: Float = 1f, content: @Composable () -> Unit) {
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDesk provides true, LocalDensity provides Density(d.density * zoom, d.fontScale)) {
-        LookTheme(Mono) { SheetHost { content() } }
+        LookTheme(Mono, BookSerif) { SheetHost { content() } }
     }
 }
