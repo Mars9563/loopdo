@@ -1,5 +1,7 @@
 package app.loopdo.look
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,7 +65,7 @@ fun Pad(
                 if (focus) { FocusLamp(hue); Spacer(Modifier.size(8.dp)) }
                 Txt(title, style = type.pad.copy(shadow = if (done) null else stamped()), color = if (done) Color.White else Look.ink, maxLines = 2)
             }
-            Txt(meta, Modifier.padding(top = 1.dp, end = if (yesNo) 0.dp else 40.dp), type.meta, maxLines = 2)
+            Txt(meta, Modifier.padding(top = 1.dp).then(if (yesNo) Modifier else Modifier.besideKnob()), type.meta, maxLines = 2)
             Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
             if (yesNo) { if (!aside) Slide(done, hue) } else Txt(
                 buildAnnotatedString {
@@ -73,9 +75,21 @@ fun Pad(
                 style = type.h2.copy(fontSize = type.date.fontSize, lineHeight = type.date.fontSize, letterSpacing = type.mark.letterSpacing, shadow = glow(.7f, hue.from)), color = if (done) Color.White else hue.from.pale(.35f), maxLines = 1,
             )
         }
-        if (!yesNo) Knob(count / target.coerceAtLeast(1).toFloat(), hue, Modifier.align(Alignment.BottomEnd).offset((-7).dp, (-5).dp))
+        if (!yesNo) Knob(count / target.coerceAtLeast(1).toFloat(), hue, Modifier.align(Alignment.BottomEnd).offset((-7).dp, (-5).dp).roomForCount())
         if (yesNo && aside) Slide(done, hue, Modifier.align(Alignment.BottomEnd).offset((-14).dp, (-9).dp))
     }
+}
+
+/** In a very narrow pad (the laptop's smallest window) the knob gives way to the "20/35" beside it. */
+private fun Modifier.roomForCount() = layout { knob, room ->
+    val k = knob.measure(room); val fits = ((room.maxWidth - 88.dp.toPx()) / k.width).coerceIn(.6f, 1f)
+    layout(k.width, k.height) { k.placeWithLayer(0, 0) { scaleX = fits; scaleY = fits; transformOrigin = TransformOrigin(1f, 1f) } }
+}
+
+/** The words under a count's name stay clear of the knob, as far as the pad has the room. */
+private fun Modifier.besideKnob() = layout { words, room ->
+    val gap = (room.maxWidth - 90.dp.roundToPx()).coerceIn(0, 40.dp.roundToPx())
+    val w = words.measure(room.copy(minWidth = 0, maxWidth = room.maxWidth - gap)); layout(w.width, w.height) { w.place(0, 0) }
 }
 
 /** The light in a pad: from below once it is done, under the finger while it is pressed. */
