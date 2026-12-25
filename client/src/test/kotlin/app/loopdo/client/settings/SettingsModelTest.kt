@@ -49,13 +49,6 @@ class SettingsModelTest {
         assertTrue(withPrefs(null, ReminderPrefs()).contains("\"reminders\""))
     }
 
-    @Test fun adminRowOnlyForAdmin() {
-        assertNull(adminRow(isAdmin = false, signupsOpen = true))
-        assertEquals("[open]", adminRow(isAdmin = true, signupsOpen = true))
-        assertEquals("[closed]", adminRow(isAdmin = true, signupsOpen = false))
-        assertEquals("[…]", adminRow(isAdmin = true, signupsOpen = null)) // not loaded yet (needs the network)
-    }
-
     @Test fun deleteButtonNeedsTheWord() {
         assertFalse(deleteEnabled(""))
         assertFalse(deleteEnabled("delet"))

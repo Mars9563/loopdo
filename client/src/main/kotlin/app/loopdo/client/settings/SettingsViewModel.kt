@@ -6,7 +6,6 @@ import app.loopdo.client.settings.dataLine
 import app.loopdo.client.settings.AccountApi
 import app.loopdo.client.settings.Deleting
 import app.loopdo.client.settings.ExportResult
-import app.loopdo.client.settings.adminRow
 import app.loopdo.client.settings.deletingState
 import app.loopdo.client.settings.exportResultLine
 import app.loopdo.client.settings.inForceNow
@@ -20,9 +19,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.loopdo.client.notify.reminderPrefsFromSettings
 import app.loopdo.client.onboarding.SettingsApi
+import app.loopdo.client.sync.oneTransaction
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.remind.ReminderPrefs
 import com.powersync.PowerSyncDatabase
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,8 +47,11 @@ data class ProfileRow(val name: String, val settings: String?, val isAdmin: Bool
 data class SettingsUi(
     val data: Pair<String, String?>, val waitingNow: Boolean,
     val dayEnd: LocalTime, val zone: ZoneId, val pending: String?, val keep: String?,
-    val name: String, val prefs: ReminderPrefs, val admin: String?, val version: String,
+    val name: String, val prefs: ReminderPrefs, val admin: AdminUi?, val version: String,
 )
+
+/** The admin's part of Settings, asked from the server when the screen opens (null = not answered yet). */
+data class AdminUi(val signups: Boolean? = null, val invites: List<Invited>? = null, val accounts: List<AccountLine>? = null, val health: ServerHealth? = null, val failed: Boolean = false)
 
 /** ~/settings (locked settings-v1 A/B/D). Writes go to the synced profile, or to the API for day settings / account. */
 class SettingsViewModel(
@@ -60,7 +65,7 @@ class SettingsViewModel(
     private val now: () -> Instant,
     private val version: String,
 ) : ViewModel() {
-    private val signups = MutableStateFlow<Boolean?>(null)
+    private val admin = MutableStateFlow(AdminUi())
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
     private val _busy = MutableStateFlow(false)
@@ -73,13 +78,13 @@ class SettingsViewModel(
         if (v.isEmpty()) null else deletingState(p?.deleteRequestedAt, p?.wipeClaimedAt, inForceNow(v, now()).zone)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val state: StateFlow<SettingsUi?> = combine(latestProfile, latestVersions, waiting, signups) { p, v, w, s ->
+    val state: StateFlow<SettingsUi?> = combine(latestProfile, latestVersions, waiting, admin) { p, v, w, s ->
         if (v.isEmpty()) null else {
             val t = now()
             val cur = inForceNow(v, t)
             SettingsUi(
                 dataLine(w, t, cur.zone), w.total > 0, cur.dayEnd, cur.zone, pendingLine(v, t), keepLabel(v, t),
-                p?.name.orEmpty(), reminderPrefsFromSettings(p?.settings), adminRow(p?.isAdmin == true, s), version,
+                p?.name.orEmpty(), reminderPrefsFromSettings(p?.settings), s.takeIf { p?.isAdmin == true }, version,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -93,8 +98,16 @@ class SettingsViewModel(
 
     /** The admin switch needs the server (app_config isn't synced): asked when the screen opens. */
     fun refreshAdmin() = viewModelScope.launch {
-        if (latestProfile.value?.isAdmin == true) runCatching { signups.value = account.signups() }
-            .onFailure { app.loopdo.client.log.logW("loopdo_settings", "sign-up switch: ${it.javaClass.simpleName}: ${it.message}") }
+        if (latestProfile.value?.isAdmin != true) return@launch
+        try {
+            coroutineScope {
+                val s = async { account.signups() }; val i = async { account.invites() }; val a = async { account.accounts() }; val h = async { account.health() }
+                admin.value = AdminUi(s.await(), i.await(), a.await(), h.await())
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            app.loopdo.client.log.logW("loopdo_settings", "admin: ${e.javaClass.simpleName}: ${e.message}")
+            admin.value = admin.value.copy(failed = true)
+        }
     }
 
     private fun act(block: suspend () -> String?) = viewModelScope.launch {
@@ -127,9 +140,16 @@ class SettingsViewModel(
         db.execute("UPDATE profiles SET display_name = ?", listOf(n)); null
     }
     fun setPrefs(p: ReminderPrefs) = act {
-        db.execute("UPDATE profiles SET settings = ?", listOf(withPrefs(latestProfile.value?.settings, p))); null
+        // Read and written in one go: the trackers' settings live in the same JSON.
+        db.oneTransaction { tx ->
+            val old = tx.getOptional("SELECT settings FROM profiles LIMIT 1") { listOf(it.getString(0)) }?.first()
+            tx.execute("UPDATE profiles SET settings = ?", listOf(withPrefs(old, p)))
+        }
+        null
     }
-    fun setSignups(open: Boolean) = act { account.setSignups(open); signups.value = open; null }
+    fun setSignups(open: Boolean) = act { account.setSignups(open); admin.value = admin.value.copy(signups = open); null }
+    fun invite(email: String, onDone: () -> Unit = {}) = act { admin.value = admin.value.copy(invites = account.invite(email)); onDone(); "saved. ${email.trim()} can sign up now." }
+    fun uninvite(email: String) = act { admin.value = admin.value.copy(invites = account.invite(email, remove = true)); null }
     /** [open] gives the file the owner picked in Android's "save as"; it is closed when the ZIP is written. */
     fun exportTo(open: () -> OutputStream?, discard: () -> Unit = {}) = act {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

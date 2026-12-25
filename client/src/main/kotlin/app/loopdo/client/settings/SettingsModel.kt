@@ -70,12 +70,17 @@ fun withPrefs(settingsJson: String?, p: ReminderPrefs): String {
 /** A message that says something worked (the rest say what went wrong). */
 fun isGoodNews(message: String): Boolean = message.startsWith("saved") || message.startsWith("the new")
 
-/** ADMIN row (only the admin sees it); "[…]" until the server answered. */
-fun adminRow(isAdmin: Boolean, signupsOpen: Boolean?): String? = when {
-    !isAdmin -> null
-    signupsOpen == null -> "[…]"
-    signupsOpen -> "[open]"
-    else -> "[closed]"
+/** "Backed up 3 hours ago" (server health); a day and a half without one is worth a warning. */
+fun backupLine(h: ServerHealth): Pair<String, Boolean> {
+    val at = h.lastBackup ?: return "No backup reported yet" to true
+    val d = Duration.between(at, h.serverTime).coerceAtLeast(Duration.ZERO)
+    return "Backed up ${ago(d)}" to (d > Duration.ofHours(36))
+}
+
+/** "just now", "5 minutes ago", "3 hours ago", "2 days ago". */
+fun ago(d: Duration): String {
+    fun n(v: Long, w: String) = "$v $w${if (v == 1L) "" else "s"} ago"
+    return when { d.toMinutes() < 1 -> "just now"; d.toHours() < 1 -> n(d.toMinutes(), "minute"); d.toDays() < 1 -> n(d.toHours(), "hour"); else -> n(d.toDays(), "day") }
 }
 
 /** `[delete in 7 days]` works only once "delete" is typed (locked mock D). */
