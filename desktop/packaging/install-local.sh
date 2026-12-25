@@ -32,5 +32,7 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"; wid="$data/plasma/plasmoids/app.loo
 mkdir -p "$(dirname "$wid")" "$data/dbus-1/services"
 rm -rf "$wid.new"; cp -r "$root/desktop/plasmoid" "$wid.new"; rm -rf "$wid"; mv "$wid.new" "$wid"
 printf '[D-BUS Service]\nName=app.loopdo.Desktop\nExec=%s --background\n' "$bin/loopdo" > "$data/dbus-1/services/app.loopdo.Desktop.service"
+# The bus reads a new folder only when told to.
+command -v busctl >/dev/null && busctl --user --quiet call org.freedesktop.DBus / org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$apps" || true
 echo "installed: $bin/loopdo (menu: loopdo_)$($autostart && echo ', starts at login')"
