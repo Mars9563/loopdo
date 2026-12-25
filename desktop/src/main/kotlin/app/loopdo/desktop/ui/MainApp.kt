@@ -171,6 +171,16 @@ fun MainApp(g: DesktopGraph) {
     val life = lifeUi?.let { LifeScope(it, lifeVm, lifeState, ways) }
     val wanted by g.openTracker.collectAsState()
     LaunchedEffect(wanted) { wanted?.let { ways.tracker(it); g.openTracker.value = null } }
+    val asked by g.openPlace.collectAsState()
+    LaunchedEffect(asked) {
+        val p = asked ?: return@LaunchedEffect; g.openPlace.value = null
+        val id = p.substringAfter(':', "")
+        when (p.substringBefore(':')) {
+            "habit" -> ways.habit(id); "task" -> ways.task(id); "goal" -> ways.goal(id); "year" -> ways.goal(p)
+            "tasks" -> goTo(Place.TASKS); "goals" -> { goalOpen = null; goTo(Place.GOALS) }; "journal" -> goTo(Place.JOURNAL); "habits" -> goTo(Place.HABITS); "today" -> goTo(Place.TODAY)
+            else -> app.loopdo.shared.life.Tracker.entries.firstOrNull { it.key == p }?.let(ways.tracker)
+        }
+    }
 
     val writer = @Composable {
         jm?.let { j ->

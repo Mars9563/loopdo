@@ -172,6 +172,9 @@ class DesktopGraph(val dataDir: File) {
     /** The page a tracker's reminder asks for; the window goes there and clears it. */
     val openTracker = kotlinx.coroutines.flow.MutableStateFlow<app.loopdo.shared.life.Tracker?>(null)
 
+    /** What the desktop widget opens: "journal", "tasks", "goals", "habit:<id>", "task:<id>", "goal:<id>", a tracker's key; the window goes there and clears it. */
+    val openPlace = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     fun lifeViewModel() = app.loopdo.client.life.LifeViewModel(todayData.rows(), app.loopdo.client.life.LifeData(sync.db).rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() }) { trustedClock.now().instant }
 
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
@@ -180,7 +183,7 @@ class DesktopGraph(val dataDir: File) {
 }
 
 /** The laptop app's version (shown in ~/settings). */
-const val VERSION = "1.2.0"
+const val VERSION = "1.3.0"
 
 // Google sign-in's local callback; Supabase → Authentication → Redirect URLs must allow http://localhost:36584 (and below).
 const val GOOGLE_CALLBACK_PORT = 36584

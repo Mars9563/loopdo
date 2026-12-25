@@ -106,6 +106,17 @@ internal val GoalStep.letters get() = short ?: when {
     current -> "--"
     else -> goal.title.split(' ').filter { it.isNotEmpty() }.let { w -> if (w.size == 1) w[0].take(2) else w.take(2).joinToString("") { it.take(1) } }.uppercase()
 }
+/** A long chain shows the steps around you, and always where it leads. */
+internal fun Chain.seen(): List<GoalStep> { val at = steps.indexOf(now); return if (steps.size <= 6) steps else steps.drop((at - 1).coerceIn(0, steps.size - 5)).take(4).let { l -> if (last in l) l else l + last } }
+internal fun stops(seen: List<GoalStep>): List<Stop> = seen.mapIndexed { i, s -> Stop(s.short ?: "${i + 1}", s.goal.end?.format(MONTH_YEAR) ?: if (s.short != null) "" else s.goal.title.cut(12), s.face) }
+private fun String.cut(n: Int) = if (length > n) take(n - 1) + "…" else this
+/** What stands at a chain's right: the number that is written big, the words after it, and whether its day has come. */
+internal fun Chain.nowWords(): Triple<String, String, Boolean> { val left = now.daysLeft; return when {
+    finished -> Triple("", "all done", false)
+    now.due -> Triple("", "${now.short ?: now.goal.title} is here", true)
+    left == null -> Triple("", "no end date", false)
+    else -> Triple("$left", " ${if (left == 1) "day" else "days"} to ${now.short?.takeIf { !now.place } ?: now.goal.title.cut(9)}", false)
+} }
 /** "194 days", "1 day". */
 internal fun daysWords(n: Int) = "$n ${if (abs(n) == 1) "day" else "days"}"
 
@@ -122,22 +133,16 @@ fun LifeScope.GoalList() {
 
 @Composable
 private fun LifeScope.ChainCard(c: Chain) {
-    val now = c.now; val left = now.daysLeft
-    // A long chain shows the steps around you, and always where it leads.
-    val seen = remember(c) { val at = c.steps.indexOf(now); if (c.steps.size <= 6) c.steps else c.steps.drop((at - 1).coerceIn(0, c.steps.size - 5)).take(4).let { l -> if (c.last in l) l else l + c.last } }
+    val now = c.now; val seen = remember(c) { c.seen() }; val (big, rest, due) = c.nowWords()
     Column(Modifier.fillMaxWidth().opens("Open") { ways.goal(now.goal.id) }.cap(19.dp, tall = true).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Txt("${c.last.goal.title}, step by step", Modifier.weight(1f), type.pad.copy(fontSize = 15.sp, shadow = stamped()), maxLines = 2)
             Txt(buildAnnotatedString {
-                when {
-                    c.finished -> append("all done")
-                    now.due -> withStyle(SpanStyle(Look.amber, fontWeight = FontWeight.SemiBold)) { append("${now.short ?: now.goal.title} is here") }
-                    left == null -> append("no end date")
-                    else -> { withStyle(SpanStyle(Color(0xFFFFE9A8), 20.sp, FontWeight.Bold, letterSpacing = (-.04).em)) { append("$left") }; append(" ${if (left == 1) "day" else "days"} to ${now.short?.takeIf { !now.place } ?: now.goal.title.let { if (it.length > 9) it.take(8) + "…" else it }}") }
-                }
+                if (due) withStyle(SpanStyle(Look.amber, fontWeight = FontWeight.SemiBold)) { append(rest) }
+                else { if (big.isNotEmpty()) withStyle(SpanStyle(Color(0xFFFFE9A8), 20.sp, FontWeight.Bold, letterSpacing = (-.04).em)) { append(big) }; append(rest) }
             }, style = type.meta, maxLines = 1)
         }
-        ChainLine(seen.map { s -> Stop(s.short ?: (seen.indexOf(s) + 1).toString(), s.goal.end?.format(MONTH_YEAR) ?: if (s.short != null) "" else s.goal.title.let { if (it.length > 12) it.take(11) + "…" else it }, s.face) }, now.parts(),
+        ChainLine(stops(seen), now.parts(),
             c.steps.joinToString(", then ") { s -> s.goal.title + s.date?.let { " by $it" }.orEmpty() }, Modifier.padding(top = 2.dp))
     }
 }

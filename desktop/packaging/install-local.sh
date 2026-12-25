@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds loopdo_ for this laptop and installs it in your home folder (no root):
-#   ~/.local/opt/loopdo/loopdo.jar, ~/.local/bin/loopdo, the menu entry, and start at login (as ~/settings shows it).
+#   ~/.local/opt/loopdo/loopdo.jar, ~/.local/bin/loopdo, the menu entry, start at login (as ~/settings shows it),
+#   and the Plasma desktop widget "loopdo_" (add it from the widget list; it shows the running app's day).
 # Needs Java 21+ on the PATH (Arch: jre-openjdk). Usage: desktop/packaging/install-local.sh [--no-autostart] [--no-build]
 # Re-running it keeps your choice: start at login is only added on the first install, or with --autostart.
 set -euo pipefail
@@ -26,5 +27,10 @@ SH
 chmod +x "$bin/loopdo"
 sed "s|@BIN@|$bin/loopdo|g" "$here/loopdo.desktop" > "$apps/loopdo.desktop"
 if $autostart; then mkdir -p "$HOME/.config/autostart"; sed "s|@BIN@|$bin/loopdo|g" "$here/loopdo-autostart.desktop" > "$HOME/.config/autostart/loopdo.desktop"; fi
+# The widget's own files, and the bus entry with which its "Start it" key starts the app. Nothing else starts it.
+data="${XDG_DATA_HOME:-$HOME/.local/share}"; wid="$data/plasma/plasmoids/app.loopdo.widget"
+mkdir -p "$(dirname "$wid")" "$data/dbus-1/services"
+rm -rf "$wid.new"; cp -r "$root/desktop/plasmoid" "$wid.new"; rm -rf "$wid"; mv "$wid.new" "$wid"
+printf '[D-BUS Service]\nName=app.loopdo.Desktop\nExec=%s --background\n' "$bin/loopdo" > "$data/dbus-1/services/app.loopdo.Desktop.service"
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$apps" || true
 echo "installed: $bin/loopdo (menu: loopdo_)$($autostart && echo ', starts at login')"

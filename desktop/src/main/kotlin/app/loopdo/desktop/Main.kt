@@ -90,13 +90,16 @@ fun main(args: Array<String>) {
                 }
             }
         }
+        // The desktop widget (Plasma): it shows the day and presses the app's own keys.
+        val raise = remember { mutableStateOf(0) }
+        val widget = remember { graph?.let { g -> app.loopdo.desktop.widget.WidgetBridge.start(g.scope) { app.loopdo.desktop.widget.WidgetHands(g, g.scope) { place -> g.openPlace.value = place.ifEmpty { null }; shown.value = true; raise.value++ } } } }
         // KDE's own tray (Java's gets no clicks on Plasma 6 + Wayland); Compose's Tray only where there is none.
         val kdeTray = remember { app.loopdo.desktop.shell.KdeTray.start(app.loopdo.desktop.shell.KdeTray.loadIcon(), "loopdo_", onActivate = { shown.value = true }) }
         val quit = {
             // D7: the phone rings again from now; then the database closes, and only then is the lock released (D2 review).
             pings?.let { p -> kotlinx.coroutines.runBlocking { runCatching { kotlinx.coroutines.withTimeout(5_000) { p.stopPresence() } } } }
             graph?.sync?.db?.let { db -> kotlinx.coroutines.runBlocking { runCatching { db.close() } } }
-            kdeTray?.close()
+            kdeTray?.close(); widget?.close()
             single.close(); exitApplication()
         }
         // The locked tray menu, once for both trays.
@@ -135,6 +138,8 @@ fun main(args: Array<String>) {
             state = main,
             onPreviewKeyEvent = zoom::handle, onKeyEvent = app.loopdo.desktop.ui.WindowKeys::handle,
         ) {
+            // Asked for from the desktop: also out of the taskbar, and above the others.
+            LaunchedEffect(raise.value) { if (raise.value > 0) { main.isMinimized = false; window.toFront(); window.requestFocus() } }
             // The zoom grows the window with its content (the same layout, bigger), and its smallest size with it.
             var lastZ by remember { mutableStateOf(z) }
             LaunchedEffect(z) {
