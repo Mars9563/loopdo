@@ -23,7 +23,7 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: loopdo-api
-          image: ghcr.io/mars9563/loopdo-api:04c013b593943e0c3e61d07e3ebcd0857fe3d59b
+          image: ghcr.io/mars9563/loopdo-api:901b97a6dabd35a809951adb1cac2a20eb523a2d
           ports:
             - containerPort: 8080
           env:
