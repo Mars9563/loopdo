@@ -73,7 +73,10 @@ fun AddSheet(
     val mode = track?.takeIf { it in modes } ?: if (journal) AddMode.LINE else AddMode.TASK
     Selector(modes.map { it to if (it == AddMode.LINE && modes.size < 4) "Journal line" else it.words }, mode) { m -> track = m.takeIf { it.tracks }; if (!m.tracks) onJournal(m == AddMode.LINE) }
     Gap(if (mode.tracks) 20.dp else 12.dp)
-    if (mode.tracks) key(mode) { life!!.AddForm(mode, onDismiss) }
+    if (mode.tracks) {
+        error?.let { Note(it.sentence(), Modifier.padding(bottom = 12.dp), Look.hot) }
+        key(mode) { life!!.AddForm(mode, onDismiss) }
+    }
     else TaskOrLine(today, lists, text, onText, journal, onDismiss, onAddTask, onAddJournal, onNewList, error, startList)
 }
 

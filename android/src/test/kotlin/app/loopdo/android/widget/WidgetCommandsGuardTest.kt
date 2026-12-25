@@ -49,6 +49,20 @@ class WidgetCommandsGuardTest {
         assertEquals(0 to 1, tapWith(readyOn = null, kind = TapKind.TASK))
     }
 
+    /** A drink taps through the same guard, under the id made for that tap. */
+    @Test
+    fun aDrinkOnlyOnItsOwnDay() = runTest {
+        val poured = mutableListOf<String>()
+        val water = object : app.loopdo.client.notify.QuickDrink {
+            override suspend fun drink(id: String, ml: Int, on: LocalDate) { poured += "$id $ml $on" }
+            override suspend fun undrink(id: String) { poured += "out $id" }
+        }
+        fun at(ready: LocalDate?) = WidgetCommands(CountingActions(), readyOn = { ready }, water = water) { }
+        val tap = WidgetTap(TapKind.DRINK, id, mon, done = false, step = 250)
+        at(mon.plusDays(1)).handle(tap); at(null).handle(tap); assertEquals(emptyList(), poured)
+        at(mon).handle(tap); at(mon).handle(tap.copy(kind = TapKind.UNDRINK)); assertEquals(listOf("$id 250 $mon", "out $id"), poured)
+    }
+
     @Test
     fun aDifferentDayWritesNothingButRedraws() = runTest { assertEquals(0 to 1, tapWith(readyOn = mon.plusDays(1), kind = TapKind.TASK)) }
 }

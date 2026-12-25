@@ -1,5 +1,6 @@
 package app.loopdo.client.life
 
+import kotlinx.coroutines.flow.map
 import app.loopdo.client.today.parseInstant
 import app.loopdo.shared.life.GoalKind
 import app.loopdo.shared.life.Step
@@ -62,11 +63,24 @@ internal fun places(json: String?): Map<String, Pair<Float, Float>> = runCatchin
 }.getOrDefault(emptyMap())
 
 class LifeData(private val db: PowerSyncDatabase) {
+    /** Only what the widget's water row needs: targets, drinks and what is tracked. */
+    fun water(): Flow<LifeRows> = combine(targets(), drinks(), prefs()) { t, d, p -> LifeRows(targets = t.toTargets(), drinks = d, prefs = p.firstOrNull() ?: TrackerPrefs()) }
+
+    /** Emits after every change to what a tracker's reminder asks about. */
+    fun written(): Flow<Unit> = db.watch(
+        """SELECT (SELECT count(*) FROM water_logs) + (SELECT count(*) FROM sleep_logs) + (SELECT count(*) FROM food_logs) + (SELECT count(*) FROM reading_logs)
+           + (SELECT count(*) FROM spends) + (SELECT count(*) FROM tracker_targets)""",
+    ) { it.getLong(0) ?: 0L }.map { }
+
+    private fun targets(): Flow<List<List<Pair<Tracker, Target>>>> = db.watch("SELECT tracker, valid_from, value FROM tracker_targets") { c -> listOfNotNull(Tracker.of(c.getString(0))?.let { it to Target(c.day(1)!!, c.getLong(2)!!) }) }
+    private fun drinks(): Flow<List<Drink>> = db.watch("SELECT id, loopdo_date, logged_at, ml FROM water_logs WHERE deleted_at IS NULL ORDER BY logged_at") { Drink(it.getString(0)!!, it.day(1)!!, it.at(2), it.int(3)) }
+    private fun prefs(): Flow<List<TrackerPrefs>> = db.watch("SELECT settings FROM profiles LIMIT 1") { trackerPrefs(it.getString(0)) }
+    private fun List<List<Pair<Tracker, Target>>>.toTargets() = flatten().groupBy({ it.first }, { it.second })
+
     @Suppress("UNCHECKED_CAST")
     fun rows(): Flow<LifeRows> {
         val flows: List<Flow<List<Any>>> = listOf(
-            db.watch("SELECT tracker, valid_from, value FROM tracker_targets") { c -> listOfNotNull(Tracker.of(c.getString(0))?.let { it to Target(c.day(1)!!, c.getLong(2)!!) }) },
-            db.watch("SELECT id, loopdo_date, logged_at, ml FROM water_logs WHERE deleted_at IS NULL ORDER BY logged_at") { Drink(it.getString(0)!!, it.day(1)!!, it.at(2), it.int(3)) },
+            targets(), drinks(),
             db.watch("SELECT id, loopdo_date, slept_min, woke_min FROM sleep_logs WHERE deleted_at IS NULL ORDER BY loopdo_date") { Night(it.getString(0)!!, it.day(1)!!, it.int(2), it.int(3)) },
             db.watch("SELECT id, loopdo_date, part, logged_at, kcal, what FROM food_logs WHERE deleted_at IS NULL ORDER BY logged_at") { Meal(it.getString(0)!!, it.day(1)!!, it.int(2), it.at(3), it.int(4), it.getString(5)) },
             db.watch("SELECT id, title, author, pages, cloth, sort_order FROM books WHERE deleted_at IS NULL ORDER BY sort_order, created_at") {
@@ -89,11 +103,11 @@ class LifeData(private val db: PowerSyncDatabase) {
                 GoalLink(it.getString(0)!!, it.getString(1)!!, it.getString(2)!!, it.getString(3), Tracker.of(it.getString(4)))
             },
             db.watch("SELECT goal_id, slot, weighed_on, grams FROM weigh_ins") { WeighIn(it.getString(0)!!, it.getString(1)!!, it.day(2)!!, it.int(3)) },
-            db.watch("SELECT settings FROM profiles LIMIT 1") { trackerPrefs(it.getString(0)) },
+            prefs(),
         )
         return combine(flows) { r ->
             LifeRows(
-                (r[0] as List<List<Pair<Tracker, Target>>>).flatten().groupBy({ it.first }, { it.second }),
+                (r[0] as List<List<Pair<Tracker, Target>>>).toTargets(),
                 r[1] as List<Drink>, r[2] as List<Night>, r[3] as List<Meal>, r[4] as List<Book>, r[5] as List<Reading>, r[6] as List<Pages>,
                 r[7] as List<Category>, r[8] as List<Spend>, r[9] as List<Goal>, r[10] as List<GoalLink>, r[11] as List<WeighIn>,
                 (r[12] as List<TrackerPrefs>).firstOrNull() ?: TrackerPrefs(),

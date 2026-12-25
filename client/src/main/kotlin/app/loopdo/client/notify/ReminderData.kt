@@ -1,5 +1,10 @@
 package app.loopdo.client.notify
 
+import app.loopdo.client.life.trackerPrefs
+import app.loopdo.shared.remind.trackerIsWritten
+import app.loopdo.shared.life.targetOn
+import app.loopdo.shared.life.Target
+import app.loopdo.shared.life.Tracker
 import app.loopdo.client.today.JOURNAL_DAYS_SQL
 import app.loopdo.client.today.TodayData
 import app.loopdo.client.today.parseRecurrence
@@ -94,11 +99,34 @@ class ReminderData(
             })
         }.flatten()
         val settings = db.getOptional("SELECT settings FROM profiles LIMIT 1") { listOf(it.getString(0)) }?.firstOrNull()
+        val prefs = reminderPrefsFromSettings(settings)
+        val written = prefs.trackers.keys.flatMap { t -> days.filter { d -> trackerIsWritten(t, amount(t, d), target(t, d)) }.map { t to it } }
         return ReminderInput(
             versions,
             habits.map { HabitPlan(it.id, it.time, it.schedules, it.archivedOn, it.deleted) },
-            done.toSet(), tasks, series, journalDays(), reminderPrefsFromSettings(settings),
+            done.toSet(), tasks, series, journalDays(), prefs, written.toSet(),
         )
+    }
+
+    /** What is written down for [t] on [date]: ml, pages, or how many nights, meals or spends. */
+    private suspend fun amount(t: Tracker, date: LocalDate): Long = db.get(
+        when (t) {
+            Tracker.WATER -> "SELECT coalesce(sum(ml), 0) FROM water_logs"
+            Tracker.READING -> "SELECT coalesce(sum(pages), 0) FROM reading_logs"
+            Tracker.SLEEP -> "SELECT count(*) FROM sleep_logs"
+            Tracker.FOOD -> "SELECT count(*) FROM food_logs"
+            Tracker.MONEY -> "SELECT count(*) FROM spends"
+        } + " WHERE loopdo_date = ? AND deleted_at IS NULL", listOf(date.toString()),
+    ) { it.getLong(0) ?: 0L }
+
+    private suspend fun target(t: Tracker, date: LocalDate): Long = targetOn(
+        db.getAll("SELECT valid_from, value FROM tracker_targets WHERE tracker = ?", listOf(t.key)) { Target(LocalDate.parse(it.getString(0)!!.take(10)), it.getLong(1)!!) }, date, t,
+    )
+
+    private suspend fun tracked(t: Tracker, date: LocalDate): ItemState {
+        val p = trackerPrefs(db.getOptional("SELECT settings FROM profiles LIMIT 1") { listOf(it.getString(0)) }?.firstOrNull())
+        if (!p.on(t) || !p.ping(t).on) return ItemState.Gone
+        return ItemState.Tracked(t, amount(t, date), target(t, date), p.cups.first().ml, p.ounces)
     }
 
     /** [r]'s item as it is right now (the alarm re-checks before showing anything). */
@@ -109,6 +137,7 @@ class ReminderData(
             else ItemState.Habit(h.title, h.yesNo, counts(r.date)[h.id] ?: 0, targetOn(h.habit, r.date), h.step, h.dueOn(r.date))
         }
         ReminderKind.TASK -> taskState(r.itemId ?: "", r.date)
+        ReminderKind.TRACKER -> Tracker.of(r.itemId)?.let { tracked(it, r.date) } ?: ItemState.Gone
         ReminderKind.WEEK_REVIEW -> week?.invoke(r.date) ?: ItemState.Gone
         ReminderKind.JOURNAL, ReminderKind.DAY_END -> {
             val counts = counts(r.date)
@@ -143,8 +172,9 @@ class ReminderData(
 
 /** profiles.settings JSON → the owner's reminder settings (M9, spec §3.3); missing or odd = the defaults. */
 fun reminderPrefsFromSettings(json: String?): app.loopdo.shared.remind.ReminderPrefs {
+    val trackers = trackerPrefs(json).let { p -> Tracker.entries.filter { p.on(it) && p.ping(it).on }.associateWith { p.ping(it).at } }
     val r = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(json!!).jsonObject["reminders"]!!.jsonObject }.getOrNull()
-        ?: return app.loopdo.shared.remind.ReminderPrefs()
+        ?: return app.loopdo.shared.remind.ReminderPrefs(trackers = trackers)
     fun obj(k: String) = r[k] as? kotlinx.serialization.json.JsonObject
     fun flag(e: kotlinx.serialization.json.JsonElement?) = (e as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull
     fun text(e: kotlinx.serialization.json.JsonElement?) = (e as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
@@ -154,5 +184,5 @@ fun reminderPrefsFromSettings(json: String?): app.loopdo.shared.remind.ReminderP
         journal = flag(obj("journal")?.get("on")), journalAt = text(obj("journal")?.get("at")),
         dayEnd = flag(obj("dayEnd")?.get("on")), leadMinutes = num(obj("dayEnd")?.get("leadMinutes")),
         weekReview = flag(obj("weekReview")?.get("on")), weekReviewAt = text(obj("weekReview")?.get("at")),
-    )
+    ).copy(trackers = trackers)
 }

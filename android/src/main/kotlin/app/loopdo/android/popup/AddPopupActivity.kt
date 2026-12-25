@@ -1,5 +1,10 @@
 package app.loopdo.android.popup
 
+import app.loopdo.screens.life.rememberLifeState
+import app.loopdo.screens.life.LifeWays
+import app.loopdo.screens.life.LifeScope
+import androidx.compose.runtime.remember
+import app.loopdo.client.life.LifeViewModel
 import app.loopdo.client.popup.PopupViewModel
 
 import android.content.Intent
@@ -28,6 +33,10 @@ class AddPopupActivity : ComponentActivity() {
         viewModelFactory { initializer { PopupViewModel(graph.actions, PrefsPopupDrafts(applicationContext)) { graph.redrawWidget() } } }
     }
 
+    private val lifeVm: LifeViewModel by viewModels { viewModelFactory { initializer { graph.lifeViewModel() } } }
+
+    private fun open(intent: Intent.() -> Unit) { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(intent)); finish() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
@@ -42,12 +51,15 @@ class AddPopupActivity : ComponentActivity() {
                     var text by rememberSaveable { mutableStateOf(vm.draft(PopupViewModel.ADD)) }
                     var journal by rememberSaveable { mutableStateOf(false) }
                     val error by vm.error.collectAsStateWithLifecycle()
+                    val life by lifeVm.state.collectAsStateWithLifecycle(); val said by lifeVm.snack.collectAsStateWithLifecycle()
+                    val lifeState = rememberLifeState(); val ways = remember { LifeWays(tracker = { t -> open { putExtra(MainActivity.EXTRA_TRACKER, t.key) } }) }
                     AddSheet(
                         today = today.date,
                         lists = today.lists.map { it.id to it.name },
                         text = text, onText = { text = it; vm.keepDraft(PopupViewModel.ADD, it) },
                         journal = journal, onJournal = { journal = it },
-                        error = error,
+                        error = error ?: said?.takeIf { it.bad }?.text,
+                        life = life?.let { LifeScope(it, lifeVm, lifeState, ways) },
                         onDismiss = { finish() },
                         onAddTask = { title, due, time, listId, _, repeat -> vm.addTask(title, due, time, listId, repeat) { finish() } },
                         onAddJournal = { t -> vm.appendJournal(t) { finish() } },

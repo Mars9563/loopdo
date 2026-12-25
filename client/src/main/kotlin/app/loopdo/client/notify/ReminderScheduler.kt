@@ -134,7 +134,7 @@ class ReminderScheduler(
         show(r, today(), trustedNow())
     }
 
-    /** A notification button: [action] is "tick" | "plus" | "done" | "snooze" on reminder [key]. */
+    /** A notification button: [action] is "tick" | "plus" | "done" | "drink" | "snooze" on reminder [key]. */
     suspend fun act(action: String, key: String, step: Int) = lock.withLock {
         val r = parseKey(key) ?: return@withLock
         val id = notificationId(r)
@@ -151,10 +151,11 @@ class ReminderScheduler(
             alarms.set(s.key, elapsedFor(at))
             return@withLock
         }
-        val kind = when (action) { "tick" -> TapKind.TICK; "plus" -> TapKind.PLUS; "done" -> TapKind.TASK; else -> return@withLock }
-        val result = tap(WidgetTap(kind, r.itemId ?: return@withLock, r.date, done = false, step = step))
+        val kind = when (action) { "tick" -> TapKind.TICK; "plus" -> TapKind.PLUS; "done" -> TapKind.TASK; "drink" -> TapKind.DRINK; else -> return@withLock }
+        val item = if (kind == TapKind.DRINK) java.util.UUID.randomUUID().toString() else r.itemId ?: return@withLock
+        val result = tap(WidgetTap(kind, item, r.date, done = false, step = step))
         if (result == TapResult.STALE) {
-            poster.post(id, Shown(CH_HABITS.takeIf { r.kind == ReminderKind.HABIT } ?: CH_TASKS, DAY_ENDED, "", emptyList(), silentUpdate = true, timeoutMs = 5_000L), r)
+            poster.post(id, Shown(when (r.kind) { ReminderKind.HABIT -> CH_HABITS; ReminderKind.TRACKER -> CH_TRACKERS; else -> CH_TASKS }, DAY_ENDED, "", emptyList(), silentUpdate = true, timeoutMs = 5_000L), r)
             return@withLock
         }
         val again = decide(r, data.state(r), today(), quiet = false)

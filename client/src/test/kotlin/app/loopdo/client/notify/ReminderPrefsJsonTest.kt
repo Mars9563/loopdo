@@ -1,6 +1,7 @@
 package app.loopdo.client.notify
 
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.remind.ReminderPrefs
 import java.time.Duration
 import java.time.LocalTime
@@ -14,6 +15,12 @@ class ReminderPrefsJsonTest {
         assertEquals(ReminderPrefs(), reminderPrefsFromSettings("{}"))
         assertEquals(ReminderPrefs(), reminderPrefsFromSettings("not json"))
         assertEquals(ReminderPrefs(), reminderPrefsFromSettings("""{"reminders":"x"}"""))
+    }
+
+    /** A tracker rings only when it is tracked and its reminder is on, also when no other reminder was ever changed. */
+    @Test fun trackersThatAreOnRing() {
+        val p = reminderPrefsFromSettings("""{"trackers":{"on":{"food":false},"pings":{"water":{"on":true,"at":"15:30"},"food":{"on":true,"at":"21:00"},"sleep":{"on":false,"at":"09:00"}}}}""")
+        assertEquals(ReminderPrefs(trackers = mapOf(Tracker.WATER to LocalTime.of(15, 30))), p)
     }
 
     @Test fun readsEveryKey() {

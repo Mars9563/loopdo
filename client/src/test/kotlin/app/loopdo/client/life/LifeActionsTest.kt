@@ -50,6 +50,13 @@ class LifeActionsTest {
         act.removeDrink(rows().drinks.first { it.ml == 350 }.id)(); assertEquals(2, rows().drinks.size)
     }
 
+    /** The widget's key: the same tap handled twice pours once, and its undo takes out only that drink. */
+    @Test fun aDrinkFromTheWidgetPoursOnce() = runBlocking {
+        act.drink(250); val id = UUID.randomUUID().toString(); act.drink(id, 350, today); act.drink(id, 350, today)
+        assertEquals(listOf(250, 350), LifeData(db).water().first().drinks.map { it.ml }.sorted())
+        act.undrink(id); assertEquals(listOf(250), LifeData(db).water().first().drinks.map { it.ml })
+    }
+
     @Test fun aNightWrittenAgainReplacesItAndUndoBringsTheOldOneBack() = runBlocking {
         val first = act.sleep(1410, 390); val second = act.sleep(1380, 420)
         assertEquals(listOf(1380 to 420), rows().nights.map { it.sleptMin to it.wokeMin })

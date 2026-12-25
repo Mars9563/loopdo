@@ -29,6 +29,13 @@ fun water(ml: Long, ounces: Boolean, liters: Boolean = false): String = when {
     else -> "$ml ml"
 }
 
+/** What is said after pouring [ml] on top of [was]: how far the target still is. */
+fun poured(was: Long, ml: Int, target: Long, ounces: Boolean): String = when {
+    was < target && was + ml >= target -> "That's your ${water(target, ounces)}. Nice"
+    was >= target -> "${water(ml.toLong(), ounces)} in, past your target"
+    else -> "${water(ml.toLong(), ounces)} in, ${water(target - was - ml, ounces)} to go"
+}
+
 /** "7h 05m". */
 fun hours(minutes: Int): String = "${minutes / 60}h ${"%02d".format(minutes % 60)}m"
 

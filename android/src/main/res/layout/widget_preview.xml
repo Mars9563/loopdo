@@ -9,7 +9,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Journal 34" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Perfect 6" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Active 51" android:textColor="#9CA0AB" android:textSize="12.5sp" /><FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Freezes 2" android:textColor="#9CA0AB" android:textSize="12.5sp" />
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp" android:layout_marginEnd="-3dp" android:orientation="horizontal"><include layout="@layout/widget_piece_on" /><include layout="@layout/widget_piece_off" /><include layout="@layout/widget_piece_off" /><include layout="@layout/widget_piece_off" /><include layout="@layout/widget_piece_off" /></LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp" android:layout_marginEnd="-3dp" android:orientation="horizontal"><FrameLayout android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/widget_piece_on" android:backgroundTint="#25C5EA" /><include layout="@layout/widget_piece_off" /><include layout="@layout/widget_piece_off" /><include layout="@layout/widget_piece_off" /></LinearLayout>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="fill" android:background="@drawable/widget_display" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="4dp" android:visibility="gone">
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="2" android:ellipsize="end" android:textColor="#5FD394" android:textSize="14.5sp" />
@@ -24,14 +24,14 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="3dp" android:background="#000000" android:visibility="gone" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
         <FrameLayout android:layout_width="48dp" android:layout_height="match_parent" android:background="@drawable/widget_press">
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_open" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_drop" android:tint="#4F93FF" />
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_press" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="Water" android:textColor="#DCDFE6" android:textSize="14.5sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="5 of 8" android:textColor="#9CA0AB" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="1.1 L of 2.5 L" android:textColor="#9CA0AB" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:layout_width="54dp" android:layout_height="match_parent" android:visibility="visible">
-            <TextView android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="+1" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="visible">
+            <TextView android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="+250" android:textStyle="bold" android:textColor="#4F93FF" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>
@@ -40,14 +40,14 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="3dp" android:background="#000000" android:visibility="gone" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
         <FrameLayout android:layout_width="48dp" android:layout_height="match_parent" android:background="@drawable/widget_press">
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_open" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_ring" android:tint="#F0468C" />
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_press" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="Gym" android:textColor="#DCDFE6" android:textSize="14.5sp" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="18:00" android:textColor="#9CA0AB" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:layout_width="54dp" android:layout_height="match_parent" android:visibility="gone">
-            <TextView android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>
@@ -56,14 +56,14 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="3dp" android:background="#000000" android:visibility="gone" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
         <FrameLayout android:layout_width="48dp" android:layout_height="match_parent" android:background="@drawable/widget_press">
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_done" />
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:duplicateParentState="true" android:importantForAccessibility="no" android:src="@drawable/widget_ring_done" android:tint="#25C5EA" />
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_press" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="Meditate" android:textColor="#7D818B" android:textSize="14.5sp" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="12 days" android:textColor="#9CA0AB" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:layout_width="54dp" android:layout_height="match_parent" android:visibility="gone">
-            <TextView android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>
@@ -76,10 +76,10 @@
         </FrameLayout>
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_press" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="Pay rent" android:textColor="#DCDFE6" android:textSize="14.5sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="Late 1 day" android:textColor="#FF8A7D" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="since Sat" android:textColor="#FF8A7D" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:layout_width="54dp" android:layout_height="match_parent" android:visibility="gone">
-            <TextView android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>
@@ -94,8 +94,8 @@
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="Call home" android:textColor="#DCDFE6" android:textSize="14.5sp" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:layout_width="54dp" android:layout_height="match_parent" android:visibility="gone">
-            <TextView android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout></LinearLayout>

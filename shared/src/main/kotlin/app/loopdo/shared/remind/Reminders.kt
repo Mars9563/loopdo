@@ -1,5 +1,6 @@
 package app.loopdo.shared.remind
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.day.DaySettings
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.day.dateResolver
@@ -23,8 +24,11 @@ import java.util.UUID
 // a pure function of the local data, so the same rules can serve the desktop later. Whether a reminder is still
 // worth showing is decided again when it fires (the item may have been done meanwhile, on any device).
 
-/** WEEK_REVIEW (M8): Sunday 20:00, unless that week's review was opened that Sunday. */
-enum class ReminderKind { HABIT, TASK, JOURNAL, DAY_END, WEEK_REVIEW }
+/**
+ * WEEK_REVIEW (M8): Sunday 20:00, unless that week's review was opened that Sunday.
+ * TRACKER: "write it down" for water, sleep, food, reading or money; its item is the tracker's key.
+ */
+enum class ReminderKind { HABIT, TASK, JOURNAL, DAY_END, WEEK_REVIEW, TRACKER }
 
 /** BEFORE = 10 min ahead, AT = on time, SNOOZE = a task's [snooze 30m]. */
 enum class Ping { BEFORE, AT, SNOOZE }
@@ -51,6 +55,8 @@ data class ReminderInput(
     val journalDays: Set<LocalDate>,
     /** M9: the owner's reminder settings (synced in profiles.settings). */
     val prefs: ReminderPrefs = ReminderPrefs(),
+    /** Trackers with nothing left to say that day ([trackerIsWritten]). */
+    val trackersDone: Set<Pair<Tracker, LocalDate>> = emptySet(),
 )
 
 /** M9 (spec §3.3): on/off per kind and the three times. Habit and task times stay on each habit/task. */
@@ -63,6 +69,8 @@ data class ReminderPrefs(
     val dayEndLead: Duration = DAY_END_LEAD,
     val weekReview: Boolean = true,
     val weekReviewAt: LocalTime = WEEK_REVIEW_AT,
+    /** Only what is tracked and has its reminder switched on; none at first (owner, 2026-12-25). */
+    val trackers: Map<Tracker, LocalTime> = emptyMap(),
 )
 
 /** The day-end warning can come 30 min, 1 h or 2 h before (spec §2.1). */
@@ -147,11 +155,21 @@ fun planReminders(now: Instant, input: ReminderInput): List<Reminder> {
             val id = instanceId(s.templateId, day.date).toString()
             if (id !in taskIds) twoPings(ReminderKind.TASK, id, day, s.dueTime)
         }
+        for ((t, at) in p.trackers) if ((t to day.date) !in input.trackersDone) add(ReminderKind.TRACKER, t.key, day, reminderInstant(day.date, at, day.s), Ping.AT)
         if (p.journal && day.date !in input.journalDays) add(ReminderKind.JOURNAL, null, day, reminderInstant(day.date, p.journalAt, day.s), Ping.AT)
         if (p.dayEnd) add(ReminderKind.DAY_END, null, day, day.end.minus(p.dayEndLead), Ping.AT)
         if (p.weekReview && day.date.dayOfWeek == java.time.DayOfWeek.SUNDAY) add(ReminderKind.WEEK_REVIEW, null, day, reminderInstant(day.date, p.weekReviewAt, day.s), Ping.AT)
     }
     return out.sortedWith(compareBy<Reminder>({ it.fireAt }, { it.key }))
+}
+
+/**
+ * Nothing left to remind of: what has a target to reach (water, pages) has reached it; the rest (a night, meals, spends)
+ * has something written down.
+ */
+fun trackerIsWritten(t: Tracker, amount: Long, target: Long): Boolean = when (t) {
+    Tracker.WATER, Tracker.READING -> amount >= target
+    Tracker.SLEEP, Tracker.FOOD, Tracker.MONEY -> amount > 0
 }
 
 /** When to plan again: just after today's day end (tomorrow becomes today and the day after enters the plan). */

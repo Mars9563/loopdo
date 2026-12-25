@@ -1,5 +1,6 @@
 package app.loopdo.shared.remind
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.day.DaySettings
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.habit.HabitSchedule
@@ -62,6 +63,17 @@ class RemindersTest {
     @Test fun pastPingsAreNotPlanned() {
         val rs = planReminders(at(2026, 11, 18, 17, 55), input(habits = listOf(habit("gym", "18:00")))).of(ReminderKind.HABIT)
         assertEquals(listOf(d18 to Ping.AT, d19 to Ping.BEFORE, d19 to Ping.AT), rs.map { it.date to it.ping })
+    }
+
+    /** Trackers ring only when switched on, once, at their own time, and not when that day is written down. */
+    @Test fun trackersRingAtTheirTimeUntilWritten() {
+        assertTrue(planReminders(noon, input()).none { it.kind == ReminderKind.TRACKER })
+        val on = input(prefs = ReminderPrefs(trackers = mapOf(Tracker.WATER to LocalTime.of(16, 0), Tracker.SLEEP to LocalTime.of(9, 0))))
+        assertEquals(
+            listOf(Triple("water", d18, at(2026, 11, 18, 16)), Triple("sleep", d19, at(2026, 11, 19, 9)), Triple("water", d19, at(2026, 11, 19, 16))),
+            planReminders(noon, on).of(ReminderKind.TRACKER).map { Triple(it.itemId, it.date, it.fireAt) },
+        )
+        assertEquals(listOf("sleep", "water"), planReminders(noon, on.copy(trackersDone = setOf(Tracker.WATER to d18))).of(ReminderKind.TRACKER).map { it.itemId })
     }
 
     @Test fun doneHabitIsNotPlanned() {

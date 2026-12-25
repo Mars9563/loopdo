@@ -10,8 +10,8 @@
             <TextView android:id="@+id/w_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:text="" android:textColor="#DCDFE6" android:textSize="14.5sp" />
             <TextView android:id="@+id/w_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="10dp" android:singleLine="true" android:text="" android:textColor="#9CA0AB" android:textSize="13sp" />
         </LinearLayout>
-        <FrameLayout android:id="@+id/w_step" android:layout_width="54dp" android:layout_height="match_parent" android:visibility="gone">
-            <TextView android:id="@+id/w_step_text" android:layout_width="46dp" android:layout_height="36dp" android:layout_gravity="center" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
+        <FrameLayout android:id="@+id/w_step" android:layout_width="wrap_content" android:minWidth="54dp" android:layout_height="match_parent" android:visibility="gone">
+            <TextView android:id="@+id/w_step_text" android:layout_width="wrap_content" android:minWidth="46dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:background="@drawable/widget_key" android:duplicateParentState="true" android:gravity="center" android:maxLines="1" android:text="" android:textStyle="bold" android:textColor="#DCDFE6" android:textSize="14.5sp" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>

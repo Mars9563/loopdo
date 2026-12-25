@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/widget_piece_on" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_piece" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/widget_piece_on" />

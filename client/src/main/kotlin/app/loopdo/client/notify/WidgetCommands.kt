@@ -12,10 +12,17 @@ import java.util.UUID
  * transaction each), then always a redraw. After a refused stale tap the redraw is how a
  * widget still showing yesterday heals itself.
  */
+/** Water written down outside the app. The id is made for the one tap, so its undo takes out exactly that drink. */
+interface QuickDrink {
+    suspend fun drink(id: String, ml: Int, on: LocalDate)
+    suspend fun undrink(id: String)
+}
+
 class WidgetCommands(
     private val actions: TodayActions,
     /** The day the app is ready on right now, or null when it isn't (signed out, blocked, restoring). */
     private val readyOn: suspend () -> LocalDate?,
+    private val water: QuickDrink? = null,
     private val redraw: suspend () -> Unit,
 ) {
     suspend fun tickHabit(id: UUID, shownDate: LocalDate) = run { actions.tickHabit(id, shownDate) }
@@ -35,13 +42,15 @@ class WidgetCommands(
             runCatching { redraw() }
             return if (ready == null) TapResult.FAILED else TapResult.STALE
         }
-        val id = UUID.fromString(tap.id)
+        val id by lazy { UUID.fromString(tap.id) }
         return when (tap.kind) {
             TapKind.TICK -> tickHabit(id, tap.date)
             TapKind.PLUS -> plus(id, tap.date, tap.step)
             TapKind.COMPLETE -> complete(id, tap.date)
             TapKind.UNTICK -> untickHabit(id, tap.date)
             TapKind.TASK -> toggleTask(id, tap.done)
+            TapKind.DRINK -> run { water!!.drink(tap.id, tap.step, tap.date) }
+            TapKind.UNDRINK -> run { water!!.undrink(tap.id) }
             TapKind.SET -> run { actions.setHabitCount(id, tap.step, tap.date) }
         }
     }

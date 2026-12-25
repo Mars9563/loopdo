@@ -53,10 +53,12 @@ class WidgetTapTest {
     @Test
     fun aNameOpensItsItemAndNothingElse() {
         val id = "6f1d6c1a-1111-4c55-9d8e-3f0a1b2c3d4e"
-        assertEquals(true to id, openedItem(openUri(true, id)))
-        assertEquals(false to id, openedItem(openUri(false, id)))
+        assertEquals(Opens.HABIT to id, openedItem(openUri(Opens.HABIT, id)))
+        assertEquals(Opens.TASK to id, openedItem(openUri(Opens.TASK, id)))
+        assertEquals(Opens.TRACKER to "water", openedItem(openUri(Opens.TRACKER, "water")))
+        assertNull(openedItem("loopdo-widget://open/tracker/nothing"))
         assertNull(openedItem(WidgetTap(TapKind.TICK, id, sat, false).toUri()))
-        assertNull(parseWidgetTap(openUri(true, id)))
+        assertNull(parseWidgetTap(openUri(Opens.HABIT, id)))
         assertNull(openedItem("loopdo-widget://open/habit/not-an-id"))
         assertNull(openedItem(null))
     }

@@ -1,5 +1,6 @@
 package app.loopdo.android.widget
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.client.notify.TapKind
 import app.loopdo.client.notify.TapResult
 import app.loopdo.client.notify.WidgetTap
@@ -25,25 +26,29 @@ fun parseWidgetTap(uri: String?): WidgetTap? = runCatching {
     WidgetTap(kind, id, LocalDate.parse(q.getValue("date")), q.getValue("done").toBooleanStrict(), q["step"]?.toInt() ?: 1)
 }.getOrNull()
 
-/** A row's name: opens that habit or task. */
-fun openUri(isHabit: Boolean, id: String): String = "$SCHEME://open/${if (isHabit) "habit" else "task"}/$id"
+/** What a row's name opens: a habit, a task or a tracker's page. */
+enum class Opens(val extra: String) { HABIT(MainActivity.EXTRA_HABIT), TASK(MainActivity.EXTRA_TASK), TRACKER(MainActivity.EXTRA_TRACKER) }
 
-/** (is it a habit, its id) for an [openUri]; null for anything else. */
-fun openedItem(uri: String?): Pair<Boolean, String>? = runCatching {
+val WidgetRow.opens get() = if (isWater) Opens.TRACKER else if (isHabit) Opens.HABIT else Opens.TASK
+
+fun openUri(what: Opens, id: String): String = "$SCHEME://open/${what.name.lowercase()}/$id"
+
+/** What an [openUri] opens; null for anything else. */
+fun openedItem(uri: String?): Pair<Opens, String>? = runCatching {
     val u = java.net.URI(uri!!)
     require(u.scheme == SCHEME && u.host == "open")
     val (what, id) = u.path.trim('/').split('/')
-    require(what == "habit" || what == "task")
-    (what == "habit") to java.util.UUID.fromString(id).toString()
+    val opens = Opens.entries.first { it.name.lowercase() == what }
+    opens to if (opens == Opens.TRACKER) Tracker.of(id)!!.key else java.util.UUID.fromString(id).toString()
 }.getOrNull()
 
 /** Receives the widget's taps (not exported: only the widget's own PendingIntents reach it). */
 class WidgetTapReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        openedItem(intent.dataString)?.let { (isHabit, id) ->
+        openedItem(intent.dataString)?.let { (what, id) ->
             context.startActivity(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra(if (isHabit) MainActivity.EXTRA_HABIT else MainActivity.EXTRA_TASK, id),
+                    .putExtra(what.extra, id),
             )
             return
         }

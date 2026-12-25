@@ -114,7 +114,7 @@ class LifeViewModel(
     override fun pour(ml: Int, on: LocalDate) = run {
         val x = l ?: return@run; val was = x.drunk[on] ?: 0; val t = x.target(Tracker.WATER, on)
         val undo = actions.drink(ml, on)
-        say(when { was < t && was + ml >= t -> "That's your ${x.water(t)}. Nice"; was >= t -> "${x.water(ml.toLong())} in, past your target"; else -> "${x.water(ml.toLong())} in, ${x.water(t - was - ml)} to go" } + on(on), undo)
+        say(poured(was, ml, t, x.prefs.ounces) + on(on), undo)
     }
     override fun unpour(d: DrinkLine) = run { val u = actions.removeDrink(d.id); say("${d.amount} taken out", u) }
     override fun sleep(bed: Int, wake: Int, on: LocalDate) = run {

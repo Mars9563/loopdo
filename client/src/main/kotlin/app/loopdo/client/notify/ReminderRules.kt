@@ -1,5 +1,8 @@
 package app.loopdo.client.notify
 
+import app.loopdo.client.life.water
+import app.loopdo.shared.remind.trackerIsWritten
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.remind.Ping
 import app.loopdo.shared.remind.Reminder
 import app.loopdo.shared.remind.ReminderKind
@@ -16,6 +19,8 @@ const val CH_JOURNAL = "journal"
 const val CH_DAY_END = "day end"
 /** M8: the Sunday review ping. */
 const val CH_STATS = "stats"
+/** Water, sleep, food, reading and money: "write it down". */
+const val CH_TRACKERS = "what you track"
 /** The day-end warning between 23:00 and 07:00: shown without sound (owner 2026-11-18). */
 const val CH_DAY_END_NIGHT = "day end · night"
 /** D7: every ping while a laptop is in use: in the shade with its buttons, no sound, no vibration, no pop-up. */
@@ -35,11 +40,13 @@ sealed interface ItemState {
     data class Day(val undoneHabits: List<String>, val journalWritten: Boolean) : ItemState
     /** M8: the week ending this Sunday: its numbers, its focus so far ("gym 3/4"), and whether its review was opened today. */
     data class Week(val number: Int, val done: Int, val total: Int, val focus: List<String>, val opened: Boolean) : ItemState
+    /** A tracker on one day: ml, pages, or how many nights, meals or spends; [cup] = its first quick amount in ml. */
+    data class Tracked(val tracker: Tracker, val amount: Long, val target: Long, val cup: Int, val ounces: Boolean) : ItemState
     /** Deleted, or not on this phone. */
     data object Gone : ItemState
 }
 
-/** [action]: "tick" | "plus" | "done" | "snooze" | "write" | "review". */
+/** [action]: "tick" | "plus" | "done" | "snooze" | "write" | "review" | "drink". */
 data class Button(val label: String, val action: String, val step: Int = 1)
 
 /** A notification to post. [silentUpdate] = an update after a button (no sound again). */
@@ -79,6 +86,17 @@ fun decide(r: Reminder, state: ItemState, today: LocalDate?, quiet: Boolean): Sh
         ReminderKind.JOURNAL -> {
             val d = state as? ItemState.Day ?: return null
             if (d.journalWritten) null else Shown(CH_JOURNAL, "Nothing written today", "", listOf(Button("Write", "write")))
+        }
+        ReminderKind.TRACKER -> {
+            val t = state as? ItemState.Tracked ?: return null
+            if (trackerIsWritten(t.tracker, t.amount, t.target)) return null
+            when (t.tracker) {
+                Tracker.WATER -> Shown(CH_TRACKERS, "Water, ${water(t.amount, t.ounces)} of ${water(t.target, t.ounces)}", "", listOf(Button("+${water(t.cup.toLong(), t.ounces)}", "drink", t.cup)))
+                Tracker.READING -> Shown(CH_TRACKERS, "Reading, ${t.amount} of ${t.target} pages", "", emptyList())
+                Tracker.SLEEP -> Shown(CH_TRACKERS, "How did you sleep?", "Last night is not written down", emptyList())
+                Tracker.FOOD -> Shown(CH_TRACKERS, "What did you eat today?", "Nothing is written down yet", emptyList())
+                Tracker.MONEY -> Shown(CH_TRACKERS, "Did you spend anything today?", "Nothing is written down yet", emptyList())
+            }
         }
         ReminderKind.WEEK_REVIEW -> {
             val w = state as? ItemState.Week ?: return null

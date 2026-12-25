@@ -1,5 +1,6 @@
 package app.loopdo.client.life
 
+import app.loopdo.client.notify.QuickDrink
 import app.loopdo.client.sync.oneTransaction
 import app.loopdo.client.time.TrustedClock
 import app.loopdo.shared.life.GoalKind
@@ -46,7 +47,7 @@ class LifeActions(
     private val clock: TrustedClock,
     private val dateAt: suspend (Instant) -> LocalDate,
     private val userId: () -> UUID?,
-) {
+) : QuickDrink {
     private fun user(): UUID = userId() ?: throw IllegalStateException("sign in first.")
     suspend fun today(): LocalDate = dateAt(clock.now().instant)
     private suspend fun write(block: (PowerSyncTransaction) -> Unit) = db.oneTransaction(block)
@@ -78,8 +79,7 @@ class LifeActions(
         return { write { it.set(table, id, *back) } }
     }
 
-    private suspend fun insert(table: String, vararg cols: Pair<String, Any?>): Pair<String, Undo> {
-        val id = UUID.randomUUID().toString()
+    private suspend fun insert(table: String, vararg cols: Pair<String, Any?>, id: String = UUID.randomUUID().toString()): Pair<String, Undo> {
         write { it.put(table, id, *cols) }
         return id to { remove(table, id) }
     }
@@ -108,11 +108,14 @@ class LifeActions(
 
     // --- water, sleep, food ----------------------------------------------------
 
-    suspend fun drink(ml: Int, date: LocalDate? = null): Undo {
+    /** [id]: made for this drink by the widget or a reminder, so the same tap never pours twice. */
+    suspend fun drink(ml: Int, date: LocalDate? = null, id: String = UUID.randomUUID().toString()): Undo {
         require(ml in 1..10_000) { "that's not a drink loopdo_ can write down." }
-        return insert("water_logs", "loopdo_date" to loggable(date).toString(), "logged_at" to stamp(), "ml" to ml).second
+        return insert("water_logs", "loopdo_date" to loggable(date).toString(), "logged_at" to stamp(), "ml" to ml, id = id).second
     }
     suspend fun removeDrink(id: String) = remove("water_logs", id)
+    override suspend fun drink(id: String, ml: Int, on: LocalDate) { drink(ml, on, id) }
+    override suspend fun undrink(id: String) { removeDrink(id) }
 
     /** The night that ended on [morning]; writing it again replaces it. */
     suspend fun sleep(sleptMin: Int, wokeMin: Int, morning: LocalDate? = null): Undo {

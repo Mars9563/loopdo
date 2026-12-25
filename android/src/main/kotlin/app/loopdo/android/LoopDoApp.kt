@@ -158,7 +158,7 @@ class AppGraph(context: android.content.Context) {
         // A change (sync, the app), sign-in/out or a refused account switch reaches the widget. Signing out keeps the
         // local rows, so the database alone would never say so.
         @OptIn(kotlinx.coroutines.FlowPreview::class)
-        scope.launch { app.loopdo.android.widget.widgetTriggers(todayData.rows().debounce(500), auth.session.drop(1), sync.blocked.drop(1)).collect { runCatching { redrawWidget() } } }
+        scope.launch { app.loopdo.android.widget.widgetTriggers(kotlinx.coroutines.flow.merge(todayData.rows().map { }, lifeData.water().map { }, lifeData.written()).debounce(500), auth.session.drop(1), sync.blocked.drop(1)).collect { runCatching { redrawWidget() } } }
         // M6.5: a day's text saved before lines were rows (also arriving by sync) becomes rows, once. Watches the
         // settings too, since the move needs the day settings (they may arrive after the entries on a new phone).
         scope.launch {
@@ -183,9 +183,12 @@ class AppGraph(context: android.content.Context) {
     }
 
     /** A tap on the widget: does it, and says so there with an Undo for a few seconds. */
-    suspend fun widgetTap(tap: app.loopdo.client.notify.WidgetTap, undo: Boolean) {
+    suspend fun widgetTap(from: app.loopdo.client.notify.WidgetTap, undo: Boolean) {
+        // Each tap on the water key is a drink of its own; its Undo carries the same id.
+        val drink = from.kind == app.loopdo.client.notify.TapKind.DRINK
+        val tap = if (drink) from.copy(id = java.util.UUID.randomUUID().toString()) else from
         val said = tapping.withLock {
-            val row = (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.rows?.firstOrNull { it.id == tap.id }
+            val row = (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.let { m -> if (drink) m.water else m.rows.firstOrNull { it.id == tap.id } }
             val s = row?.takeIf { !undo }?.let { app.loopdo.android.widget.saidFor(tap, it) }
             widgetSaid = s
             if (widgetCommands.handle(tap) != app.loopdo.client.notify.TapResult.DONE && s != null) { widgetSaid = null; redrawWidget() }
@@ -200,7 +203,7 @@ class AppGraph(context: android.content.Context) {
     val widgetCommands by lazy {
         app.loopdo.client.notify.WidgetCommands(
             actions,
-            readyOn = { (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.date },
+            readyOn = { (widgetSnapshot() as? app.loopdo.android.widget.WidgetState.Ready)?.model?.date }, water = lifeActions,
         ) { redrawWidget() }
     }
 
@@ -232,7 +235,7 @@ class AppGraph(context: android.content.Context) {
             session, sync.db.currentStatus.hasSynced, sync.db.hasDaySettings().first(), sync.db.isOnboarded().first(),
         )
         val built = if (start == app.loopdo.client.onboarding.StartState.Ready) todayData.rows().first().toModel(trustedClock.now().instant) else null
-        return app.loopdo.android.widget.widgetState(start, built?.first, built?.second)
+        return app.loopdo.android.widget.widgetState(start, built?.first, built?.second, if (built == null) null else lifeData.water().first())
     }
 
     /** Today for a pop-up, or null when the app isn't ready (same gate as the widget). */
@@ -245,6 +248,7 @@ class AppGraph(context: android.content.Context) {
         userId = { (auth.session.value as? app.loopdo.client.auth.AuthState.SignedIn)?.userId },
     )
 
+    private val lifeData by lazy { app.loopdo.client.life.LifeData(sync.db) }
     val lifeActions = app.loopdo.client.life.LifeActions(
         sync.db, trustedClock,
         dateAt = { t -> app.loopdo.shared.day.dateResolver(todayData.versionsNow())(t) },
@@ -252,7 +256,7 @@ class AppGraph(context: android.content.Context) {
     )
     /** What you track, and the goals it feeds. */
     fun lifeViewModel() = app.loopdo.client.life.LifeViewModel(
-        todayData.rows(), app.loopdo.client.life.LifeData(sync.db).rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() },
+        todayData.rows(), lifeData.rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() },
     ) { trustedClock.now().instant }
 
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
@@ -299,7 +303,7 @@ class AppGraph(context: android.content.Context) {
     val exportData by lazy { app.loopdo.client.settings.ExportData(sync.db) { id, path -> photoCache.file(id, path) } }
 
     fun statsViewModel() = app.loopdo.client.stats.StatsViewModel(
-        app.loopdo.client.stats.StatsData(sync.db).rows(), app.loopdo.client.life.LifeData(sync.db).rows(), focusActions, now = { trustedClock.now().instant },
+        app.loopdo.client.stats.StatsData(sync.db).rows(), lifeData.rows(), focusActions, now = { trustedClock.now().instant },
     ) { today ->
         app.loopdo.client.stats.sundayToSilence(today)?.let { reviewOpened.edit().putBoolean("reviewed:$it", true).apply() }
         scope.launch { runCatching { reminders.replan() } }

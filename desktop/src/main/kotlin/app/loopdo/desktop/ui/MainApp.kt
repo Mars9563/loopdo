@@ -169,6 +169,8 @@ fun MainApp(g: DesktopGraph) {
         )
     }
     val life = lifeUi?.let { LifeScope(it, lifeVm, lifeState, ways) }
+    val wanted by g.openTracker.collectAsState()
+    LaunchedEffect(wanted) { wanted?.let { ways.tracker(it); g.openTracker.value = null } }
 
     val writer = @Composable {
         jm?.let { j ->

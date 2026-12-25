@@ -1,5 +1,12 @@
 package app.loopdo.android.widget
 
+import app.loopdo.client.today.lateName
+import app.loopdo.shared.life.Tracker
+import app.loopdo.client.life.water
+import app.loopdo.client.life.poured
+import app.loopdo.client.life.ounces
+import app.loopdo.client.life.num
+import app.loopdo.client.life.LifeRows
 import app.loopdo.client.notify.TapKind
 import app.loopdo.client.notify.WidgetTap
 import app.loopdo.client.onboarding.StartState
@@ -29,12 +36,20 @@ data class WidgetRow(
     val split: Boolean = false,
     /** A habit's count when it was drawn: what Undo goes back to. */
     val count: Int = 0, val target: Int = 1,
-)
+    /** A habit's own colour (a key of [Hue]); null = a task: grey while open, green when done. */
+    val color: String? = null,
+    /** What stands on [plus]'s key. */
+    val plusText: String = "",
+    /** Water: the only row that is neither a habit nor a task. What a tap on its key will say. */
+    val pours: String? = null,
+) { val isWater get() = pours != null }
 
 /** Everything the widget shows, built only from the today rules. */
 data class WidgetModel(
     val date: LocalDate, val dateLabel: String, val left: String, val dayEndAt: Instant,
     val streaks: List<String>, val rows: List<WidgetRow>, val journalWritten: Boolean,
+    /** The first row while water is tracked. It never counts in the strip on top. */
+    val water: WidgetRow? = null,
 ) { val done: Int get() = rows.count { it.ring == Ring.DONE } }
 
 /** What the last tap did, shown for a few seconds with an [undo]. */
@@ -60,30 +75,42 @@ private fun habitRow(h: HabitItem, date: LocalDate): WidgetRow {
         // The circle of a count habit fills it up; once full it opens the habit, where the exact number is set.
         check = when { counts && done -> null; counts -> tap(TapKind.COMPLETE); done -> tap(TapKind.UNTICK); else -> tap(TapKind.TICK) },
         plus = if (counts && !done) tap(TapKind.PLUS, h.step) else null, count = h.count, target = h.target,
+        color = h.color, plusText = "+${h.step}",
     )
 }
 
 private fun taskRow(t: TaskItem, date: LocalDate, split: Boolean) = WidgetRow(
     rowKey(false, t.id), t.id, false, t.title, when { t.done -> Ring.DONE; t.lateSince != null -> Ring.LATE; else -> Ring.OPEN },
-    right = when { t.done -> ""; t.lateSince != null -> "Late " + days(ChronoUnit.DAYS.between(t.lateSince, date).toInt().coerceAtLeast(1)); else -> t.dueTime?.toString().orEmpty() },
+    right = when { t.done -> ""; t.lateSince != null -> "since " + (t.due ?: t.lateSince!!).lateName(date); else -> t.dueTime?.toString().orEmpty() },
     check = WidgetTap(TapKind.TASK, t.id, date, t.done), split = split,
 )
+
+/** Water with one quick key, the first cup. Null while water isn't tracked. */
+private fun waterRow(l: LifeRows, date: LocalDate): WidgetRow? {
+    if (!l.prefs.on(Tracker.WATER)) return null
+    val was = l.drinks.filter { it.date == date }.sumOf { it.ml.toLong() }; val target = l.target(Tracker.WATER, date); val cup = l.prefs.cups.first().ml; val oz = l.prefs.ounces
+    return WidgetRow(
+        rowKey(true, Tracker.WATER.key), Tracker.WATER.key, false, "Water", Ring.OPEN, "${water(was, oz)} of ${water(target, oz)}", check = null,
+        plus = WidgetTap(TapKind.DRINK, Tracker.WATER.key, date, done = false, step = cup), color = "blue",
+        plusText = "+" + if (oz) num(ounces(cup.toLong())) else "$cup", pours = poured(was, cup, target, oz),
+    )
+}
 
 /**
  * Habits in the owner's order, then tasks: late ones first. A finished row stays where it is and lights up, so nothing
  * moves under a finger (in November 2025's scrolling widget a tap on one row once ticked another).
  */
-fun widgetModel(t: TodayModel, dayEndAt: Instant): WidgetModel {
+fun widgetModel(t: TodayModel, dayEndAt: Instant, life: LifeRows? = null): WidgetModel {
     val habits = t.habits.map { habitRow(it, t.date) }
     // A late task ticked today is in "due today" by the today rules; here it keeps its place among the late ones.
     val (wasLate, today) = t.dueToday.partition { it.done && it.due?.isBefore(t.date) == true }
     val late = (t.late + wasLate).sortedWith(compareBy({ it.due }, { it.id }))
-    val s = t.streaks
+    val s = t.streaks; val water = life?.let { waterRow(it, t.date) }
     return WidgetModel(
         date = t.date, dateLabel = t.date.short(), left = t.endsIn.countdown() + " left", dayEndAt = dayEndAt,
         streaks = listOf("Journal ${s.journal}", "Perfect ${s.perfect}", "Active ${s.active}", "Freezes ${s.freezes}"),
-        rows = habits + (late + today).mapIndexed { i, task -> taskRow(task, t.date, split = i == 0 && habits.isNotEmpty()) },
-        journalWritten = t.journalToday,
+        rows = habits + (late + today).mapIndexed { i, task -> taskRow(task, t.date, split = i == 0 && (habits.isNotEmpty() || water != null)) },
+        journalWritten = t.journalToday, water = water,
     )
 }
 
@@ -96,15 +123,16 @@ fun saidFor(tap: WidgetTap, row: WidgetRow): WidgetSaid? {
         TapKind.COMPLETE -> WidgetSaid("${row.title} done", back(TapKind.SET, true, row.count))
         TapKind.PLUS -> WidgetSaid("${row.title}, ${row.count + tap.step} of ${row.target}", back(TapKind.SET, false, row.count))
         TapKind.TASK -> WidgetSaid("${row.title} ${if (tap.done) "not done" else "done"}", back(TapKind.TASK, !tap.done))
-        TapKind.SET -> null
+        TapKind.DRINK -> row.pours?.let { WidgetSaid(it, back(TapKind.UNDRINK, true)) }
+        TapKind.SET, TapKind.UNDRINK -> null
     }
 }
 
 /** Nothing tickable until the app is ready: ticks before the first sync could collide with restored data. */
-fun widgetState(start: StartState, today: TodayModel?, dayEndAt: Instant?): WidgetState = when (start) {
+fun widgetState(start: StartState, today: TodayModel?, dayEndAt: Instant?, life: LifeRows? = null): WidgetState = when (start) {
     StartState.SignedOut -> WidgetState.SignedOut
     StartState.NeedsOnboarding -> WidgetState.NeedsSetup
-    StartState.Ready -> if (today != null && dayEndAt != null) WidgetState.Ready(widgetModel(today, dayEndAt)) else WidgetState.Restoring
+    StartState.Ready -> if (today != null && dayEndAt != null) WidgetState.Ready(widgetModel(today, dayEndAt, life)) else WidgetState.Restoring
     else -> WidgetState.Restoring
 }
 

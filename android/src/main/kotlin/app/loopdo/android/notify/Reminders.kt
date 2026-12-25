@@ -1,5 +1,6 @@
 package app.loopdo.android.notify
 
+import app.loopdo.client.notify.CH_TRACKERS
 import app.loopdo.client.notify.AlarmSetter
 import app.loopdo.client.notify.Poster
 import app.loopdo.client.notify.REPLAN
@@ -81,7 +82,7 @@ class ReminderStore(private val prefs: SharedPreferences) : ReminderStorage {
 /** The channels (spec §5.2 + D7). Android fixes a channel's sound once created, so the night and laptop ones are separate. */
 fun ensureChannels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java)
-    listOf(CH_HABITS to "habits", CH_TASKS to "tasks", CH_JOURNAL to "journal", CH_DAY_END to "day end", CH_STATS to "weekly review").forEach { (id, name) ->
+    listOf(CH_HABITS to "habits", CH_TASKS to "tasks", CH_JOURNAL to "journal", CH_DAY_END to "day end", CH_STATS to "weekly review", CH_TRACKERS to "what you track").forEach { (id, name) ->
         nm.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT).apply { enableVibration(true) })
     }
     nm.createNotificationChannel(
@@ -130,6 +131,7 @@ class AndroidPoster(private val context: Context) : Poster {
             context, id,
             Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_TAB, when (r.kind) { ReminderKind.JOURNAL -> "journal"; ReminderKind.WEEK_REVIEW -> "stats"; else -> "today" })
+                .apply { if (r.kind == ReminderKind.TRACKER) putExtra(MainActivity.EXTRA_TRACKER, r.itemId) }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

@@ -1,5 +1,6 @@
 package app.loopdo.android
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.screens.tapHabit
 import app.loopdo.screens.life.rememberLifeState
 import app.loopdo.screens.life.LifeSheets
@@ -61,6 +62,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         const val EXTRA_HABIT = "habit"
         /** Open one task in the task editor (its id; the widget's task names). */
         const val EXTRA_TASK = "task"
+        /** A tracker's key: opens its page (the widget's water row, a tracker's reminder). */
+        const val EXTRA_TRACKER = "tracker"
         /** With EXTRA_TAB "journal": open today's writer at once (the journal reminder's Write, M7). */
         const val EXTRA_WRITE = "write"
         /** With EXTRA_TAB "stats": open the weekly review (the Sunday ping's Review, M8). */
@@ -207,23 +210,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
 /** A launch's destination; [nonce] makes the same link work again later. */
 /** [write]: open today's journal writer (the journal reminder's Write, M7). */
-data class Link(val tab: Tab?, val habit: String?, val task: String?, val write: Boolean = false, val review: Boolean = false, val nonce: Long = System.nanoTime())
+data class Link(val tab: Tab?, val habit: String?, val task: String?, val write: Boolean = false, val review: Boolean = false, val tracker: Tracker? = null, val nonce: Long = System.nanoTime())
 
 private fun linkOf(intent: android.content.Intent?): Link? = intent?.let {
     linkFrom(
         it.getStringExtra(MainActivity.EXTRA_TAB), it.getStringExtra(MainActivity.EXTRA_HABIT), it.getStringExtra(MainActivity.EXTRA_TASK),
         it.getBooleanExtra(MainActivity.EXTRA_WRITE, false), it.getBooleanExtra(MainActivity.EXTRA_REVIEW, false),
+        it.getStringExtra(MainActivity.EXTRA_TRACKER),
     )
 }
 
 /** Where a launch goes; [write] only means something on the journal tab. */
-internal fun linkFrom(tabName: String?, habit: String?, task: String?, write: Boolean, review: Boolean = false): Link? {
+internal fun linkFrom(tabName: String?, habit: String?, task: String?, write: Boolean, review: Boolean = false, tracker: String? = null): Link? {
+    val page = Tracker.of(tracker)
     val tab = when {
         habit != null -> Tab.HABITS
-        task != null -> Tab.TODAY
+        task != null || page != null -> Tab.TODAY
         else -> Tab.entries.firstOrNull { it.name.equals(tabName, ignoreCase = true) }
     }
-    return if (tab == null) null else Link(tab, habit, task, write = write && tab == Tab.JOURNAL, review = review && tab == Tab.STATS)
+    return if (tab == null) null else Link(tab, habit, task, write = write && tab == Tab.JOURNAL, review = review && tab == Tab.STATS, tracker = page)
 }
 
 @Composable
@@ -243,7 +248,13 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
         (was - now.toSet()).forEach { places.removeState("${t.name}/$it") }
         over = HashMap(over).apply { put(t.name, ArrayList(now)) }
     }
-    androidx.compose.runtime.LaunchedEffect(link) { link?.let { tab = it.tab ?: tab; stack(tab) { emptyList() }; pending = it; if (it.tab == Tab.TODAY) settingsOpen = false } }
+    androidx.compose.runtime.LaunchedEffect(link) { 
+        link?.let { l ->
+            tab = l.tab ?: tab; stack(tab) { listOfNotNull(l.tracker?.let(LifePlaces::of)) }; if (l.tab == Tab.TODAY) settingsOpen = false
+            // A tracker's page is open now, so this link is spent (turning the phone must not open it again).
+            if (l.tracker == null) pending = l else activity.linkHandedOver(l)
+        }
+    }
     // A link is dropped only once its screen has used it: the signed-in app can be built twice on a cold start
     // (M8: a review link opened Today), and after the app lock it must not open the same thing again (M7 review).
     val handled = { pending?.let(activity::linkHandedOver); pending = null }

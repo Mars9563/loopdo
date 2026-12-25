@@ -1,6 +1,7 @@
 package app.loopdo.client.notify
 
 
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.remind.Ping
 import app.loopdo.shared.remind.Reminder
 import app.loopdo.shared.remind.ReminderKind
@@ -37,6 +38,15 @@ class ReminderRulesTest {
         val k = decide(r(ReminderKind.HABIT, "kanji", Ping.BEFORE), water(0, step = 10, title = "kanji", target = 50), d18, quiet = false)!!
         assertEquals("kanji in 10 min, 0 of 50", k.title)
         assertEquals(listOf(Button("+10", "plus", 10)), k.buttons)
+    }
+
+    @Test fun trackersAskOnlyWhatIsNotWrittenYet() {
+        fun say(t: Tracker, amount: Long, target: Long = 0) = decide(r(ReminderKind.TRACKER, t.key), ItemState.Tracked(t, amount, target, 250, false), d18, quiet = false)
+        val w = say(Tracker.WATER, 1100, 2500)!!
+        assertEquals("Water, 1.1 L of 2.5 L", w.title); assertEquals(listOf(Button("+250 ml", "drink", 250)), w.buttons); assertEquals(CH_TRACKERS, w.channel)
+        assertNull(say(Tracker.WATER, 2500, 2500)); assertEquals("Reading, 5 of 20 pages", say(Tracker.READING, 5, 20)!!.title); assertNull(say(Tracker.READING, 20, 20))
+        listOf(Tracker.SLEEP, Tracker.FOOD, Tracker.MONEY).forEach { t -> assertEquals(emptyList(), say(t, 0, 2200)!!.buttons); assertNull(say(t, 1, 2200)) }
+        assertNull(decide(r(ReminderKind.TRACKER, "water"), ItemState.Gone, d18, quiet = false))
     }
 
     @Test fun doneOrGoneShowsNothing() {

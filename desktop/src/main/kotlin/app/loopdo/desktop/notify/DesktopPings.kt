@@ -63,7 +63,7 @@ class DesktopPings(
 
     // Launched, not awaited (like the phone's redrawWidget): a button's tick redraws from inside the scheduler's lock,
     // and replan takes that lock too, so awaiting it here would freeze every ping on the laptop.
-    private val commands = WidgetCommands(g.actions, readyOn = { today() }, redraw = { g.scope.launch { refresh() } })
+    private val commands = WidgetCommands(g.actions, readyOn = { today() }, water = g.lifeActions, redraw = { g.scope.launch { refresh() } })
     private val alarms: TimerAlarms = TimerAlarms(g.scope, elapsedNow = { g.clocks.elapsedRealtimeMs() }, onOverdue = { refresh() }) { key ->
         if (key == REPLAN) refresh() else if (enabled) scheduler.fire(key)
     }
@@ -149,6 +149,7 @@ class DesktopPings(
         fun <T> Flow<T>.replanOnEach() = g.scope.launch { runCatching { collect { refresh() } }.onFailure { logW("loopdo_pings", "a replan trigger stopped", it) } }
         merge(
             g.todayData.rows().map { },
+            app.loopdo.client.life.LifeData(g.sync.db).written(),
             g.sync.db.watch("SELECT settings FROM profiles") { it.getString(0).orEmpty() }.map { },
         ).debounce(500).replanOnEach()
         g.auth.session.drop(1).replanOnEach()
@@ -184,7 +185,11 @@ class DesktopPings(
                 // Ours only: the action carries its reminder key; a KDE id we don't know is another app's.
                 val key = notifier.keyFor(e.kdeId)
                 when {
-                    e.action == "default" -> if (key != null) onOpen()
+                    e.action == "default" -> if (key != null) {
+                        // A tracker's reminder opens its own page.
+                        parseKey(key)?.takeIf { it.kind == app.loopdo.shared.remind.ReminderKind.TRACKER }?.let { g.openTracker.value = app.loopdo.shared.life.Tracker.of(it.itemId) }
+                        onOpen()
+                    }
                     e.action == "inline-reply" -> Unit
                     else -> {
                         val p = e.action.split("|")

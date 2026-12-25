@@ -1,5 +1,9 @@
 package app.loopdo.android.widget
 
+import app.loopdo.shared.life.Tracker
+import app.loopdo.client.life.TrackerPrefs
+import app.loopdo.client.life.Drink
+import app.loopdo.client.life.LifeRows
 import app.loopdo.android.today.TodayFixture
 import app.loopdo.android.today.TodayFixture.d
 import app.loopdo.client.notify.TapKind
@@ -32,7 +36,7 @@ class WidgetModelTest {
         assertEquals("5 of 8", row("water").right)
         assertEquals("18:00", row("gym").right)
         assertEquals(app.loopdo.screens.days(today.habits.first { it.id == "med" }.streak), row("med").right)
-        assertEquals("Late 1 day", row("rent").right)
+        assertEquals("since Fri", row("rent").right)
         assertEquals("", row("call").right)
     }
 
@@ -86,6 +90,41 @@ class WidgetModelTest {
         assertEquals(WidgetSaid("meditate not done", tap(TapKind.TICK, "med", false)), undo("med"))
         assertEquals(WidgetSaid("pay rent done", tap(TapKind.TASK, "rent", true)), undo("rent"))
         assertNull(saidFor(tap(TapKind.SET, "water", false, 5), row("water")))
+    }
+
+    private val life = LifeRows(drinks = listOf(Drink("a", d(14), TodayFixture.now, 750), Drink("b", d(14), TodayFixture.now, 350), Drink("c", d(13), TodayFixture.now, 2000)))
+    private fun withWater(l: LifeRows = life) = widgetModel(today, TodayFixture.dayEndAt, l)
+
+    /** Water stands first with one key, and is never part of what the strip counts. */
+    @Test
+    fun waterHasItsOwnRow() {
+        val w = withWater().water!!
+        assertEquals("1.1 L of 2.5 L", w.right); assertEquals("+250", w.plusText); assertNull(w.check)
+        assertEquals(tap(TapKind.DRINK, "water", false, 250), w.plus)
+        assertEquals(m.done to m.rows.size, withWater().let { it.done to it.rows.size })
+        assertNotEquals(rowKey(true, "water"), rowKey(false, "water")); assertEquals(Opens.TRACKER, w.opens)
+        assertNull(m.water); assertNull(withWater(life.copy(prefs = TrackerPrefs(off = setOf(Tracker.WATER)))).water)
+        val oz = withWater(life.copy(prefs = TrackerPrefs(ounces = true))).water!!
+        assertEquals("+8" to "37 fl oz of 85 fl oz", oz.plusText to oz.right)
+    }
+
+    /** The undo names the one drink that the tap made. */
+    @Test
+    fun aDrinkSaysHowFarAndCanBeTakenBack() {
+        val drink = tap(TapKind.DRINK, "6f1d6c1a-1111-4c55-9d8e-3f0a1b2c3d4e", false, 250)
+        assertEquals(WidgetSaid("250 ml in, 1.15 L to go", drink.copy(kind = TapKind.UNDRINK, done = true, step = 1)), saidFor(drink, withWater().water!!))
+        val full = withWater(life.copy(drinks = listOf(Drink("a", d(14), TodayFixture.now, 2400)))).water!!
+        assertEquals("That's your 2.5 L. Nice", saidFor(drink, full)!!.text)
+    }
+
+    /** The strip lights each finished thing in its own colour, tasks in green. */
+    @Test
+    fun theStripHasTheColoursOfWhatIsDone() {
+        val colored = today.copy(habits = today.habits.map { if (it.id == "jp") it.copy(color = "lime") else it.copy(color = "pink") })
+        assertEquals(listOf("pink", "lime", "green", null, null, null, null), pieceColors(widgetModel(colored, TodayFixture.dayEndAt).rows))
+        val many = List(48) { m.rows[2].copy(color = if (it < 24) "blue" else "teal") }
+        assertEquals(List(12) { "blue" } + List(12) { "teal" }, pieceColors(many))
+        assertEquals(emptyList(), pieceColors(emptyList()))
     }
 
     @Test

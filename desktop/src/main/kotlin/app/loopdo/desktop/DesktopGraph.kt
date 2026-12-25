@@ -169,6 +169,9 @@ class DesktopGraph(val dataDir: File) {
 
     val lifeActions = app.loopdo.client.life.LifeActions(sync.db, trustedClock, dateAt = { t -> dateResolver(todayData.versionsNow())(t) }, userId = userId)
     /** What you track, and the goals it feeds. */
+    /** The page a tracker's reminder asks for; the window goes there and clears it. */
+    val openTracker = kotlinx.coroutines.flow.MutableStateFlow<app.loopdo.shared.life.Tracker?>(null)
+
     fun lifeViewModel() = app.loopdo.client.life.LifeViewModel(todayData.rows(), app.loopdo.client.life.LifeData(sync.db).rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() }) { trustedClock.now().instant }
 
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
