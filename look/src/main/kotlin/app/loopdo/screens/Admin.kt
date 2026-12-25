@@ -51,13 +51,13 @@ fun AdminBlock(a: AdminUi, act: AdminActions) = Column(Modifier.fillMaxWidth()) 
     var inviting by rememberSaveable { mutableStateOf(false) }
     val signups = a.signups; val health = a.health; val accounts = a.accounts
     Label("Admin", "only you see this")
-    if (a.failed && accounts == null) return@Column Line("No answer from the server", first = true) { Key("Try again", onClick = act.again) }
-    if (accounts == null) return@Column Note("Asking the server", Modifier.padding(vertical = 14.dp))
-    Line("New sign-ups", first = true, note = if (signups == true) "anyone can join" else "only invited people") { signups?.let { Switch(it, "New sign-ups", onChange = act.signups) } }
+    if (a.failed) Line(if (signups == null && accounts == null) "No answer from the server" else "The server answered only in part", first = true) { Key("Try again", onClick = act.again) }
+    if (signups == null && accounts == null) return@Column if (a.failed) Unit else Note("Asking the server", Modifier.padding(vertical = 14.dp))
+    signups?.let { on -> Line("New sign-ups", first = !a.failed, note = if (on) "anyone can join" else "only invited people") { Switch(on, "New sign-ups", onChange = act.signups) } }
     Line("Invite one person") { Key("Invite", say = "Invite one person by email") { inviting = true } }
     a.invites.orEmpty().forEach { i -> Person(i.email, "invited, not here yet") { RoundKey(Icons.x, "Take back the invite for ${i.email}", flat = true) { act.uninvite(i.email) } } }
-    Label("Accounts", "${accounts.size}")
-    accounts.forEachIndexed { i, x -> Person(x.email, synced(x, health?.serverTime), first = i == 0) { if (x.admin) Txt("Admin", style = type.meta) } }
+    accounts?.let { Label("Accounts", "${it.size}") }
+    accounts?.forEachIndexed { i, x -> Person(x.email, synced(x, health?.serverTime), first = i == 0) { if (x.admin) Txt("Admin", style = type.meta) } }
     health?.let { h ->
         val (words, late) = backupLine(h)
         Label("Server"); Line("Working", first = true) { Txt(words, style = type.meta, color = if (late) Look.amber else Look.green) }

@@ -180,28 +180,30 @@ class LifeActions(
     /** Pages read on [date]; the last page finishes the book on that day. */
     suspend fun read(readId: String, pages: Int, finishes: Boolean, date: LocalDate? = null): Undo {
         require(pages in 1..20_000) { "how many pages?" }
-        val on = loggable(date).toString(); val id = UUID.randomUUID().toString()
+        val on = loggable(date).toString(); val id = UUID.randomUUID().toString(); var started = ""
         write { tx ->
             tx.put("reading_logs", id, "read_id" to readId, "loopdo_date" to on, "logged_at" to stamp(), "pages" to pages)
-            if (finishes) tx.finish(readId, on)
+            if (finishes) started = tx.finish(readId, on)
         }
         return { write { tx ->
             tx.set("reading_logs", id, "deleted_at" to stamp())
-            if (finishes) tx.set("book_reads", readId, "finished_on" to null)
+            if (finishes) tx.set("book_reads", readId, "finished_on" to null, "started_on" to started)
         } }
     }
     suspend fun removePages(id: String) = remove("reading_logs", id)
 
     /** "Finished it": closes the book today. Pages that were never written down stay unwritten. */
     suspend fun finish(readId: String): Undo {
-        val on = today().toString()
-        write { it.finish(readId, on) }
-        return { write { it.set("book_reads", readId, "finished_on" to null) } }
+        val on = today().toString(); var started = ""
+        write { started = it.finish(readId, on) }
+        return { write { it.set("book_reads", readId, "finished_on" to null, "started_on" to started) } }
     }
-    private fun PowerSyncTransaction.finish(readId: String, on: String) {
+    /** Returns the day it was started, for the undo. */
+    private fun PowerSyncTransaction.finish(readId: String, on: String): String {
         val started = getOptional("SELECT started_on FROM book_reads WHERE id = ?", listOf(readId)) { it.getString(0)!!.take(10) } ?: throw IllegalStateException("that book is gone already.")
         if (on < started) set("book_reads", readId, "started_on" to on) // filled in for a day before it was opened here
         set("book_reads", readId, "finished_on" to on)
+        return started
     }
 
     // --- money ---------------------------------------------------------------------
@@ -247,7 +249,12 @@ class LifeActions(
         return id.toString()
     }
     private fun checkTitle(t: String) { require(t.isNotBlank()) { "what do you want to reach?" }; require(t.trim().length <= 120) { "that name is too long." } }
-    suspend fun editGoal(id: String, title: String, end: LocalDate?): Undo { checkTitle(title); return change("goals", id, "title" to title.trim(), "end_date" to end?.toString()) }
+    suspend fun editGoal(id: String, title: String, end: LocalDate?): Undo {
+        checkTitle(title)
+        val passed = db.getOptional("SELECT passed_on FROM goals WHERE id = ?", listOf(id)) { listOf(it.getString(0)) }?.first()?.let { LocalDate.parse(it.take(10)) }
+        require(passed == null || end == null || end <= passed) { "you passed it already, so its date can't be later than that day." }
+        return change("goals", id, "title" to title.trim(), "end_date" to end?.toString())
+    }
 
     /** Moves end dates (a missed goal and the ones after it). */
     suspend fun moveDates(dates: Map<UUID, LocalDate>): Undo {

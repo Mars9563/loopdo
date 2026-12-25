@@ -10,6 +10,7 @@ import app.loopdo.shared.life.Tracker
 import com.powersync.DatabaseDriverFactory
 import com.powersync.PowerSyncDatabase
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.time.Instant
@@ -79,6 +80,27 @@ class LifeActionsTest {
         assertFailsWith<IllegalStateException> { act.startBook(b) }
         act.finish(r.id); now = now.plusSeconds(86_400); act.startBook(b)
         assertEquals(listOf(today, null), rows().readings.map { it.finished }); assertTrue(rows().pages.isEmpty())
+    }
+
+    @Test fun undoingAFinishAlsoBringsBackTheDayItWasStarted() = runBlocking {
+        act.addBook("Kokoro", null, 100, "navy", startNow = true); val r = rows().readings.single()
+        val undo = act.read(r.id, 100, finishes = true, date = today.minusDays(10)); assertEquals(today.minusDays(10), rows().readings.single().started)
+        undo(); assertEquals(r, rows().readings.single())
+    }
+
+    @Test fun aPassedGoalKeepsADateTheServerAccepts() = runBlocking {
+        val g = act.createGoal(GoalDraft("Ship it", end = today)); act.pass(g)
+        assertFailsWith<IllegalArgumentException> { act.editGoal(g, "Ship it", today.plusDays(6)) }
+        act.editGoal(g, "Shipped", today); assertEquals("Shipped", rows().goals.single().title)
+    }
+
+    /** The reminders are planned again on each of these, also when a drink is only taken back. */
+    @Test fun everyChangeToWhatIsWrittenIsSeen() = runBlocking {
+        val seen = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val job = launch(kotlinx.coroutines.Dispatchers.Default) { LifeData(db).written().collect { seen.send(it) } }
+        suspend fun next(what: String) = kotlinx.coroutines.withTimeoutOrNull(5_000) { seen.receive() } ?: error("not seen: $what")
+        next("the start"); val undo = act.drink(250); next("a drink"); kotlinx.coroutines.delay(300); seen.tryReceive()
+        undo(); next("its undo"); job.cancel()
     }
 
     @Test fun moneyKeepsOldSpendsUnderARemovedCategory() = runBlocking {

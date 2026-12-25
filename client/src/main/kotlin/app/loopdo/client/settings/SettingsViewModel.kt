@@ -99,14 +99,16 @@ class SettingsViewModel(
     /** The admin switch needs the server (app_config isn't synced): asked when the screen opens. */
     fun refreshAdmin() = viewModelScope.launch {
         if (latestProfile.value?.isAdmin != true) return@launch
-        try {
-            coroutineScope {
-                val s = async { account.signups() }; val i = async { account.invites() }; val a = async { account.accounts() }; val h = async { account.health() }
-                admin.value = AdminUi(s.await(), i.await(), a.await(), h.await())
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            app.loopdo.client.log.logW("loopdo_settings", "admin: ${e.javaClass.simpleName}: ${e.message}")
-            admin.value = admin.value.copy(failed = true)
+        // Each part on its own: one that fails must not hide the others.
+        suspend fun <T> ask(what: String, get: suspend () -> T): T? = try { get() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            app.loopdo.client.log.logW("loopdo_settings", "admin $what: ${e.javaClass.simpleName}: ${e.message}"); null
+        }
+        coroutineScope {
+            val s = async { ask("sign-ups") { account.signups() } }; val i = async { ask("invites") { account.invites() } }
+            val a = async { ask("accounts") { account.accounts() } }; val h = async { ask("health") { account.health() } }
+            val now = AdminUi(s.await(), i.await(), a.await(), h.await()); val was = admin.value
+            admin.value = AdminUi(now.signups ?: was.signups, now.invites ?: was.invites, now.accounts ?: was.accounts, now.health ?: was.health,
+                failed = now.signups == null || now.invites == null || now.accounts == null || now.health == null)
         }
     }
 

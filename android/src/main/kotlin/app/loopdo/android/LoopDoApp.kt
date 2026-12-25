@@ -162,7 +162,11 @@ class AppGraph(context: android.content.Context) {
         scope.launch { runCatching { reminders.replan() }.onFailure { android.util.Log.w("loopdo_remind", "replan failed", it) } }
     }
 
-    init {
+    /**
+     * The jobs that run for the app's lifetime. Never from `init`: they run on other threads, and could ask for
+     * something declared further down before it is there (that once stopped every redraw and new reminder plan).
+     */
+    fun start() {
         // A change (sync, the app), sign-in/out or a refused account switch reaches the widget. Signing out keeps the
         // local rows, so the database alone would never say so.
         @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -334,5 +338,6 @@ class LoopDoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        graph.start()
     }
 }
