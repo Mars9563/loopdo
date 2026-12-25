@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OverviewTest {
     private val today = LocalDate.of(2026, 11, 18)
@@ -18,23 +19,23 @@ class OverviewTest {
     private fun input(habits: List<StatHabit>, logs: Map<String, List<HabitLog>> = emptyMap(), active: Set<LocalDate> = emptySet()) =
         WeekInput(habits, logs, emptyList(), active)
 
-    @Test fun pixelsMoodAndBlank() {
-        val p = yearPixels(2026, PixelMode.MOOD, mapOf(LocalDate.of(2026, 3, 5) to 4, ago(0) to 2), input(emptyList()), today)
-        assertEquals(4, p[2][4])
-        assertEquals(2, p[10][17])
-        assertEquals(0, p[0][0])
-        assertEquals(0, p[1][30]) // feb 31 doesn't exist
-    }
-
-    @Test fun pixelsPerfectAndActive() {
+    @Test fun yearHasOnePlaceForEveryDay() {
         val h = habit("a", from = LocalDate.of(2026, 11, 1))
         val logs = mapOf("a" to listOf(HabitLog(LocalDate.of(2026, 11, 2), 1)))
-        val active = setOf(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 3))
-        val p = yearPixels(2026, PixelMode.PERFECT, emptyMap(), input(listOf(h), logs, active), today)
-        assertEquals(2, p[10][1]) // 2 nov: perfect
-        assertEquals(1, p[10][2]) // 3 nov: active, not perfect
-        assertEquals(0, p[10][3]) // 4 nov: neither
-        assertEquals(0, p[11][0]) // the future
+        val y = yearDays(2026, mapOf(LocalDate.of(2026, 3, 5) to 4), input(listOf(h, habit("b", from = LocalDate.of(2026, 11, 3))), logs), today)
+        fun at(m: Int, d: Int) = y[LocalDate.of(2026, m, d).dayOfYear - 1]
+        assertEquals(365, y.size)
+        assertEquals(4, at(3, 5)!!.mood)
+        assertEquals(0f, at(3, 5)!!.part) // nothing was due yet
+        assertTrue(!at(3, 5)!!.perfect)
+        assertTrue(at(11, 2)!!.perfect)
+        assertEquals(setOf("a"), at(11, 2)!!.done)
+        assertEquals(2, at(11, 3)!!.due)
+        assertTrue(!at(11, 3)!!.perfect)
+        assertEquals(today, y.last { it != null }!!.date)
+        assertNull(at(12, 1))
+        assertEquals(366, yearDays(2028, emptyMap(), input(emptyList()), today).size)
+        assertTrue(yearDays(2028, emptyMap(), input(emptyList()), today).all { it == null })
     }
 
     @Test fun moodVsHabitsHiddenUnder30Days() {
@@ -64,8 +65,8 @@ class OverviewTest {
         val h = habit("kanji", from = ago(59), order = 1)
         val logs = mapOf("kanji" to (1..59).filter { it <= 30 || it % 2 == 0 }.map { HabitLog(ago(it), 1) }) // 30 straight, then every other day
         val last30 = completion(input(listOf(h), logs), today, last30 = true)
-        assertEquals(listOf(Completion("kanji", 100)), last30) // today is still open: not counted
+        assertEquals(listOf(Completion("kanji", 100, "kanji")), last30) // today is still open: not counted
         val all = completion(input(listOf(h), logs), today, last30 = false)
-        assertEquals(listOf(Completion("kanji", 75)), all) // 44 of 59
+        assertEquals(listOf(Completion("kanji", 75, "kanji")), all) // 44 of 59
     }
 }

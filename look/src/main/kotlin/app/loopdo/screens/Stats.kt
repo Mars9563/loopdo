@@ -1,5 +1,18 @@
 package app.loopdo.screens
 
+import app.loopdo.look.Legend
+import androidx.compose.ui.graphics.Color
+import app.loopdo.look.mix
+import app.loopdo.look.YearWave
+import app.loopdo.look.YearDial
+import app.loopdo.look.YearBar
+import app.loopdo.look.MoodLegend
+import app.loopdo.look.MOOD_LIGHT
+import app.loopdo.look.Keys
+import app.loopdo.look.Hue
+import app.loopdo.look.Chip
+import app.loopdo.client.stats.YearShow
+import app.loopdo.client.stats.DayBar
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,14 +51,12 @@ import app.loopdo.look.Actions
 import app.loopdo.look.Balance
 import app.loopdo.look.Fact
 import app.loopdo.look.FocusLamp
-import app.loopdo.look.Glass
 import app.loopdo.look.Icons
 import app.loopdo.look.Key
 import app.loopdo.look.Kind
 import app.loopdo.look.Label
 import app.loopdo.look.Lamp
 import app.loopdo.look.LampDot
-import app.loopdo.look.Legend
 import app.loopdo.look.Look
 import app.loopdo.look.Meter
 import app.loopdo.look.Note
@@ -54,16 +65,13 @@ import app.loopdo.look.Sheet
 import app.loopdo.look.SheetTitle
 import app.loopdo.look.Stepper
 import app.loopdo.look.Txt
-import app.loopdo.look.YearDots
 import app.loopdo.look.groove
 import app.loopdo.look.type
 import app.loopdo.shared.stats.Cell
 import app.loopdo.shared.stats.FocusKind
 import app.loopdo.shared.stats.HabitWeek
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.WeekReview
 import java.time.LocalDate
-import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
 
@@ -76,21 +84,31 @@ fun lamp(c: Cell, unproven: Boolean = false): Lamp = when (c) {
     Cell.FUTURE -> Lamp.NONE
 }
 
-/** The whole year behind glass, a dot a day. */
+private fun YearShow.light(b: DayBar) = if (key != null) (if (b.lit) Hue.of(color).from else Color(0xFF3A3E4B)) else MOOD_LIGHT[b.mood]
+private fun YearShow.lines() = bars.map { b -> b?.let { YearBar(it.part, light(it), it.perfect, it.head, it.sub) } }
+
+/** Between two mood lights: 2.5 lies halfway between Low and Okay. */
+private fun moodLight(t: Float): Color { val i = t.toInt().coerceIn(1, 4); return MOOD_LIGHT[i].mix(MOOD_LIGHT[i + 1], t - i) }
+
+/** The year as a dial (phone), whose year it is, and what the colours mean. */
 @Composable
-fun YearGlass(s: StatsUi, modifier: Modifier = Modifier, dot: Dp? = null) {
-    val mood = s.mode == PixelMode.MOOD
-    val filled = s.pixels.sumOf { row -> row.count { it > 0 } }
-    Glass(modifier.fillMaxWidth()) {
-        YearDots(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), if (mood) Look.blue else Look.green, dot, "${s.year}, " + if (mood) "${days(filled)} with a mood" else "${days(filled)} active or perfect") { m, d ->
-            val v = s.pixels[m - 1][d - 1]
-            if (d > YearMonth.of(s.year, m).lengthOfMonth()) null else if (v == 0) 0f else if (mood) .14f + v * .17f else if (v == 2) 1f else .3f
-        }
-    }
+fun YearRound(s: StatsUi, show: (String?) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    YearDial(s.year, remember(s.show) { s.show.lines() }, s.show.head, s.show.sub)
+    YearChips(s.show, show, Modifier.padding(top = 12.dp)); if (s.show.key == null) MoodLegend()
+}
+
+/** The same year from left to right (laptop). */
+@Composable
+fun YearLong(s: StatsUi, show: (String?) -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+    val y = s.show
+    val wave = remember(y) { y.wave.map { it.part to if (y.key == null) moodLight(it.mood) else Hue.of(y.color).from } }
+    YearWave(s.year, remember(y) { y.lines() }, wave, y.head, y.sub)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) { YearChips(y, show, Modifier.weight(1f)); if (y.key == null) MoodLegend(Modifier.padding(bottom = 12.dp)) }
 }
 
 @Composable
-fun YearNote(mode: PixelMode, modifier: Modifier = Modifier) = Note(if (mode == PixelMode.MOOD) "Brighter is a better mood. Dark means nothing written." else "Bright is a perfect day, dim an active one.", modifier)
+private fun YearChips(y: YearShow, show: (String?) -> Unit, modifier: Modifier = Modifier) =
+    Keys(modifier) { y.chips.forEach { c -> Chip(c.label, c.color?.let(Hue::of), c.key == y.key) { show(c.key) } } }
 
 /** "9 of 12, 75%", and how that compares with the week before. */
 @Composable
@@ -121,7 +139,7 @@ fun MoodAndHabits(s: StatsUi) = Column(Modifier.fillMaxWidth()) {
 @Composable
 fun Completions(s: StatsUi) = Column(Modifier.fillMaxWidth()) {
     if (s.completion.isEmpty()) Note("No habits yet.")
-    s.completion.forEach { Meter(it.title, it.percent) }
+    s.completion.forEach { Meter(it.title, it.percent, Hue.of(s.colors[it.id])) }
 }
 
 private val DAY = 21.dp
@@ -129,23 +147,23 @@ private val COUNT = 40.dp
 
 /** The week's habits as lamps, Monday first; [focus] marks what was promised. */
 @Composable
-fun WeekGrid(w: WeekReview, focus: Set<String>, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+fun WeekGrid(w: WeekReview, focus: Set<String>, colors: Map<String, String>, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
     if (w.habits.isEmpty()) return@Column Note("No habits were due this week.")
     Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
         Spacer(Modifier.weight(1f))
         "MTWTFSS".forEach { Txt(it.toString(), Modifier.width(DAY), type.tiny, align = TextAlign.Center) }
         Spacer(Modifier.width(COUNT))
     }
-    w.habits.forEach { h -> HabitRow(h, w.start, h.id in focus) }
+    w.habits.forEach { h -> HabitRow(h, w.start, h.id in focus, Hue.of(colors[h.id])) }
     Legend(Lamp.DONE, Lamp.MISSED, Lamp.FROZEN, Lamp.NOT_DUE, Lamp.ASK)
 }
 
 @Composable
-private fun HabitRow(h: HabitWeek, start: LocalDate, focus: Boolean) = Row(
+private fun HabitRow(h: HabitWeek, start: LocalDate, focus: Boolean, hue: Hue) = Row(
     Modifier.fillMaxWidth().heightIn(min = 34.dp).clearAndSetSemantics { contentDescription = "${h.title}, ${h.done} of ${h.due} done" + if (focus) ", your focus" else "" }, verticalAlignment = Alignment.CenterVertically,
 ) {
     Row(Modifier.weight(1f).padding(end = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (focus) FocusLamp(); Txt(h.title, style = type.small, maxLines = 2) }
-    h.cells.forEachIndexed { i, c -> Box(Modifier.width(DAY), Alignment.Center) { LampDot(lamp(c, start.plusDays(i.toLong()) in h.unverified)) } }
+    h.cells.forEachIndexed { i, c -> Box(Modifier.width(DAY), Alignment.Center) { LampDot(lamp(c, start.plusDays(i.toLong()) in h.unverified), hue = hue) } }
     Txt("${h.done}/${h.due}", Modifier.width(COUNT), type.small, if (h.done < h.due) Look.hot else Look.ink, TextAlign.End, 1)
 }
 
@@ -157,7 +175,7 @@ fun HowItWent(r: ReviewUi) = Column(Modifier.fillMaxWidth()) {
     if (w.total == 0) Note("Nothing was due this week.", Modifier.padding(bottom = 8.dp)) else DoneFact(w)
     Fact("Days", "${w.perfectDays} perfect, ${w.activeDays} of 7 active")
     Fact("Tasks", if (w.late.isEmpty()) "${w.tasksDone} done" else "${w.tasksDone} done, ${w.late.size} late", color = if (w.late.isEmpty()) Look.ink else Look.hot)
-    WeekGrid(w, r.focusIds, Modifier.padding(top = 14.dp))
+    WeekGrid(w, r.focusIds, r.colors, Modifier.padding(top = 14.dp))
     if (w.late.isNotEmpty()) Note("Late: " + w.late.joinToString("; ") { "${it.title}, ${days(it.daysLate)}" } + ".", Modifier.padding(top = 13.dp))
 }
 

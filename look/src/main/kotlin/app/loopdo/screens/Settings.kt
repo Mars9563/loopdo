@@ -106,13 +106,6 @@ fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Unit) {
     }
 }
 
-/** Only the admin sees this: whether new people can make an account. [state] = the client's words for it. */
-@Composable
-fun AdminRow(state: String, onChange: (Boolean) -> Unit) {
-    Label("Admin", "only you see this")
-    Line("New sign-ups", first = true) { if (state == "[…]") Txt("Asking the server", style = type.meta) else Switch(state == "[open]", "New sign-ups", onChange = onChange) }
-}
-
 /** One time zone to pick. */
 @Composable
 fun ZoneRow(id: String, first: Boolean, onPick: () -> Unit) = Txt(

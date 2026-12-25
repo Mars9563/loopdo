@@ -289,7 +289,7 @@ class AppGraph(context: android.content.Context) {
     val exportData by lazy { app.loopdo.client.settings.ExportData(sync.db) { id, path -> photoCache.file(id, path) } }
 
     fun statsViewModel() = app.loopdo.client.stats.StatsViewModel(
-        app.loopdo.client.stats.StatsData(sync.db).rows(), focusActions, now = { trustedClock.now().instant },
+        app.loopdo.client.stats.StatsData(sync.db).rows(), app.loopdo.client.life.LifeData(sync.db).rows(), focusActions, now = { trustedClock.now().instant },
     ) { today ->
         app.loopdo.client.stats.sundayToSilence(today)?.let { reviewOpened.edit().putBoolean("reviewed:$it", true).apply() }
         scope.launch { runCatching { reminders.replan() } }

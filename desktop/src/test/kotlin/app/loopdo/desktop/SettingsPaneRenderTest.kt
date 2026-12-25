@@ -27,9 +27,11 @@ class SettingsPaneRenderTest {
         }
         selfCheck(out) {
             Shell(Place.SETTINGS, {}, Saved("All saved", "just now")) {
-                SettingsPane(ui, LaptopSettings(pingsOn = true, autostartOn = true, pinOn = true, email = "you@example.com"), act)
+                SettingsPane(ui, LaptopSettings(pingsOn = true, autostartOn = true, pinOn = true, email = "you@example.com"), act, NoAdmin)
             }
         }
         assertTrue(out.length() > 10_000)
     }
 }
+
+internal val NoAdmin = app.loopdo.screens.AdminActions({}, {}, {}, {})

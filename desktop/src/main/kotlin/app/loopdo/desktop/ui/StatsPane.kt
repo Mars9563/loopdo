@@ -1,5 +1,6 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.screens.YearLong
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,14 +40,12 @@ import app.loopdo.screens.LastWeekSaid
 import app.loopdo.screens.MoodAndHabits
 import app.loopdo.screens.NextWeek
 import app.loopdo.screens.WeekSummary
-import app.loopdo.screens.YearGlass
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.isoWeek
 import java.util.Locale
 
 /** What the stats screen asks for (the shared StatsViewModel). */
 interface StatsActions {
-    fun setMode(m: PixelMode)
+    fun show(what: String?)
     fun shiftYear(by: Int)
     fun setLast30(on: Boolean)
     fun openReview()
@@ -63,14 +62,12 @@ interface ReviewActions {
 /** The year across the top; this week, what you promised and what goes with your mood, and how often things are done. */
 @Composable
 fun StatsPane(s: StatsUi, thisWeek: ReviewUi?, act: StatsActions) = Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
-    val mood = s.mode == PixelMode.MOOD
-    PageTop("Stats", if (mood) "Brighter is a better mood" else "Bright is a perfect day, dim an active one") {
-        Selector(listOf(PixelMode.MOOD to "Mood", PixelMode.PERFECT to "Perfect days"), s.mode, Modifier.width(300.dp), act::setMode)
+    PageTop("Stats") {
         RoundKey(Icons.back, "${s.year - 1}") { act.shiftYear(-1) }
         Txt("${s.year}", style = type.key)
         RoundKey(Icons.fwd, "${s.year + 1}", enabled = s.year < s.today.year) { act.shiftYear(1) }
     }
-    Box(Modifier.fillMaxWidth().plate().padding(19.dp, 16.dp)) { YearGlass(s, dot = 11.dp) }
+    YearLong(s, act::show, Modifier.plate().padding(19.dp, 16.dp))
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(2.dp)) {
         Pocket(1f) {
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -79,9 +76,9 @@ fun StatsPane(s: StatsUi, thisWeek: ReviewUi?, act: StatsActions) = Column(Modif
             }
             WeekSummary(s.week)
             Label("${s.year} so far")
-            val cells = s.pixels.flatMap { it.toList() }.filter { it > 0 }
-            if (mood) { Fact("Days with a mood", "${cells.size}", first = true); Fact("Average mood", if (cells.isEmpty()) "None yet" else "%.1f of 5".format(Locale.ENGLISH, cells.average())) }
-            else { Fact("Perfect days", "${cells.count { it == 2 }}", first = true); Fact("Active days", "${cells.size}") }
+            Fact("Days with a mood", "${s.show.moodDays}", first = true)
+            Fact("Average mood", s.show.averageMood?.let { "%.1f of 5".format(Locale.ENGLISH, it) } ?: "None yet")
+            Fact("Perfect days", "${s.show.perfectDays}")
         }
         Pocket(1f) {
             if (thisWeek != null) LastWeekSaid(thisWeek, first = true)

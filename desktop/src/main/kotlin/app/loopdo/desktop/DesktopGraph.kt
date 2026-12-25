@@ -154,7 +154,7 @@ class DesktopGraph(val dataDir: File) {
     /** Set by the pings (D6): the review was just opened, so its Sunday ping can go away. */
     @Volatile var onReviewOpened: () -> Unit = {}
 
-    fun statsViewModel() = app.loopdo.client.stats.StatsViewModel(app.loopdo.client.stats.StatsData(sync.db).rows(), focusActions, now = { trustedClock.now().instant }) { today ->
+    fun statsViewModel() = app.loopdo.client.stats.StatsViewModel(app.loopdo.client.stats.StatsData(sync.db).rows(), app.loopdo.client.life.LifeData(sync.db).rows(), focusActions, now = { trustedClock.now().instant }) { today ->
         app.loopdo.client.stats.sundayToSilence(today)?.let { reminderKeys.putLong("reviewed:$it", 1L); onReviewOpened() }
     }
 

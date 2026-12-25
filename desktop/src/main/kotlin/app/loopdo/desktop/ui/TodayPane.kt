@@ -1,5 +1,6 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.screens.DayGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +32,6 @@ import app.loopdo.client.today.TodayModel
 import app.loopdo.client.today.TodayUi
 import app.loopdo.client.today.countdown
 import app.loopdo.client.today.short
-import app.loopdo.look.DayDots
 import app.loopdo.look.Glass
 import app.loopdo.look.Icons
 import app.loopdo.look.Key
@@ -42,7 +42,6 @@ import app.loopdo.look.MoodKeys
 import app.loopdo.look.More
 import app.loopdo.look.Note
 import app.loopdo.look.PadGrid
-import app.loopdo.look.Swell
 import app.loopdo.look.Txt
 import app.loopdo.look.plate
 import app.loopdo.look.type
@@ -100,10 +99,11 @@ fun TodayPane(
 @Composable
 private fun Display(m: TodayModel, line: DayLine?) = Glass(Modifier.fillMaxSize()) {
     val left = m.endsIn.countdown() + " left"
+    var read by remember { mutableStateOf<String?>(null) }
     Row(Modifier.fillMaxSize().padding(start = 26.dp, end = 22.dp), Arrangement.spacedBy(22.dp), Alignment.CenterVertically) {
         Column(Modifier.width(326.dp)) {
             Txt(m.date.short(), Modifier.semantics { heading() }, type.date.copy(fontSize = type.date.fontSize * 1.42f, lineHeight = type.date.lineHeight * 1.36f), maxLines = 1)
-            Txt(left, style = type.body, color = Look.say)
+            Txt(read ?: left, style = type.body, color = Look.say, maxLines = 1)
             Row(Modifier.padding(top = 11.dp), Arrangement.spacedBy(26.dp)) {
                 val s = m.streaks
                 listOf("Journal" to s.journal, "Perfect" to s.perfect, "Active" to s.active, "Freezes" to s.freezes).forEach { (name, n) ->
@@ -113,7 +113,7 @@ private fun Display(m: TodayModel, line: DayLine?) = Glass(Modifier.fillMaxSize(
                 }
             }
         }
-        DayDots(line?.marks.orEmpty().map { Swell(it.at, it.strength) }, line?.now ?: 0f, Modifier.weight(1f), height = 112.dp, words = "Your day so far: ${count(line?.marks?.size ?: 0, "thing")} done, $left")
+        DayGraph(line, left, Modifier.weight(1f), 112.dp) { read = it }
     }
 }
 

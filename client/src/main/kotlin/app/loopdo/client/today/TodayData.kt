@@ -1,5 +1,11 @@
 package app.loopdo.client.today
 
+import app.loopdo.client.life.TrackerPrefs
+import app.loopdo.client.life.cash
+import app.loopdo.client.life.num
+import app.loopdo.client.life.trackerPrefs
+import app.loopdo.client.life.water
+import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.day.DaySettings
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.habit.HabitKind
@@ -79,14 +85,46 @@ class TodayData(private val db: PowerSyncDatabase) {
 
     private val journalDaysSql = JOURNAL_DAYS_SQL
 
-    /** What was done on [date] and when, for the dot display (a habit counts once, at its latest tap). */
-    fun actionsOn(date: LocalDate): Flow<List<DayAction>> = db.watch(
-        """SELECT 'HABIT', completed_at FROM habit_logs WHERE count > 0 AND completed_at IS NOT NULL AND loopdo_date = ?
-           UNION ALL SELECT 'TASK', completed_at FROM tasks WHERE completed_at IS NOT NULL AND completed_on = ?
-           UNION ALL SELECT 'JOURNAL', stamped_at FROM journal_lines WHERE deleted_at IS NULL AND stamped_at IS NOT NULL
-             AND entry_id IN (SELECT id FROM journal_entries WHERE loopdo_date = ?)""",
-        List(3) { date.toString() },
-    ) { DayAction(parseInstant(it.str(1)!!), DayAction.Kind.valueOf(it.str(0)!!)) }
+    /**
+     * What was done on [date] and in the four weeks before it (the display's gray), with the words the display says when
+     * touched. A habit counts once, at its latest tap. Trackers that are switched off stay out.
+     */
+    fun actionsOn(date: LocalDate): Flow<List<DayAction>> {
+        val from = date.minusDays(USUAL_DAYS.toLong()).toString(); val to = date.toString()
+        return combine(
+            db.watch("SELECT settings FROM profiles LIMIT 1") { trackerPrefs(it.str(0)) },
+            db.watch(
+                """SELECT 'HABIT', l.completed_at, l.loopdo_date, l.id, h.id, h.title, l.count, h.target, h.unit, h.kind FROM habit_logs l JOIN habits h ON h.id = l.habit_id
+                     WHERE l.count > 0 AND l.completed_at IS NOT NULL AND l.loopdo_date BETWEEN ? AND ?
+                   UNION ALL SELECT 'TASK', completed_at, completed_on, id, NULL, title, 0, 0, NULL, NULL FROM tasks WHERE completed_at IS NOT NULL AND completed_on BETWEEN ? AND ?
+                   UNION ALL SELECT 'JOURNAL', l.stamped_at, e.loopdo_date, l.id, NULL, NULL, 0, 0, NULL, NULL FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                     WHERE l.deleted_at IS NULL AND l.stamped_at IS NOT NULL AND e.loopdo_date BETWEEN ? AND ?
+                   UNION ALL SELECT 'WATER', logged_at, loopdo_date, id, NULL, NULL, ml, 0, NULL, NULL FROM water_logs WHERE deleted_at IS NULL AND loopdo_date BETWEEN ? AND ?
+                   UNION ALL SELECT 'FOOD', logged_at, loopdo_date, id, NULL, what, kcal, part, NULL, NULL FROM food_logs WHERE deleted_at IS NULL AND loopdo_date BETWEEN ? AND ?
+                   UNION ALL SELECT 'PAGES', logged_at, loopdo_date, id, NULL, NULL, pages, 0, NULL, NULL FROM reading_logs WHERE deleted_at IS NULL AND loopdo_date BETWEEN ? AND ?
+                   UNION ALL SELECT 'SPEND', logged_at, loopdo_date, id, NULL, what, amount, 0, NULL, NULL FROM spends WHERE deleted_at IS NULL AND loopdo_date BETWEEN ? AND ?""",
+                List(7) { listOf(from, to) }.flatten(),
+            ) { c -> listOf(c.str(0), c.str(1), c.str(2), c.str(3), c.str(4), c.str(5), c.getLong(6) ?: 0L, c.getLong(7) ?: 0L, c.str(8), c.str(9)) },
+        ) { prefs, rows -> (prefs.firstOrNull() ?: TrackerPrefs()).let { p -> rows.mapNotNull { action(it, p) } } }
+    }
+
+    private fun action(r: List<Any?>, p: TrackerPrefs): DayAction? {
+        val kind = DayAction.Kind.valueOf(r[0] as String); val title = r[5] as String?; val n = r[6] as Long; val of = r[7] as Long
+        val tracker = when (kind) { DayAction.Kind.WATER -> Tracker.WATER; DayAction.Kind.FOOD -> Tracker.FOOD; DayAction.Kind.PAGES -> Tracker.READING; DayAction.Kind.SPEND -> Tracker.MONEY; else -> null }
+        if (tracker != null && !p.on(tracker)) return null
+        val (words, strength) = when (kind) {
+            DayAction.Kind.HABIT -> if (r[9] == "count") "$title, $n${(r[8] as String?)?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()}" to .45f + .45f * (n.toFloat() / of.coerceAtLeast(1)).coerceAtMost(1f) else title.orEmpty() to kind.strength
+            DayAction.Kind.WATER -> "Water, ${water(n, p.ounces)}" to kind.strength
+            DayAction.Kind.FOOD -> "Food, ${num(n)} kcal" to (.18f + n * .00105f).coerceIn(.35f, .95f)
+            DayAction.Kind.PAGES -> count(n) to kind.strength
+            DayAction.Kind.SPEND -> "Spent ${cash(n, p.currency)}${title?.let { ", $it" }.orEmpty()}" to kind.strength
+            DayAction.Kind.JOURNAL -> "A line in the journal" to kind.strength
+            else -> title.orEmpty() to kind.strength
+        }
+        val color = if (kind == DayAction.Kind.FOOD) listOf("yellow", "orange", "pink", "violet").getOrNull(of.toInt()) else null
+        return DayAction(parseInstant(r[1] as String), kind, strength, r[4] as String?, words, r[3] as String, LocalDate.parse((r[2] as String).take(10)), color)
+    }
+    private fun count(pages: Long) = if (pages == 1L) "1 page" else "$pages pages"
 
     fun rows(): Flow<TodayRows> {
         val flows: List<Flow<List<Any>>> = listOf(

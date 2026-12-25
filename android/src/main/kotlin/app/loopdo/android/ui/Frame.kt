@@ -1,5 +1,6 @@
 package app.loopdo.android.ui
 
+import app.loopdo.look.accent
 import app.loopdo.look.Steady
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -78,13 +79,14 @@ fun Shell(tab: Tab, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().plate().navigationBarsPadding().height(height).padding(horizontal = 6.dp)) {
             Tab.entries.forEach { t ->
                 val on = t == tab
+                val light = accent.from
                 val color = if (on) Look.lit else Look.dim
                 Column(
                     Modifier.weight(1f).fillMaxSize().clipToBounds().drawBehind {
                         // The lamp over the tab you are on.
                         val w = 26.dp.toPx(); val h = 3.dp.toPx(); val x = (size.width - w) / 2
-                        if (on) drawCircle(Brush.radialGradient(listOf(Look.blue.copy(alpha = .42f), Look.blue.copy(alpha = 0f)), Offset(size.width / 2, 0f), 20.dp.toPx()), 20.dp.toPx(), Offset(size.width / 2, 0f))
-                        drawRoundRect(if (on) Look.blue else Look.slot, Offset(x, 0f), Size(w, h), CornerRadius(1.5.dp.toPx()))
+                        if (on) drawCircle(Brush.radialGradient(listOf(light.copy(alpha = .42f), light.copy(alpha = 0f)), Offset(size.width / 2, 0f), 20.dp.toPx()), 20.dp.toPx(), Offset(size.width / 2, 0f))
+                        drawRoundRect(if (on) light else Look.slot, Offset(x, 0f), Size(w, h), CornerRadius(1.5.dp.toPx()))
                     }
                         .combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = { onTab(t) })
                         .semantics { selected = on },

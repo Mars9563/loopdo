@@ -34,6 +34,11 @@ object Icons {
     val back by lazy { line("back", "m14.5 5-7 7 7 7") }
     val fwd by lazy { line("fwd", "m9.5 5 7 7-7 7") }
     val photo by lazy { line("photo", "M6 6h12a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-8A2.5 2.5 0 0 1 6 6z", circle(12f, 12.5f, 3.2f)) }
+    val power by lazy { line("power", "M12 3.5v8", "M7 6.7a8 8 0 1 0 10 0") }
+    val moon by lazy { line("moon", "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z") }
+    val sun by lazy { line("sun", circle(12f, 12f, 4f), "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4") }
+    val scale by lazy { line("scale", "M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z", "M8 11a5.5 5.5 0 0 1 8 0l-2.5 2.5h-3z") }
+    val link by lazy { line("link", "M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2") }
     val repeat get() = habits
     private val mouths = listOf("M8 16.5q4-4 8 0", "M8.5 15.8q3.5-2 7 0", "M8.5 15.2h7", "M8.5 14.6q3.5 2.4 7 0", "M7.8 13.8q4.2 5 8.4 0")
     private val faces by lazy { mouths.mapIndexed { i, m -> line("mood${i + 1}", circle(12f, 12f, 9f), "M9 9.8v.01M15 9.8v.01", m) } }

@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,7 +76,7 @@ internal fun DrawScope.lampAt(color: Color, at: Offset, s: Size, r: Float, spill
         val reach = maxOf(s.width, s.height) / 2 + 6.dp.toPx()
         drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .38f * spill), Color.Transparent), c, reach), reach, c)
     }
-    drawRoundRect(color, at, s, CornerRadius(r))
+    drawPath(box(s, r, at = at), color)
 }
 
 // ---- words and rows ----
@@ -139,10 +140,11 @@ fun Well(
     before: (@Composable () -> Unit)? = null, after: (@Composable RowScope.() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val light = accent.from
     var text by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (text.text != value) text = TextFieldValue(value, TextRange(value.length))
     Row(
-        modifier.fillMaxWidth().sunk(12.dp).drawBehind { if (focused) drawRoundRect(Look.focus, Offset(1.dp.toPx(), 1.dp.toPx()), Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), CornerRadius(11.dp.toPx()), style = Stroke(2.dp.toPx())) }
+        modifier.fillMaxWidth().sunk(16.dp).drawBehind { if (focused) drawPath(box(size, 16.dp.toPx(), false, -1.dp.toPx()), light, style = Stroke(1.5.dp.toPx())) }
             .heightIn(min = 50.dp).padding(start = 15.dp, end = if (after == null) 15.dp else 4.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
@@ -150,7 +152,7 @@ fun Well(
         BasicTextField(
             text, { val typed = it.text != text.text; text = it; if (typed) onChange(it.text) },
             field.deskField(onDone).typingField().weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
-            enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(Look.blue), singleLine = grow == 1, minLines = lines, maxLines = grow,
+            enabled = enabled, textStyle = type.body, cursorBrush = SolidColor(light), singleLine = grow == 1, minLines = lines, maxLines = grow,
             keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
             decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = type.body, color = Look.dim, maxLines = 1); inner() } },
         )
@@ -170,6 +172,7 @@ fun Field(label: String, right: String? = null, modifier: Modifier = Modifier, c
 /** Digits on little wheels; a change rolls up or down. */
 @Composable
 fun Odometer(text: String, size: Int = 1, modifier: Modifier = Modifier) = Row(modifier.clearAndSetSemantics { contentDescription = text }, Arrangement.spacedBy(2.dp)) {
+    val light = accent.from.pale(.45f)
     val (w, h, st) = when (size) {
         0 -> Triple(19.dp, 28.dp, type.key)
         1 -> Triple(26.dp, 38.dp, type.h2)
@@ -190,7 +193,7 @@ fun Odometer(text: String, size: Int = 1, modifier: Modifier = Modifier) = Row(m
                 AnimatedContent(c, transitionSpec = {
                     val up = targetState > initialState
                     (slideInVertically(spring(.75f, 500f)) { if (up) it else -it } togetherWith slideOutVertically(tween(180)) { if (up) -it else it }) using SizeTransform(clip = false)
-                }, label = "wheel") { Txt(it.toString(), style = st, color = Look.lit) }
+                }, label = "wheel") { Txt(it.toString(), style = st, color = light) }
             }
         }
     }
@@ -202,7 +205,7 @@ fun Stepper(value: String, less: String, more: String, onLess: () -> Unit, onMor
 
 /** Small lit pieces in a row: [done] of [of] (0..[pieces]). */
 @Composable
-fun Segments(done: Float, pieces: Int, modifier: Modifier = Modifier, color: Color = Look.blue, height: Dp = 3.dp, gap: Dp = 3.dp) {
+fun Segments(done: Float, pieces: Int, modifier: Modifier = Modifier, color: Color = accent.from, height: Dp = 3.dp, gap: Dp = 3.dp) {
     val fill by animateFloatAsState(done, spring(dampingRatio = .8f, stiffness = 300f), label = "segments")
     val c by animateColorAsState(color, label = "segments colour")
     Box(modifier.fillMaxWidth().height(height).drawBehind {
@@ -223,9 +226,9 @@ fun Segments(done: Float, pieces: Int, modifier: Modifier = Modifier, color: Col
 
 /** `Water ▪▪▪▪▫ 84%`. */
 @Composable
-fun Meter(label: String, percent: Int) = Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+fun Meter(label: String, percent: Int, hue: Hue = Hue.GREEN) = Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
     Txt(label, Modifier.weight(1f), type.small, maxLines = 2)
-    Segments(percent / 100f, 14, Modifier.width(118.dp), Look.green, 8.dp, 2.dp)
+    Segments(percent / 100f, 14, Modifier.width(118.dp), hue.from, 8.dp, 2.dp)
     Txt("$percent%", Modifier.widthIn(min = 44.dp), type.key, align = TextAlign.End)
 }
 
@@ -246,27 +249,50 @@ fun Balance(label: String, part: Float, value: String) = Row(Modifier.fillMaxWid
 /** A day of a habit, as one small lamp. [ASK] = done, but the time couldn't be proven. */
 enum class Lamp(val words: String) { DONE("Done"), MISSED("Missed"), FROZEN("Freeze"), NOT_DUE("Not due"), OPEN("Today"), ASK("Time not proven"), NONE("") }
 
+/** The two-tone stripes of a freeze, everywhere the same. */
+internal fun ice(step: Float): Brush = Brush.linearGradient(
+    0f to Color(0xFFDCECFF), .5f to Color(0xFFDCECFF), .5f to Color(0xFF5B7EA6), 1f to Color(0xFF5B7EA6), start = Offset.Zero, end = Offset(step, step), tileMode = androidx.compose.ui.graphics.TileMode.Repeated,
+)
+
+/** [hue] = the habit's own colour; [many] = "done, in its colour" in a legend, drawn in four colours. */
 @Composable
-fun LampDot(lamp: Lamp, modifier: Modifier = Modifier, size: Dp = 12.dp) = Box(modifier.size(size).drawBehind {
-    val r = this.size.width / 3; val w = 1.5.dp.toPx(); val o = Offset(w / 2, w / 2); val inner = Size(this.size.width - w, this.size.height - w)
+fun LampDot(lamp: Lamp, modifier: Modifier = Modifier, size: Dp = 12.dp, hue: Hue = Hue.GREEN, many: Boolean = false) = Box(modifier.size(size).drawBehind {
+    val r = this.size.width / 3; val w = 1.5.dp.toPx(); val shape = box(this.size, r); val inner = box(this.size, r, false, -w / 2)
     when (lamp) {
-        Lamp.DONE, Lamp.ASK -> lampAt(Look.green, Offset.Zero, this.size, r, 1f)
-        Lamp.FROZEN -> lampAt(Look.frozen, Offset.Zero, this.size, r, 1f)
-        Lamp.MISSED -> { drawRoundRect(Color.Black, cornerRadius = CornerRadius(r)); drawRoundRect(Look.missed, o, inner, CornerRadius(r), style = Stroke(w)) }
-        Lamp.OPEN -> { drawRoundRect(Color.Black, cornerRadius = CornerRadius(r)); drawRoundRect(Color(0xFF8C909B), o, inner, CornerRadius(r), style = Stroke(w)) }
+        Lamp.DONE, Lamp.ASK -> if (many) clipPath(shape) { fourColours(this.size) } else lampAt(hue.from, Offset.Zero, this.size, r, 1f)
+        Lamp.FROZEN -> drawPath(shape, ice(this.size.width * .5f))
+        Lamp.MISSED -> { drawPath(shape, Color.Black); drawPath(inner, Look.missed, style = Stroke(w)) }
+        Lamp.OPEN -> { drawPath(shape, Color.Black); drawPath(inner, Color(0xFF8C909B), style = Stroke(w)) }
         Lamp.NOT_DUE -> drawCircle(Color(0xFF4A4D55), this.size.width / 8)
-        Lamp.NONE -> drawRoundRect(Color(0xFF1B1D21), cornerRadius = CornerRadius(r))
+        Lamp.NONE -> drawPath(shape, Color(0xFF1B1D21))
     }
 }, Alignment.Center) { if (lamp == Lamp.ASK) Txt("?", style = type.tiny.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = Color(0xFF16241C)) }
 
-@Composable
-fun Lamps(lamps: List<Lamp>, modifier: Modifier = Modifier) = Row(
-    modifier.clearAndSetSemantics { contentDescription = "Last ${lamps.size} days: " + lamps.joinToString { it.words } }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
-) { lamps.forEach { LampDot(it) } }
+internal fun DrawScope.fourColours(s: Size) {
+    val h = Size(s.width / 2, s.height / 2)
+    drawRect(Hue.CYAN.from, Offset(h.width, 0f), h); drawRect(Hue.YELLOW.from, Offset(h.width, h.height), h); drawRect(Hue.PINK.from, Offset(0f, h.height), h); drawRect(Hue.LIME.from, Offset.Zero, h)
+}
 
 @Composable
+fun Lamps(lamps: List<Lamp>, modifier: Modifier = Modifier, hue: Hue = Hue.GREEN) = Row(
+    modifier.clearAndSetSemantics { contentDescription = "Last ${lamps.size} days: " + lamps.joinToString { it.words } }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
+) { lamps.forEach { LampDot(it, hue = hue) } }
+
+/** The key under a list: drawn with the same lamps. */
+@Composable
 fun Legend(vararg lamps: Lamp, modifier: Modifier = Modifier) = FlowRow(modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(6.dp)) {
-    lamps.forEach { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { LampDot(it); Txt(it.words, style = type.tiny) } }
+    lamps.forEach { l -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { LampDot(l, many = l == Lamp.DONE || l == Lamp.ASK); Txt(if (l == Lamp.DONE) "Done, in its colour" else l.words, style = type.tiny) } }
+}
+
+/** The key under one habit's month: the month's own tiles in its colour. */
+@Composable
+fun MonthLegend(hue: Hue, modifier: Modifier = Modifier) = FlowRow(modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(8.dp)) {
+    listOf(DayFace.DONE to "Done", DayFace.MISSED to "Missed", DayFace.FROZEN to "Freeze", null to "Time not proven").forEach { (f, words) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(Modifier.size(20.dp, 19.dp).dayGround(f ?: DayFace.DONE, hue, 5.dp, 0)) { if (f == null) Txt("?", Modifier.align(Alignment.TopEnd).padding(end = 2.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .8f, lineHeight = type.tiny.fontSize), Look.amber) }
+            Txt(words, style = type.tiny)
+        }
+    }
 }
 
 /** A round socket: empty, late (red), or done (green). */
@@ -303,13 +329,13 @@ fun MoodKeys(mood: Int?, modifier: Modifier = Modifier, size: Dp = 52.dp, onMood
         val on = mood == m
         val source = remember { MutableInteractionSource() }
         Box(
-            Modifier.size(each).sinks(pressed(source), .94f).then(if (on) Modifier.sunk(each / 2, Color(0xFF0A0B0D)) else Modifier.cap(each / 2, Color(0xFF2A2C31), Color(0xFF18191C)))
+            Modifier.size(each).sinks(pressed(source), .94f).then(if (on) Modifier.sunk(each / 2, Color(0xFF0A0B0D)) else Modifier.roundMetal())
                 .focusRing(keyFocus(source), each / 2)
                 .combinedClickable(source, indication = null, role = Role.RadioButton) { onMood(if (on) null else m) }
                 .semantics { contentDescription = "Mood: ${MOOD_WORDS[m - 1]}"; selected = on }
-                .drawBehind { if (on) drawCircle(Brush.radialGradient(listOf(Color(0x55BECDFF), Color.Transparent), center, this.size.width / 2)) },
+                .drawBehind { if (on) drawCircle(Brush.radialGradient(listOf(MOOD_LIGHT[m].copy(alpha = .5f), Color.Transparent), center, this.size.width / 2)) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.face(m), if (on) Look.lit else Look.dim, size = each / 2) }
+        ) { Icon(Icons.face(m), if (on) MOOD_LIGHT[m].pale(.25f) else Look.dim, size = each / 2) }
     }
 }
 }
@@ -325,29 +351,30 @@ fun WeekHead(modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().paddin
 /** What a day of a month looks like. */
 enum class DayFace { PLAIN, DONE, MISSED, FROZEN, WRITTEN }
 
-/** One day of a month grid. [mood] 1..5 brightens a WRITTEN day; [ask] = the tick's time wasn't proven. */
+private fun Modifier.dayGround(face: DayFace, hue: Hue, r: Dp, mood: Int): Modifier = when (face) {
+    DayFace.PLAIN -> Modifier
+    DayFace.DONE -> Modifier.cap(r).drawBehind { val px = 1.dp.toPx(); val w = minOf(12 * px, size.width * .45f); lampAt(hue.from, Offset((size.width - w) / 2, size.height - if (size.height < 24 * px) 5 * px else 6 * px), Size(w, 2 * px), px, 1f) }
+    DayFace.MISSED -> Modifier.sunk(r).rim(Look.missed, r)
+    DayFace.FROZEN -> Modifier.drawBehind { val s = box(size, r.toPx()); drawPath(s, ice((if (size.height < 24.dp.toPx()) 4.2f else 7f).dp.toPx() * 2)); drawPath(s, Color(0xFF0A101C).copy(alpha = if (size.height < 24.dp.toPx()) .35f else .62f)) }.rim(Color(0xFF6D8FB8), r)
+    DayFace.WRITTEN -> if (mood == 0) Modifier.cap(r) else MOOD_LIGHT[mood].let { c -> Modifier.cap(r, Look.cap0.mix(c, .85f), Look.cap1.mix(c, .7f)) }
+}
+
+/** One day of a month grid, in the habit's own [hue]. A WRITTEN day has its mood's colour; [ask] = the tick's time wasn't proven. */
 @Composable
-fun DayTile(day: Int, face: DayFace, now: Boolean, future: Boolean, modifier: Modifier = Modifier, mood: Int? = null, ask: Boolean = false, height: Dp = 42.dp, words: String, onClick: (() -> Unit)? = null) {
+fun DayTile(day: Int, face: DayFace, now: Boolean, future: Boolean, modifier: Modifier = Modifier, mood: Int? = null, ask: Boolean = false, height: Dp = 42.dp, hue: Hue = accent, words: String, onClick: (() -> Unit)? = null) {
     val r = 9.dp
-    val bright = face == DayFace.WRITTEN && (mood ?: 0) > 3
-    val ground = when (face) {
-        DayFace.PLAIN -> Modifier
-        DayFace.DONE -> Modifier.cap(r, Color(0xFF24262B), Color(0xFF17181B)).drawBehind { val px = 1.dp.toPx(); lampAt(Look.green, Offset(size.width / 2 - 6 * px, size.height - 6 * px), Size(12 * px, 2 * px), px, 1f) }
-        DayFace.MISSED -> Modifier.sunk(r).rim(Color(0xFF7A2D27), r)
-        DayFace.FROZEN -> Modifier.sunk(r, Color(0xFF08101B)).rim(Color(0xFF31537C), r)
-        DayFace.WRITTEN -> ((mood ?: 0) * .17f).let { a -> Modifier.cap(r, lerp(Color(0xFF1D1F23), Color(0xFF96BEFF), a), lerp(Color(0xFF141518), Color(0xFF96BEFF), a)) }
-    }
+    val bright = face == DayFace.WRITTEN && (mood ?: 0) > 2
     Box(
-        modifier.height(height).then(if (now) Modifier.drawBehind { val w = 2.dp.toPx(); drawRoundRect(Look.blue, Offset(-1.5f * w, -1.5f * w), Size(size.width + 3 * w, size.height + 3 * w), CornerRadius(r.toPx() + 1.5f * w), style = Stroke(w)) } else Modifier)
-            .then(ground).then(if (onClick != null) Modifier.combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick) else Modifier)
+        modifier.height(height).then(if (now) Modifier.drawBehind { val w = 2.dp.toPx(); drawPath(box(size, r.toPx(), false, 1.5f * w), hue.from, style = Stroke(w)) } else Modifier)
+            .then(Modifier.dayGround(face, hue, r, mood ?: 0)).then(if (onClick != null) Modifier.combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick) else Modifier)
             .clearAndSetSemantics { contentDescription = words },
         contentAlignment = Alignment.Center,
     ) {
         Txt(day.toString(), style = type.meta, color = when {
             future -> Look.dim.copy(alpha = .5f)
-            bright -> Color(0xFF0B1220)
-            face == DayFace.MISSED -> Look.hot
-            face == DayFace.FROZEN -> Color(0xFFA9CDF7)
+            bright -> Color(0xFF14101C)
+            face == DayFace.MISSED -> Color(0xFFFF8D80)
+            face == DayFace.FROZEN -> Color.White
             face == DayFace.PLAIN -> if (now) Look.ink else Look.dim
             else -> Look.lit
         })
@@ -355,7 +382,7 @@ fun DayTile(day: Int, face: DayFace, now: Boolean, future: Boolean, modifier: Mo
     }
 }
 
-private fun Modifier.rim(color: Color, r: Dp) = drawBehind { val w = 1.dp.toPx(); drawRoundRect(color, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(r.toPx()), style = Stroke(w)) }
+private fun Modifier.rim(color: Color, r: Dp) = drawBehind { val w = 1.5.dp.toPx(); drawPath(box(size, r.toPx(), false, -w / 2), color, style = Stroke(w)) }
 
 /** A month of tiles: [lead] empty places before day 1. */
 @Composable

@@ -1,5 +1,10 @@
 package app.loopdo.android.today
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.loopdo.screens.DayGraph
 import app.loopdo.look.Steady
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,7 +45,6 @@ import app.loopdo.client.today.TodayUi
 import app.loopdo.client.today.TodayViewModel
 import app.loopdo.client.today.countdown
 import app.loopdo.client.today.short
-import app.loopdo.look.DayDots
 import app.loopdo.look.Glass
 import app.loopdo.look.Icons
 import app.loopdo.look.Key
@@ -54,7 +55,6 @@ import app.loopdo.look.More
 import app.loopdo.look.Note
 import app.loopdo.look.PadGrid
 import app.loopdo.look.RoundKey
-import app.loopdo.look.Swell
 import app.loopdo.look.Txt
 import app.loopdo.look.sentence
 import app.loopdo.look.type
@@ -139,6 +139,7 @@ fun TodayContent(
 @Composable
 private fun ColumnScope.Display(m: TodayModel, line: DayLine?, say: Say?, links: TodayLinks, waiting: Int?, ui: TodayUi) = Column(Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, top = 6.dp, bottom = 10.dp)) {
     val left = m.endsIn.countdown() + " left"
+    var read by remember { mutableStateOf<String?>(null) }
     Glass(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 17.dp, end = 17.dp, top = 9.dp, bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -150,13 +151,12 @@ private fun ColumnScope.Display(m: TodayModel, line: DayLine?, say: Say?, links:
                     type.date, maxLines = 1,
                 )
                 Txt(
-                    say?.let { if (it.undo == null) it.text.sentence() else it.text } ?: left, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    say?.let { if (it.undo == null) it.text.sentence() else it.text } ?: read ?: left, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     type.meta, if (say == null) Look.say else Look.green, TextAlign.End, 2,
                 )
                 say?.undo?.let { Key("Undo", kind = Kind.TEXT, onClick = it) }
             }
-            val done = line?.marks?.size ?: 0
-            DayDots(line?.marks.orEmpty().map { Swell(it.at, it.strength) }, line?.now ?: 0f, words = "Your day so far: ${count(done, "thing")} done, $left")
+            DayGraph(line, left, height = 104.dp) { read = it }
         }
     }
     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 3.dp, top = 11.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {

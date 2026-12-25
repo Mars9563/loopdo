@@ -23,12 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,12 +59,12 @@ internal fun keyFocus(source: MutableInteractionSource): Boolean {
 
 /**
  * A key. [on] = null for an action; true or false for a choice, which stays pressed in and lit while it is the one.
- * [count] is a quiet number after the words.
+ * [count] is a quiet number after the words; [lamp] = the lamp of what the key stands for, [square] for a task.
  */
 @Composable
 fun Key(
     label: String, modifier: Modifier = Modifier, kind: Kind = Kind.CAP, on: Boolean? = null, enabled: Boolean = true,
-    icon: ImageVector? = null, after: ImageVector? = null, count: String? = null, say: String? = null, onClick: () -> Unit,
+    icon: ImageVector? = null, after: ImageVector? = null, count: String? = null, say: String? = null, lamp: Hue? = null, square: Boolean = false, onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
@@ -77,15 +77,16 @@ fun Key(
         else -> Look.ink
     }
     Box(
-        modifier.keyGround(kind, lit, press, 11.dp).focusRing(keyFocus(source), 11.dp)
+        modifier.then(if (kind == Kind.PALE) Modifier.padding(start = 6.dp) else Modifier).keyGround(kind, lit, press, KEY_ROUND).focusRing(keyFocus(source), KEY_ROUND, pill = true)
             .combinedClickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { if (on != null) selected = on; if (say != null) contentDescription = say }
             .heightIn(min = 44.dp).widthIn(min = 44.dp)
             .then(if (enabled) Modifier else Modifier.alpha(.4f))
-            .padding(horizontal = if (kind == Kind.TEXT || kind == Kind.HOT_TEXT) 8.dp else 14.dp, vertical = 6.dp),
+            .padding(horizontal = if (kind == Kind.TEXT || kind == Kind.HOT_TEXT) 8.dp else 15.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            lamp?.let { Dot(it, Modifier.alpha(if (lit) 1f else .75f), square) }
             icon?.let { Icon(it, color, size = 18.dp) }
             val shadow = if (kind == Kind.PALE && !lit) null else if (lit) glow() else stamped()
             if (label.isNotEmpty()) Txt(label, style = type.key.copy(shadow = shadow), color = color, align = TextAlign.Center)
@@ -98,14 +99,12 @@ fun Key(
 @Composable
 private fun Modifier.keyGround(kind: Kind, lit: Boolean, press: androidx.compose.runtime.State<Float>, radius: Dp): Modifier = when {
     kind == Kind.TEXT || kind == Kind.HOT_TEXT -> sinks(press)
-    kind == Kind.PALE -> graphicsLayer { translationY = 2.dp.toPx() * press.value }.paleCap(radius) { press.value }
-    lit -> sinks(press).sunk(radius, Color(0xFF0B0C0E), Color(0xFF131417)).drawBehind {
-        // The lamp strip under a lit key.
-        val w = size.width - 2 * radius.toPx()
-        drawRoundRect(Look.blue.copy(alpha = .8f), Offset(radius.toPx(), size.height - 2.dp.toPx()), Size(w, 2.dp.toPx()), CornerRadius(1.dp.toPx()))
-    }
-    else -> sinks(press).cap(radius)
+    kind == Kind.PALE -> graphicsLayer { translationX = 4.dp.toPx() * press.value }.paleCap(radius, accent.from) { press.value }
+    lit -> sinks(press).litWell(accent.from, radius)
+    else -> sinks(press).metal(radius)
 }
+
+private val KEY_ROUND = 22.dp
 
 /** A round key with only an icon; [label] is what it says to a screen reader. [flat] = no cap. */
 @Composable
@@ -113,7 +112,7 @@ fun RoundKey(icon: ImageVector, label: String, modifier: Modifier = Modifier, en
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
     Box(
-        modifier.size(44.dp).sinks(press).then(if (flat) Modifier else Modifier.cap(22.dp)).focusRing(keyFocus(source), 22.dp)
+        modifier.size(44.dp).sinks(press).then(if (flat) Modifier else Modifier.roundMetal()).focusRing(keyFocus(source), 22.dp)
             .combinedClickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }.then(if (enabled) Modifier else Modifier.alpha(.4f)),
         contentAlignment = Alignment.Center,
@@ -126,7 +125,7 @@ fun AddKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
     Box(
-        modifier.size(56.dp, 52.dp).keyGround(Kind.PALE, false, press, 14.dp)
+        modifier.size(62.dp, 54.dp).keyGround(Kind.PALE, false, press, 28.dp)
             .combinedClickable(source, indication = null, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { Icon(Icons.plus, Look.paleInk, size = 24.dp) }
@@ -151,7 +150,7 @@ fun DayKeys(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) = Row(Modi
         val on = d in days
         val source = remember { MutableInteractionSource() }
         Box(
-            Modifier.weight(1f).keyGround(Kind.CAP, on, pressed(source), 11.dp)
+            Modifier.weight(1f).keyGround(Kind.CAP, on, pressed(source), 18.dp)
                 .combinedClickable(source, indication = null, role = Role.Checkbox) { onChange(if (on) days - d else days + d) }
                 .semantics { contentDescription = d.getDisplayName(TextStyle.FULL, Locale.ENGLISH); selected = on }.heightIn(min = 44.dp),
             contentAlignment = Alignment.Center,
@@ -164,13 +163,18 @@ fun DayKeys(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) = Row(Modi
 fun <T> Selector(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Modifier, onChoose: (T) -> Unit) {
     val at = options.indexOfFirst { it.first == chosen }.coerceAtLeast(0)
     val x by animateFloatAsState(at.toFloat(), spring(dampingRatio = .72f, stiffness = 700f), label = "selector")
+    val light = accent.from
     Row(
-        modifier.fillMaxWidth().sunk(12.dp, Color(0xFF050506)).padding(3.dp).drawBehind {
-            val w = size.width / options.size; val r = 9.dp.toPx(); val px = 1.dp.toPx()
-            val o = Offset(x * w, 0f); val s = Size(w, size.height)
-            drawRoundRect(Color.Black, Offset(o.x - px, -px), Size(w + 2 * px, size.height + 3 * px), CornerRadius(r + px))
-            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF34363C), Color(0xFF1F2024))), o, s, CornerRadius(r))
-            drawRoundRect(Brush.verticalGradient(0f to Color(0x29FFFFFF), 1f to Color.Transparent, endY = r), Offset(o.x + px / 2, px / 2), Size(w - px, size.height - px), CornerRadius(r), style = Stroke(px))
+        modifier.fillMaxWidth().sunk(23.dp, Color(0xFF050508), Color(0xFF111219), pill = true).padding(3.dp).drawBehind {
+            val w = size.width / options.size; val r = 20.dp.toPx(); val d = 1.dp.toPx(); val s = Size(w, size.height)
+            translate(x * w) {
+                val shape = box(s, r, true)
+                soft(s, r, true, Offset(0f, 2 * d), 5 * d, Color.Black.copy(alpha = .9f))
+                drawPath(shape, Brush.verticalGradient(listOf(Color(0xFF4B4E5A), Color(0xFF2A2C35)), 0f, s.height))
+                drawPath(shape, fade(172f, s, 0f to Color(0x33FFFFFF), .45f to Color.Transparent))
+                oval(shape, w / 2, s.height * 1.3f, w * .7f, s.height, 0f to light.copy(alpha = .55f), .75f to Color.Transparent)()
+                drawPath(box(s, r, true, -d / 2), Brush.verticalGradient(0f to Color(0x59EBF0FF), 1f to Color.Transparent, endY = r), style = Stroke(d))
+            }
         },
     ) {
         options.forEachIndexed { i, (v, label) ->
@@ -184,23 +188,14 @@ fun <T> Selector(options: List<Pair<T, String>>, chosen: T, modifier: Modifier =
     }
 }
 
-/** An on/off switch: the knob slides over a green light. */
+/** An on/off switch in Settings: the slider, always in one blue. */
 @Composable
 fun Switch(on: Boolean, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .65f, stiffness = 700f), label = "switch")
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.size(56.dp, 44.dp).focusRing(keyFocus(source), 14.dp).then(if (enabled) Modifier else Modifier.alpha(.4f))
+        modifier.size(82.dp, 44.dp).focusRing(keyFocus(source), 20.dp, pill = true).then(if (enabled) Modifier else Modifier.alpha(.4f))
             .combinedClickable(source, indication = null, enabled = enabled, role = Role.Switch) { onChange(!on) }
-            .semantics { contentDescription = label; role = Role.Switch; stateDescription = if (on) "On" else "Off" }
-            .drawBehind {
-                val px = 1.dp.toPx(); val r = CornerRadius(13 * px); val slot = Size(size.width, 26 * px); val at = Offset(0f, 9 * px); val t = x.coerceIn(0f, 1f)
-                drawRoundRect(Look.edge, Offset(0f, 10 * px), slot, r, style = Stroke(px))
-                drawRoundRect(lerp(Color(0xFF050506), Color(0xFF143524), t), at, slot, r)
-                val knob = Offset(3 * px + (size.width - 30 * px) * x, 12 * px); val ks = Size(24 * px, 20 * px)
-                drawRoundRect(Color.Black.copy(alpha = .7f), knob.copy(y = knob.y + 2 * px), ks, CornerRadius(10 * px))
-                drawRoundRect(Brush.verticalGradient(listOf(lerp(Color(0xFF555861), Color(0xFFD4D7DF), t), lerp(Color(0xFF2F3137), Color(0xFFAEB1BB), t)), knob.y, knob.y + ks.height), knob, ks, CornerRadius(10 * px))
-                drawRoundRect(Brush.verticalGradient(0f to Color(0x55FFFFFF), 1f to Color.Transparent, startY = knob.y, endY = knob.y + 10 * px), knob, ks, CornerRadius(10 * px), style = Stroke(px))
-            },
-    )
+            .semantics { contentDescription = label; role = Role.Switch; stateDescription = if (on) "On" else "Off" },
+        contentAlignment = Alignment.Center,
+    ) { Slide(on, Hue.SWITCH) }
 }

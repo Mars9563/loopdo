@@ -73,22 +73,24 @@ fun journalOutcomes(entryDays: Set<LocalDate>, start: LocalDate, today: LocalDat
 fun activeDayOutcomes(activeDays: Set<LocalDate>, start: LocalDate, today: LocalDate): List<DayRecord> =
     presenceOutcomes(activeDays, start, today)
 
-/** A perfect day: every habit due that day was done. Days with nothing due are neutral. */
-fun perfectDayOutcomes(
-    habits: List<Habit>,
-    logs: Map<String, List<HabitLog>>,
-    start: LocalDate,
-    today: LocalDate,
-): List<DayRecord> {
+/** What was due on [date], and which of it was done (habit ids). */
+data class DayTally(val date: LocalDate, val due: Set<String>, val done: Set<String>)
+
+fun dayTallies(habits: List<Habit>, logs: Map<String, List<HabitLog>>, start: LocalDate, end: LocalDate): List<DayTally> {
     val counts = habits.associate { it.id to countsByDate(logs[it.id].orEmpty()) }
-    return days(start, today).map { date ->
+    return days(start, end).map { date ->
         val due = habits.filter { it.activeOn(date) && isDue(it.schedules, date) }
-        val allDone = due.all { it.doneOn(date, counts.getValue(it.id)) }
+        DayTally(date, due.map { it.id }.toSet(), due.filter { it.doneOn(date, counts.getValue(it.id)) }.map { it.id }.toSet())
+    }.toList()
+}
+
+/** A perfect day: every habit due that day was done. Days with nothing due are neutral. */
+fun perfectDayOutcomes(habits: List<Habit>, logs: Map<String, List<HabitLog>>, start: LocalDate, today: LocalDate): List<DayRecord> =
+    dayTallies(habits, logs, start, today).map { (date, due, done) ->
         date to when {
             due.isEmpty() -> DayOutcome.NEUTRAL
-            allDone -> DayOutcome.SUCCESS
+            due == done -> DayOutcome.SUCCESS
             date == today -> DayOutcome.PENDING
             else -> DayOutcome.MISS
         }
-    }.toList()
-}
+    }

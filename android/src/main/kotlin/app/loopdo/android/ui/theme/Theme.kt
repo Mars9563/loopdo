@@ -1,5 +1,6 @@
 package app.loopdo.android.ui.theme
 
+import app.loopdo.look.Hue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +39,7 @@ val Mono = FontFamily(
 
 // Material draws only the clock dial; everything else is the shared kit (look/).
 private val scheme = darkColorScheme(
-    primary = Look.blue, onPrimary = Look.paleInk, background = Look.plate0, surface = Look.plate0, onSurface = Look.ink,
+    primary = Hue.SWITCH.from, onPrimary = Look.paleInk, background = Look.plate0, surface = Look.plate0, onSurface = Look.ink,
     onBackground = Look.ink, onSurfaceVariant = Look.dim, error = Look.hot,
 )
 
@@ -64,7 +65,7 @@ private fun ClockDial(start: LocalTime, onChange: (LocalTime) -> Unit) {
     LaunchedEffect(state.hour, state.minute) { onChange(LocalTime.of(state.hour, state.minute)) }
     Box(Modifier.fillMaxWidth(), Alignment.Center) {
         TimePicker(state, colors = TimePickerDefaults.colors(
-            clockDialColor = Look.pocket0, clockDialSelectedContentColor = Look.paleInk, clockDialUnselectedContentColor = Look.ink, selectorColor = Look.blue,
+            clockDialColor = Look.pocket0, clockDialSelectedContentColor = Look.paleInk, clockDialUnselectedContentColor = Look.ink, selectorColor = Hue.SWITCH.from,
             timeSelectorSelectedContainerColor = Look.cap0, timeSelectorUnselectedContainerColor = Look.pocket0,
             timeSelectorSelectedContentColor = Look.lit, timeSelectorUnselectedContentColor = Look.dim,
         ))

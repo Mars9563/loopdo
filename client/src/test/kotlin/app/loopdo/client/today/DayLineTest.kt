@@ -44,4 +44,26 @@ class DayLineTest {
         val l = dayLine(ist, listOf(DayAction(t("2026-12-22T12:00:00Z"), DayAction.Kind.TASK), DayAction(t("2026-12-20T12:00:00Z"), DayAction.Kind.JOURNAL)), t("2026-12-22T10:30:00Z"))
         assertEquals(listOf(0f, .5f), l.marks.map { it.at })
     }
+
+    @Test fun everyFourthHourIsMarked() {
+        val l = dayLine(ist, emptyList(), t("2026-12-22T10:30:00Z")) // the day runs 04:00 to 04:00
+        assertEquals(listOf("08", "12", "16", "20", "00"), l.hours.map { it.second })
+        assertEquals(4f / 24, l.hours[0].first, .001f)
+    }
+
+    @Test fun marksTakeTheColourOfTheirHabitThenOfTheirKind() {
+        val at = t("2026-12-22T04:30:00Z")
+        val l = dayLine(ist, listOf(DayAction(at, DayAction.Kind.HABIT, item = "gym", words = "Gym"), DayAction(at.plusSeconds(60), DayAction.Kind.TASK), DayAction(at.plusSeconds(120), DayAction.Kind.FOOD, color = "yellow")), t("2026-12-22T10:30:00Z"), mapOf("gym" to "lime"))
+        assertEquals(listOf("lime", "green", "yellow"), l.marks.map { it.color })
+        assertEquals("Gym", l.marks[0].words)
+    }
+
+    @Test fun theUsualDayIsHighestWhereMostHappens() {
+        val before = (1L..5).map { DayAction(t("2026-12-22T04:30:00Z").minusSeconds(86_400 * it), DayAction.Kind.HABIT) } + DayAction(t("2026-12-21T14:30:00Z"), DayAction.Kind.HABIT)
+        val l = dayLine(ist, emptyList(), t("2026-12-22T10:30:00Z"), before = before)
+        val top = l.usual.indices.maxBy { l.usual[it] }
+        assertEquals(6f / 24, top / l.usual.size.toFloat(), .02f) // 10:00, six hours into the day
+        assertEquals(.5f, l.usual[top], .001f)
+        assertEquals(emptyList(), dayLine(ist, emptyList(), t("2026-12-22T10:30:00Z")).usual)
+    }
 }

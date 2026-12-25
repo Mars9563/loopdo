@@ -12,7 +12,6 @@ import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.HabitLog
 import app.loopdo.shared.habit.HabitSchedule
 import app.loopdo.shared.habit.Recurrence
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.StatHabit
 import app.loopdo.shared.stats.WeekInput
 import java.io.File
@@ -23,7 +22,7 @@ import kotlin.test.assertTrue
 
 /** D5: ~/stats renders (sample year, an empty account, a late-December week) without the laptop computing anything itself. */
 class StatsPaneRenderTest {
-    object NoOp : StatsActions { override fun setMode(m: PixelMode) {}; override fun shiftYear(by: Int) {}; override fun setLast30(on: Boolean) {}; override fun openReview() {} }
+    object NoOp : StatsActions { override fun show(what: String?) {}; override fun shiftYear(by: Int) {}; override fun setLast30(on: Boolean) {}; override fun openReview() {} }
 
     private fun rows(today: LocalDate, empty: Boolean = false): StatsRows {
         if (empty) return StatsRows(emptyList(), WeekInput(emptyList(), emptyMap(), emptyList(), emptySet()), emptyMap(), emptySet(), emptyList())
@@ -37,7 +36,7 @@ class StatsPaneRenderTest {
     }
 
     private fun render(name: String, today: LocalDate, empty: Boolean = false) {
-        val s = buildStats(rows(today, empty), today, today.year, PixelMode.MOOD, last30 = true)
+        val s = buildStats(rows(today, empty), today, today.year)
         val out = File("build/renders/$name.png")
         selfCheck(out) { Shell(Place.STATS, {}, Saved("All saved", "just now")) { StatsPane(s, app.loopdo.client.stats.buildReview(rows(today, empty), today, app.loopdo.shared.stats.weekStart(today)), NoOp) } }
         assertTrue(out.length() > 10_000)

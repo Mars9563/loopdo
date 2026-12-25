@@ -1,5 +1,6 @@
 package app.loopdo.android.stats
 
+import app.loopdo.screens.YearRound
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,9 +42,6 @@ import app.loopdo.screens.LastWeekSaid
 import app.loopdo.screens.MoodAndHabits
 import app.loopdo.screens.NextWeek
 import app.loopdo.screens.WeekSummary
-import app.loopdo.screens.YearGlass
-import app.loopdo.screens.YearNote
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.isoWeek
 
 /** The stats tab, and the weekly review on top of it. [openReview]: the Sunday reminder's Review. */
@@ -65,14 +63,10 @@ private fun StatsPage(s: StatsUi, vm: StatsViewModel, scroll: androidx.compose.f
             Txt("${s.year}", style = type.key)
             RoundKey(Icons.fwd, "${s.year + 1}", enabled = s.year < s.today.year) { vm.shiftYear(1) }
         })
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-            YearGlass(s, Modifier.padding(bottom = 16.dp))
-            Selector(listOf(PixelMode.MOOD to "Mood", PixelMode.PERFECT to "Perfect days"), s.mode) { vm.setMode(it) }
-        }
     },
     scroll = scroll,
 ) {
-    YearNote(s.mode)
+    YearRound(s, vm::show)
     Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(top = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Txt("Week ${s.week.number}", style = type.body.copy(fontWeight = FontWeight.Bold)); Note(weekRange(s.week.start)) }
         Key("Review", after = Icons.fwd) { vm.openReview() }

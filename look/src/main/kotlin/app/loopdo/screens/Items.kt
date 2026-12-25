@@ -26,6 +26,7 @@ import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayUi
 import app.loopdo.client.today.lateName
 import app.loopdo.look.FocusLamp
+import app.loopdo.look.Hue
 import app.loopdo.look.Icon
 import app.loopdo.look.Icons
 import app.loopdo.look.Look
@@ -46,7 +47,7 @@ val HabitItem.isDone: Boolean get() = count >= target
 
 /** The pad's quiet line: how far, this week's focus, the reminder, or how long it has held. */
 fun habitMeta(h: HabitItem): String = when {
-    h.kind == HabitKind.COUNT -> "${h.count} of ${h.target}" + h.unit?.let { " $it" }.orEmpty()
+    h.kind == HabitKind.COUNT -> h.unit ?: h.reminderTime?.takeIf { !h.isDone }?.toString() ?: if (h.streak > 0) days(h.streak) else "Starts today"
     h.focus != null -> h.focus!!.let { "${it.done} of ${it.goal} this week" }
     h.isDone || h.reminderTime == null -> if (h.streak > 0) days(h.streak) else "Starts today"
     else -> h.reminderTime.toString()
@@ -56,10 +57,9 @@ fun habitMeta(h: HabitItem): String = when {
 fun tapHabit(h: HabitItem, ui: TodayUi) = if (h.kind == HabitKind.COUNT || !h.isDone) ui.tick(h) else ui.untick(h)
 
 @Composable
-fun HabitPad(h: HabitItem, ui: TodayUi, onHold: () -> Unit, modifier: Modifier = Modifier, minHeight: Dp = 88.dp) = Pad(
-    title = h.title, meta = habitMeta(h), done = h.isDone, part = if (h.target <= 0) 0f else h.count.toFloat() / h.target,
-    pieces = if (h.kind == HabitKind.COUNT) ((h.target + h.step - 1) / h.step.coerceAtLeast(1)).coerceIn(1, 10) else 1,
-    focus = h.focus != null, holdLabel = "More for ${h.title}", onHold = onHold, modifier = modifier, minHeight = minHeight,
+fun HabitPad(h: HabitItem, ui: TodayUi, onHold: () -> Unit, modifier: Modifier = Modifier, minHeight: Dp = 109.dp, aside: Boolean = false) = Pad(
+    title = h.title, meta = habitMeta(h), hue = Hue.of(h.color), count = h.count, target = h.target, yesNo = h.kind != HabitKind.COUNT, focus = h.focus != null,
+    holdLabel = "More for ${h.title}", onHold = onHold, modifier = modifier, minHeight = minHeight, aside = aside,
 ) { tapHabit(h, ui) }
 
 /** Late rows on Today: `since Sat, missed 2`. */

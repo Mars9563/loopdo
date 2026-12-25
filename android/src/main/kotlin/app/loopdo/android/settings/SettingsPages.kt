@@ -1,5 +1,7 @@
 package app.loopdo.android.settings
 
+import app.loopdo.screens.AdminBlock
+import app.loopdo.screens.AdminActions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +46,6 @@ import app.loopdo.look.Txt
 import app.loopdo.look.Well
 import app.loopdo.look.sentence
 import app.loopdo.look.type
-import app.loopdo.screens.AdminRow
 import app.loopdo.screens.DataRow
 import app.loopdo.screens.HourKeys
 import app.loopdo.screens.NameSheet
@@ -93,7 +94,7 @@ fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, onClose: () -> Unit
         Line("App lock", first = true) { Switch(host.lockOn, "App lock") { host.onToggleLock() } }
         if (host.notificationsOff) Line("Notifications") { Txt("off", style = type.meta); Key("Allow", say = "Allow notifications", onClick = host.onAllowNotifications) }
         Line("Battery") { Txt(batteryLine(host.batteryUnrestricted), style = type.meta); if (!host.batteryUnrestricted) Key("Allow", say = "Allow unrestricted battery", onClick = host.onAllowBattery) }
-        ui.admin?.let { a -> AdminRow(a) { vm.setSignups(it) } }
+        ui.admin?.let { AdminBlock(it, AdminActions({ on -> vm.setSignups(on) }, { e -> vm.invite(e) }, { e -> vm.uninvite(e) }) { vm.refreshAdmin() }) }
         Label("Account")
         Actions(Modifier.padding(top = 0.dp)) {
             Key("Sign out") { leaving = true }

@@ -1,12 +1,13 @@
 package app.loopdo.client.stats
 
+import app.loopdo.shared.stats.WeekInput
+import app.loopdo.shared.habit.habitColors
 import app.loopdo.shared.habit.isDue
 import app.loopdo.shared.stats.Completion
 import app.loopdo.shared.stats.Focus
 import app.loopdo.shared.stats.FocusKind
 import app.loopdo.shared.stats.FocusResult
 import app.loopdo.shared.stats.MoodRow
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.WeekReview
 import app.loopdo.shared.stats.completion
 import app.loopdo.shared.stats.defaultGoal
@@ -19,18 +20,21 @@ import app.loopdo.shared.stats.reviewWeekFor
 import app.loopdo.shared.stats.taskDeadline
 import app.loopdo.shared.stats.weekReview
 import app.loopdo.shared.stats.weekStart
-import app.loopdo.shared.stats.yearPixels
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
+import app.loopdo.client.life.LifeRows
+
 // M8: the stats tab (locked screen 4) and the weekly review (locked weekly-review-v1 A/B) as plain data, so every
 // rule on them is tested on the JVM. Built from StatsRows and the trusted LoopDo date.
 
 class StatsUi(
-    val today: LocalDate, val year: Int, val mode: PixelMode, val pixels: Array<IntArray>,
+    val today: LocalDate, val year: Int, val show: YearShow,
     val week: WeekReview, val moodRows: List<MoodRow>?, val completion: List<Completion>, val last30: Boolean,
+    /** Every habit's colour, by its id. */
+    val colors: Map<String, String> = emptyMap(),
 )
 
 /** One row of the focus picker (mock B). */
@@ -56,14 +60,17 @@ data class ReviewUi(
     val nextNote: String,
     val canGoForward: Boolean,
     val picker: List<PickItem>,
+    val colors: Map<String, String> = emptyMap(),
 )
 
-fun buildStats(rows: StatsRows, today: LocalDate, year: Int, mode: PixelMode, last30: Boolean) = StatsUi(
-    today, year, mode, yearPixels(year, mode, rows.moods, rows.input, today),
+fun buildStats(rows: StatsRows, today: LocalDate, year: Int, of: String? = null, last30: Boolean = true, life: LifeRows = LifeRows()) = StatsUi(
+    today, year, yearShow(rows, life, year, of, today),
     weekReview(rows.input, weekStart(today), today),
     moodVsHabits(rows.moods, rows.journalDays, rows.input, today),
-    completion(rows.input, today, last30), last30,
+    completion(rows.input, today, last30), last30, colorsOf(rows.input),
 )
+
+internal fun colorsOf(input: WeekInput) = habitColors(input.habits.filter { !it.hidden }.sortedWith(compareBy({ it.sortOrder }, { it.title })).map { it.habit.id to it.color })
 
 private fun LocalDate.dow() = dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 private fun said(f: Focus, r: FocusResult, today: LocalDate): Said {
@@ -108,7 +115,7 @@ fun buildReview(rows: StatsRows, today: LocalDate, weekStart: LocalDate?): Revie
         canEdit = canEdit,
         nextNote = when { canEdit -> "Pick 1 or 2"; today < next.minusDays(1) -> "Opens on Sunday"; else -> "Closed" },
         canGoForward = start < reviewWeekFor(today),
-        picker = picker,
+        picker = picker, colors = colorsOf(rows.input),
     )
 }
 

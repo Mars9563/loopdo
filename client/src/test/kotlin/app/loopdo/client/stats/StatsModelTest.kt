@@ -1,6 +1,12 @@
 package app.loopdo.client.stats
 
 
+import app.loopdo.shared.life.Tracker
+import app.loopdo.shared.life.Target
+import app.loopdo.client.life.TrackerPrefs
+import app.loopdo.client.life.Night
+import app.loopdo.client.life.LifeRows
+import app.loopdo.client.life.Drink
 import app.loopdo.shared.day.DaySettings
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.habit.Habit
@@ -10,7 +16,6 @@ import app.loopdo.shared.habit.HabitSchedule
 import app.loopdo.shared.habit.Recurrence
 import app.loopdo.shared.stats.Focus
 import app.loopdo.shared.stats.FocusKind
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.StatHabit
 import app.loopdo.shared.stats.StatTask
 import app.loopdo.shared.stats.WeekInput
@@ -95,12 +100,36 @@ class StatsModelTest {
         assertNull(sundayToSilence(mon))
     }
 
-    @Test fun pixelsModeSwitch() {
-        val s = buildStats(rows(), wed, year = 2026, mode = PixelMode.MOOD, last30 = true)
-        assertEquals(4, s.pixels[10][15])
+    private fun day(s: StatsUi, d: LocalDate) = s.show.bars[d.dayOfYear - 1]!!
+
+    @Test fun theYearShowsEverythingThenOneThing() {
+        val s = buildStats(rows(), wed, 2026)
         assertEquals(47, s.week.number)
-        val p = buildStats(rows(), wed, year = 2026, mode = PixelMode.PERFECT, last30 = true)
-        assertEquals(2, p.pixels[10][15]) // gym done on 16 nov: a perfect day
+        assertEquals(DayBar(1f, 4, false, true, "Mon 16 Nov", "1 of 1 done, good"), day(s, LocalDate.of(2026, 11, 16)))
+        assertEquals("Nothing due", day(s, LocalDate.of(2026, 3, 5)).sub)
+        assertEquals("3 perfect" to "days in 2026", s.show.head to s.show.sub)
+        assertEquals(listOf(null, "gym", YEAR_WATER, YEAR_SLEEP), s.show.chips.map { it.key })
+        assertNull(s.show.bars[wed.dayOfYear]) // tomorrow
+        assertEquals(1, s.show.moodDays)
+
+        val gym = buildStats(rows(), wed, 2026, "gym")
+        assertEquals("3 days" to "gym", gym.show.head to gym.show.sub)
+        assertEquals("gym, not done", day(gym, LocalDate.of(2026, 11, 15)).sub)
+        assertFalse(day(gym, LocalDate.of(2026, 11, 16)).perfect) // the white dot is for whole days only
+    }
+
+    @Test fun theYearOfWaterAndSleep() {
+        val life = LifeRows(
+            targets = mapOf(Tracker.WATER to listOf(Target(LocalDate.of(2026, 1, 1), 2_000))),
+            drinks = listOf(500, 500).mapIndexed { i, ml -> Drink("d$i", wed, Instant.EPOCH, ml) }, nights = listOf(Night("n", wed, 23 * 60, 6 * 60 + 30)),
+        )
+        val w = buildStats(rows(), wed, 2026, YEAR_WATER, life = life)
+        assertEquals(DayBar(.5f, 0, true, false, "Wed 18 Nov", "Water, 1 L"), day(w, wed))
+        assertEquals("Water, not logged", day(w, wed.minusDays(1)).sub)
+        assertEquals("1 day" to "Water", w.show.head to w.show.sub)
+        assertEquals("Sleep, 7h 30m", day(buildStats(rows(), wed, 2026, YEAR_SLEEP, life = life), wed).sub)
+        // Switched off while it was shown: back to everything.
+        assertNull(buildStats(rows(), wed, 2026, YEAR_WATER, life = life.copy(prefs = TrackerPrefs(off = setOf(Tracker.WATER)))).show.key)
     }
 
     @Test fun weekRangeAcrossMonths() {

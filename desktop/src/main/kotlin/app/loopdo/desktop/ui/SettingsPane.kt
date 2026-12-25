@@ -1,5 +1,7 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.screens.AdminBlock
+import app.loopdo.screens.AdminActions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +51,7 @@ interface SettingsActions {
 
 /** What is shared with the phone on the left, what belongs to this laptop on the right. */
 @Composable
-fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions) {
+fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions, admin: AdminActions) {
     var naming by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf<PinStep?>(null) }
     var how by remember { mutableStateOf(false) }
@@ -82,6 +84,7 @@ fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions) {
             Line(laptop.email, first = true) { Key(if (sure) "Sure? Sign out" else "Sign out", kind = Kind.HOT) { if (sure) { sure = false; act.signOut() } else sure = true } }
             Note("Signing out keeps everything that is waiting to upload.", Modifier.padding(top = 4.dp))
         }
+        s.admin?.let { a -> Pocket(1f) { AdminBlock(a, admin) } }
     }
     if (naming) NameSheet(s.name, { act.rename(it.trim()) }) { naming = false }
     pin?.let { PinSheet(it, act) { pin = null } }

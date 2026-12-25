@@ -6,12 +6,11 @@ import app.loopdo.client.stats.ReviewUi
 import app.loopdo.client.stats.StatsRows
 import app.loopdo.client.stats.StatsUi
 import app.loopdo.client.stats.buildReview
-import app.loopdo.client.stats.buildStats
+import app.loopdo.client.life.LifeRows
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.loopdo.shared.day.dateResolver
-import app.loopdo.shared.stats.PixelMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -28,12 +27,14 @@ import java.time.LocalDate
 /** The stats tab and the weekly review (M8). Everything shown comes from [buildStats] / [buildReview]. */
 class StatsViewModel(
     rows: Flow<StatsRows>,
+    life: Flow<LifeRows>,
     private val focus: FocusActions,
     private val now: () -> Instant,
     /** The review was opened on [today] (a Sunday silences that Sunday's ping). */
     private val onReviewOpened: (LocalDate) -> Unit = {},
 ) : ViewModel() {
-    private val mode = MutableStateFlow(PixelMode.MOOD)
+    /** Whose year is shown: null = everything, a habit's id, [YEAR_WATER] or [YEAR_SLEEP]. */
+    private val of = MutableStateFlow<String?>(null)
     private val year = MutableStateFlow<Int?>(null)
     private val last30 = MutableStateFlow(true)
     /** null = the review is closed; else the week shown (null inside = the default week). */
@@ -44,17 +45,19 @@ class StatsViewModel(
     // M8 review: built off the main thread, and only while the stats tab is on screen.
     private val shared = rows.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val tracked = life.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private fun today(r: StatsRows) = dateResolver(r.versions)(now())
 
-    val stats: StateFlow<StatsUi?> = combine(shared, mode, year, last30) { r, m, y, l ->
-        if (r == null || r.versions.isEmpty()) null else today(r).let { t -> buildStats(r, t, y ?: t.year, m, l) }
+    val stats: StateFlow<StatsUi?> = combine(shared, tracked, of, year, last30) { r, t, o, y, l ->
+        if (r == null || t == null || r.versions.isEmpty()) null else today(r).let { d -> buildStats(r, d, y ?: d.year, o, l, t) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val review: StateFlow<ReviewUi?> = combine(shared, reviewWeek) { r, (open, week) ->
         if (!open || r == null || r.versions.isEmpty()) null else buildReview(r, today(r), week)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun setMode(m: PixelMode) { mode.value = m }
+    fun show(what: String?) { of.value = what }
     fun shiftYear(by: Int) { stats.value?.let { year.value = it.year + by } }
     fun setLast30(on: Boolean) { last30.value = on }
 

@@ -46,7 +46,7 @@ class SettingsPaneTest {
 
     @Test
     fun `every row is there, with the phone-only ones read-only`() = runComposeUiTest {
-        setContent { LoopDoTheme { SettingsPane(ui, laptop(), Acts()) } }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), Acts(), NoAdmin) } }
         listOf("Settings", "You", "Name", "Reminders", "shared with the phone", "Habits", "Tasks", "Journal", "Before the day ends", "Weekly review",
             "This laptop", "Reminders here", "Start at login", "Quick add", "Pin lock", "Day", "change it on the phone", "Ends at", "04:00",
             "Time zone", "Asia/Kolkata", "Data", "Export, delete account", "on the phone", "Account", "you@example.com", "Sign out",
@@ -56,7 +56,7 @@ class SettingsPaneTest {
     @Test
     fun `this laptop's switches and the shared reminders call through`() = runComposeUiTest {
         val a = Acts()
-        setContent { LoopDoTheme { SettingsPane(ui, laptop(autostart = false), a) } }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(autostart = false), a, NoAdmin) } }
         listOf("Reminders on this laptop", "Start at login", "Habit reminders").forEach { onNodeWithContentDescription(it).performScrollTo().performClick() }
         waitForIdle()
         assertEquals(listOf("pings false", "autostart true", "prefs habits=false tasks=true journal=true"), a.log)
@@ -65,7 +65,7 @@ class SettingsPaneTest {
     @Test
     fun `pin lock on asks twice, a wrong second one starts over`() = runComposeUiTest {
         val a = Acts()
-        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a) } }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a, NoAdmin) } }
         onNodeWithContentDescription("Pin lock").performScrollTo().performClick(); waitForIdle()
         fun type(pin: String) { onNode(hasSetTextAction()).performTextInput(pin); waitForIdle() }
         onNodeWithText("New pin").assertExists(); type("4821")
@@ -80,7 +80,7 @@ class SettingsPaneTest {
     @Test
     fun `turning the pin lock off asks for the pin`() = runComposeUiTest {
         val a = Acts().apply { stored = "4821" }
-        setContent { LoopDoTheme { SettingsPane(ui, laptop(pin = true), a) } }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(pin = true), a, NoAdmin) } }
         onNodeWithContentDescription("Pin lock").performScrollTo().performClick(); waitForIdle()
         onNode(hasSetTextAction()).performTextInput("1111"); waitForIdle()
         onNodeWithText("That's not the pin.").assertExists()
@@ -92,7 +92,7 @@ class SettingsPaneTest {
     @Test
     fun `sign out asks once more first`() = runComposeUiTest {
         val a = Acts()
-        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a) } }
+        setContent { LoopDoTheme { SettingsPane(ui, laptop(), a, NoAdmin) } }
         onNodeWithText("Sign out").performScrollTo().performClick(); waitForIdle()
         assertTrue("sign out" !in a.log, "not on the first click")
         onNodeWithText("Sure? Sign out").performClick(); waitForIdle()

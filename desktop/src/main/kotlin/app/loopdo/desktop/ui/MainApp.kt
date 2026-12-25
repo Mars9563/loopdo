@@ -1,5 +1,6 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.screens.AdminActions
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +61,6 @@ import app.loopdo.screens.habitListUi
 import app.loopdo.screens.rememberLogHands
 import app.loopdo.screens.storedTask
 import app.loopdo.shared.remind.ReminderPrefs
-import app.loopdo.shared.stats.PixelMode
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -261,7 +261,7 @@ private fun StatsPlace(g: DesktopGraph, vm: app.loopdo.client.stats.StatsViewMod
     val review by vm.review.collectAsState()
     val thisWeek by remember { g.thisWeek() }.collectAsState(null)
     val act = remember { object : StatsActions, ReviewActions {
-        override fun setMode(m: PixelMode) = vm.setMode(m)
+        override fun show(what: String?) = vm.show(what)
         override fun shiftYear(by: Int) = vm.shiftYear(by)
         override fun setLast30(on: Boolean) = vm.setLast30(on)
         override fun openReview() = vm.openReview()
@@ -327,5 +327,7 @@ private fun SettingsPlace(g: DesktopGraph) {
             override fun signOut() { scope.launch { g.signOut().onFailure { say("signing out needs the internet. nothing changed; try again when you're online.", bad = true) } } }
         }
     }
-    Box(Modifier.fillMaxSize()) { ui?.let { SettingsPane(it, LaptopSettings(pingsOn, autostartOn, pinOn, email), act) }; Message(said) }
+    val admin = remember { AdminActions({ vm.setSignups(it) }, { vm.invite(it) }, { vm.uninvite(it) }) { vm.refreshAdmin() } }
+    LaunchedEffect(Unit) { vm.refreshAdmin() }
+    Box(Modifier.fillMaxSize()) { ui?.let { SettingsPane(it, LaptopSettings(pingsOn, autostartOn, pinOn, email), act, admin) }; Message(said) }
 }

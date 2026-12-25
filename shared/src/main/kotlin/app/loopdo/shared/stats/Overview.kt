@@ -1,36 +1,29 @@
 package app.loopdo.shared.stats
 
 import app.loopdo.shared.habit.DayOutcome
+import app.loopdo.shared.habit.dayTallies
 import app.loopdo.shared.habit.habitOutcomes
-import app.loopdo.shared.habit.perfectDayOutcomes
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// M8 (spec §2.1, locked stats screen): Year in Pixels, mood vs habits, completion. Mood is a number per day;
+// M8 (spec §2.1, locked stats screen): the year, a bar a day, mood vs habits, completion. Mood is a number per day;
 // no journal text is ever read here (owner).
 
-enum class PixelMode { MOOD, PERFECT }
+/** One day of the year view: what was due, which of it was done (habit ids), and the mood 1..5 if one was written. */
+data class YearDay(val date: LocalDate, val due: Int, val done: Set<String>, val mood: Int?) {
+    val perfect get() = due > 0 && done.size == due
+    /** 0..1 of what was due. */
+    val part get() = if (due == 0) 0f else done.size / due.toFloat()
+}
 
-/**
- * [year] as 12 rows × 31 cells, index [month-1][day-1]. 0 = blank; MOOD: the day's mood 1..5;
- * PERFECT: 2 = perfect day, 1 = active (not perfect). Days that don't exist or haven't come yet stay 0.
- */
-fun yearPixels(year: Int, mode: PixelMode, moods: Map<LocalDate, Int>, input: WeekInput, today: LocalDate): Array<IntArray> {
-    val out = Array(12) { IntArray(31) }
-    val first = LocalDate.of(year, 1, 1)
-    val last = minOf(today, LocalDate.of(year, 12, 31))
-    if (last < first) return out
-    val perfect = if (mode == PixelMode.PERFECT)
-        perfectDayOutcomes(input.habits.map { it.habit }, input.logs, first, last).filter { it.second == DayOutcome.SUCCESS }.map { it.first }.toSet()
-    else emptySet()
-    generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.forEach { d ->
-        out[d.monthValue - 1][d.dayOfMonth - 1] = when (mode) {
-            PixelMode.MOOD -> moods[d]?.coerceIn(0, 5) ?: 0
-            PixelMode.PERFECT -> if (d in perfect) 2 else if (d in input.activeDays) 1 else 0
-        }
+/** [year] with one place per day, 1 January first; null = still to come. */
+fun yearDays(year: Int, moods: Map<LocalDate, Int>, input: WeekInput, today: LocalDate): List<YearDay?> {
+    val first = LocalDate.of(year, 1, 1); val last = LocalDate.of(year, 12, 31)
+    val seen = if (today < first) emptyList() else dayTallies(input.habits.map { it.habit }, input.logs, first, minOf(today, last)).map { t ->
+        YearDay(t.date, t.due.size, t.done, moods[t.date]?.takeIf { it in 1..5 })
     }
-    return out
+    return seen + List(first.lengthOfYear() - seen.size) { null }
 }
 
 data class MoodRow(val label: String, val diff: Double)
@@ -61,7 +54,7 @@ fun moodVsHabits(moods: Map<LocalDate, Int>, journalDays: Set<LocalDate>, input:
     return (rows + listOfNotNull(noJournal?.let { MoodRow("no journal", it) })).sortedByDescending { abs(it.diff) }
 }
 
-data class Completion(val title: String, val percent: Int)
+data class Completion(val title: String, val percent: Int, val id: String = "")
 
 /** Per habit: done ÷ (done + missed) — a frozen day is a miss, today counts only once done. Last 30 days or all time. */
 fun completion(input: WeekInput, today: LocalDate, last30: Boolean): List<Completion> {
@@ -70,6 +63,6 @@ fun completion(input: WeekInput, today: LocalDate, last30: Boolean): List<Comple
         val o = habitOutcomes(h.habit, input.logs[h.habit.id].orEmpty(), today).filter { it.first >= from }
         val done = o.count { it.second == DayOutcome.SUCCESS }
         val total = done + o.count { it.second == DayOutcome.MISS }
-        if (total == 0) null else Completion(h.title, (100.0 * done / total).roundToInt())
+        if (total == 0) null else Completion(h.title, (100.0 * done / total).roundToInt(), h.habit.id)
     }.sortedByDescending { it.percent }
 }

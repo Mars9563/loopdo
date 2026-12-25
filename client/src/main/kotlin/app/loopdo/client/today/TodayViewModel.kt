@@ -73,12 +73,12 @@ class TodayViewModel(
         ticker(now) { dayEndAt(rows.versions, now()) }.map { t -> rows.toModel(t)?.first }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Today as the display's line of dots: now, and a mark at every moment something was done. */
+    /** Today for the lit display: now, a hump of light for every thing done, and the usual day behind. */
     val dayLine: StateFlow<DayLine?> = rows.flatMapLatest { r ->
         if (r.versions.isEmpty()) return@flatMapLatest flowOf(null)
         val dateAt = app.loopdo.shared.day.dateResolver(r.versions)
         val times = ticker(now) { dayEndAt(r.versions, now()) }
-        times.map(dateAt).distinctUntilChanged().flatMapLatest { date -> kotlinx.coroutines.flow.combine(times, actionsOn(date)) { t, done -> dayLine(r.versions, done, t) } }
+        times.map(dateAt).distinctUntilChanged().flatMapLatest { date -> kotlinx.coroutines.flow.combine(times, actionsOn(date)) { t, all -> all.partition { it.on == null || it.on == date }.let { (done, before) -> dayLine(r.versions, done, t, colorsOf(r.habits), before) } } }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The ~/tasks page (M11), from the same rows and day as Today. */

@@ -1,5 +1,6 @@
 package app.loopdo.desktop.ui
 
+import app.loopdo.look.accent
 import app.loopdo.look.LocalNarrow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,13 +101,14 @@ private fun RailKey(p: Place, on: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
     val color = if (on) Look.lit else Look.dim
+    val light = accent.from
     Row(
         Modifier.fillMaxWidth().padding(bottom = 13.dp).sinks(press).cap(13.dp, lift = if (on) .2f else 1f).focusRing(keyFocus(source), 13.dp)
             .drawBehind {
                 if (!on) return@drawBehind
                 val w = 3.dp.toPx(); val h = 26.dp.toPx(); val at = Offset(size.width - w, (size.height - h) / 2)
-                for (i in 3 downTo 1) drawRoundRect(Look.blue.copy(alpha = .10f), Offset(at.x - i * w, at.y - i * w), Size(w + i * w, h + 2 * i * w), CornerRadius(4 * w))
-                drawRoundRect(Look.blue, at, Size(w, h), CornerRadius(2.dp.toPx()))
+                for (i in 3 downTo 1) drawRoundRect(light.copy(alpha = .10f), Offset(at.x - i * w, at.y - i * w), Size(w + i * w, h + 2 * i * w), CornerRadius(4 * w))
+                drawRoundRect(light, at, Size(w, h), CornerRadius(2.dp.toPx()))
             }
             .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.height(54.dp).padding(horizontal = 16.dp),
         Arrangement.spacedBy(13.dp), Alignment.CenterVertically,

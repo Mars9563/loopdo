@@ -5,7 +5,6 @@ import app.loopdo.client.stats.StatsData
 import app.loopdo.client.stats.buildStats
 import app.loopdo.shared.day.dateResolver
 import app.loopdo.shared.stats.FocusKind
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.weekStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -38,11 +37,11 @@ class StatsLiveTest {
         val ra = StatsData(a.sync.db).rows().first { it.versions.isNotEmpty() }
         val rb = StatsData(b.sync.db).rows().first { it.versions.isNotEmpty() }
         val today = dateResolver(ra.versions)(a.trustedClock.now().instant)
-        val sa = buildStats(ra, today, today.year, PixelMode.MOOD, true)
-        val sb = buildStats(rb, today, today.year, PixelMode.MOOD, true)
+        val sa = buildStats(ra, today, today.year)
+        val sb = buildStats(rb, today, today.year)
         assertEquals(sa.week, sb.week)
         assertEquals(sa.completion, sb.completion)
-        assertTrue(sa.pixels.contentDeepEquals(sb.pixels))
+        assertEquals(sa.show, sb.show)
 
         val next = weekStart(today).plusWeeks(1)
         val habit = ra.input.habits.first().habit.id

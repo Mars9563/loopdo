@@ -22,23 +22,23 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * The one material of loopdo_ (locked skeuomorphic design, 2026-12-22): near-black grained plates, grooves, sunken
+ * The one material of loopdo_ (locked skeuomorphic design, 2026-12-22; colour, metal and corners 2026-12-25): graphite grained plates, grooves, sunken
  * wells, keys that press in and light up, lamps and a dot display. This folder is compiled into both the phone and
  * the laptop app, so the two can't drift apart.
  */
 object Look {
     // Plates and caps, top to bottom.
-    val plate0 = Color(0xFF17181B); val plate1 = Color(0xFF0D0E10)
-    val cap0 = Color(0xFF26272C); val cap1 = Color(0xFF17181B)
-    val pocket0 = Color(0xFF08090A); val pocket1 = Color(0xFF101114)
-    val pale0 = Color(0xFFC9CBD3); val pale1 = Color(0xFFB0B3BD); val paleInk = Color(0xFF17181C); val paleSide = Color(0xFF5C5F69)
+    val plate0 = Color(0xFF272933); val plate1 = Color(0xFF15161C)
+    val cap0 = Color(0xFF363945); val cap1 = Color(0xFF20222B)
+    val pocket0 = Color(0xFF0B0C11); val pocket1 = Color(0xFF13141B)
+    val paleInk = Color(0xFF14151A)
     // Light on edges.
-    val edge = Color(0x2BFFFFFF); val top = Color(0x1AFFFFFF); val slot = Color(0x21FFFFFF)
+    val edge = Color(0x33E2E8FF); val top = Color(0x26E2E8FF); val slot = Color(0x21C8D2F0)
     // Words.
-    val ink = Color(0xFFD6D8DE); val dim = Color(0xFF9599A3); val lit = Color(0xFFF4F6FD); val say = Color(0xFFA7B7D2)
-    // Meaning: green done, blue now and focus, red late, amber waiting.
-    val green = Color(0xFF5FD394); val blue = Color(0xFF74AAFF); val hot = Color(0xFFEF8C80); val amber = Color(0xFFF0C274); val focus = Color(0xFFA9B3CF)
-    val lateLamp = Color(0xFFA8362D); val missed = Color(0xFFC0554B); val frozen = Color(0xFF3F78C9)
+    val ink = Color(0xFFDCDFE8); val dim = Color(0xFFA0A5B4); val lit = Color(0xFFF4F6FD); val say = Color(0xFFA7B7D2)
+    // Meaning: green is for tasks and "saved", red late, amber waiting or over. Every other light is a [Hue].
+    val green = Color(0xFF5FD394); val hot = Color(0xFFEF8C80); val amber = Color(0xFFF0C274); val focus = Color(0xFFA9B3CF)
+    val lateLamp = Color(0xFFA8362D); val missed = Color(0xFFE0574A)
 }
 
 /** The type scale. JetBrains Mono on both devices; each app brings its own copy of the font files. */
@@ -81,8 +81,8 @@ val type: LookType @Composable get() = LocalLookType.current
 
 /** The soft light around lit words. */
 @Composable
-fun glow(alpha: Float = 1f): Shadow? = if (alpha <= 0f) null else
-    with(LocalDensity.current) { Shadow(Color(0xFFBECDFF).copy(alpha = .55f * alpha), Offset.Zero, 9.dp.toPx()) }
+fun glow(alpha: Float = 1f, color: Color = accent.from): Shadow? = if (alpha <= 0f) null else
+    with(LocalDensity.current) { Shadow(color.copy(alpha = .8f * alpha), Offset.Zero, 10.dp.toPx()) }
 
 /** The dark line above words stamped into a cap. */
 @Composable

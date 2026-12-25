@@ -19,7 +19,6 @@ import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.HabitLog
 import app.loopdo.shared.habit.HabitSchedule
 import app.loopdo.shared.habit.Recurrence
-import app.loopdo.shared.stats.PixelMode
 import app.loopdo.shared.stats.StatHabit
 import app.loopdo.shared.stats.WeekInput
 import java.time.LocalDate
@@ -53,7 +52,7 @@ class D5FixesTest {
     @Test
     fun `mood vs habits says what the phone says before it has enough days`() = runComposeUiTest {
         val today = LocalDate.of(2026, 11, 19)
-        val s = buildStats(rows(today), today, 2026, PixelMode.MOOD, true)
+        val s = buildStats(rows(today), today, 2026)
         setContent { LoopDoTheme { StatsPane(s, null, StatsPaneRenderTest.NoOp) } }
         onNodeWithText("This shows after 30 days with a mood.").assertExists()
     }

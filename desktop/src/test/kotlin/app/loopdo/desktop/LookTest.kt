@@ -1,5 +1,8 @@
 package app.loopdo.desktop
 
+import app.loopdo.look.Hue
+import app.loopdo.look.Glow
+import app.loopdo.look.DayLight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,14 +36,14 @@ class LookTest {
     @Test fun wordsAreReadable() {
         fun ratio(a: Color, b: Color): Float { val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending(); return (hi + .05f) / (lo + .05f) }
         val grounds = listOf(Look.plate0, Look.plate1, Look.cap0, Look.cap1, Look.pocket0, Look.pocket1, Color.Black)
-        for ((name, c) in listOf("ink" to Look.ink, "dim" to Look.dim, "lit" to Look.lit, "say" to Look.say, "green" to Look.green, "blue" to Look.blue, "hot" to Look.hot, "amber" to Look.amber))
+        for ((name, c) in listOf("ink" to Look.ink, "dim" to Look.dim, "lit" to Look.lit, "say" to Look.say, "green" to Look.green, "hot" to Look.hot, "amber" to Look.amber))
             for (g in grounds) assertTrue(ratio(c, g) >= 4.5f, "$name on $g is ${ratio(c, g)}")
-        assertTrue(ratio(Look.paleInk, Look.pale1) >= 4.5f)
+        assertTrue(ratio(Look.paleInk, Color(0xFFC9CDD8)) >= 4.5f)
     }
 
     /** A sheet with every part, written to build/look.png to compare with the locked mockup. */
     @Test fun sampler() {
-        val swells = listOf(.14f to .8f, .17f to .5f, .22f to .35f, .295f to .4f, .377f to .55f, .51f to .4f, .61f to .45f, .626f to .9f).map { Swell(it.first, it.second) }
+        val swells = listOf(.14f to .8f, .17f to .5f, .22f to .35f, .295f to .4f, .377f to .55f, .51f to .4f, .61f to .45f, .626f to .9f).mapIndexed { i, (at, high) -> Glow("$i", at, high, Hue.PICK[i % 9]) }
         ImageComposeScene(820, 900, Density(1f)) {
             LookTheme(Mono) {
                 Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(2.dp)) {
@@ -49,7 +52,7 @@ class LookTest {
                             Glass(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(17.dp, 12.dp, 17.dp, 8.dp)) {
                                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt("Tue 22 Dec", style = type.date); Txt("7h 20m left", style = type.small, color = Look.say) }
-                                    DayDots(swells, .69f, Modifier.padding(top = 5.dp))
+                                    DayLight(swells, List(60) { .3f }, .69f, listOf(.17f to "08", .33f to "12", .5f to "16", .67f to "20", .83f to "00"), "")
                                 }
                             }
                         }
@@ -57,10 +60,10 @@ class LookTest {
                             Label("Habits", "2 of 4", first = true)
                             PadGrid(listOf(0, 1, 2, 3)) { i, m ->
                                 when (i) {
-                                    0 -> Pad("Meditate", "12 days", true, 1f, 1, false, "", {}, m) {}
-                                    1 -> Pad("Water", "5 of 8 glasses", false, .625f, 8, false, "", {}, m) {}
-                                    2 -> Pad("Read before bed - 30 min", "22:30", false, 0f, 1, false, "", {}, m) {}
-                                    else -> Pad("Gym", "2 of 4 this week", false, 0f, 1, true, "", {}, m) {}
+                                    0 -> Pad("Meditate", "12 days", Hue.MAGENTA, 1, 1, true, false, "", {}, m) {}
+                                    1 -> Pad("Vocab", "words", Hue.CYAN, 5, 8, false, false, "", {}, m) {}
+                                    2 -> Pad("Read before bed - 30 min", "22:30", Hue.YELLOW, 0, 1, true, false, "", {}, m) {}
+                                    else -> Pad("Gym", "2 of 4 this week", Hue.TEAL, 0, 1, true, true, "", {}, m) {}
                                 }
                             }
                             Label("Tasks", "3 left")

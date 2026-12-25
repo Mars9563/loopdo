@@ -26,7 +26,7 @@ enum class Cell { DONE, MISSED, FROZEN, NOT_DUE, OPEN, FUTURE }
 data class StatTask(val id: String, val title: String, val due: LocalDate?, val completedOn: LocalDate?, val lateSince: LocalDate?)
 
 /** [hidden] = deleted forever: left out of per-habit rows, but still counts for perfect days and promises. */
-data class StatHabit(val habit: Habit, val title: String, val sortOrder: Int, val hidden: Boolean = false)
+data class StatHabit(val habit: Habit, val title: String, val sortOrder: Int, val hidden: Boolean = false, val color: String? = null)
 
 data class WeekInput(val habits: List<StatHabit>, val logs: Map<String, List<HabitLog>>, val tasks: List<StatTask>, val activeDays: Set<LocalDate>)
 
