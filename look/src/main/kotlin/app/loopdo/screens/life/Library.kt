@@ -1,5 +1,6 @@
 package app.loopdo.screens.life
 
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -178,7 +179,7 @@ private fun LifeScope.Bookcase() {
     }
     if (all) {
         FlowRow(Modifier.fillMaxWidth().padding(top = 15.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { Txt("Sort by", style = type.meta); Order.entries.forEach { o -> Key(o.words, on = o == order) { order = o } } }
-        Well(query, { query = it }, "Find a book or an author", Modifier.padding(top = 12.dp))
+        Well(query, { query = it }, "Find a book or an author", Modifier.padding(top = 12.dp), keyboard = KeyboardOptions(imeAction = ImeAction.Done))
     } else Actions {
         years.filter { it < year }.maxOrNull()?.let { y -> Key("$y", kind = Kind.TEXT, icon = Icons.back) { year = y } }
         Spacer(Modifier.weight(1f)); (years + today.year).filter { it > year }.minOrNull()?.let { y -> Key("$y", kind = Kind.TEXT, after = Icons.fwd) { year = y } }
@@ -285,7 +286,7 @@ internal fun LifeScope.BookEditor(id: String?, onClose: () -> Unit) {
         SheetTitle(if (old == null) "Add a book" else "Edit the book")
         Field("Name") { Well(title, { title = it.take(200) }, "Name of the book", field = rememberFirstField()) }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            Field("Pages", modifier = Modifier.weight(1f)) { Well(pages, { t -> pages = t.filter(Char::isDigit).take(5) }, "320", label = "Pages", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number), onDone = ::go) }
+            Field("Pages", modifier = Modifier.weight(1f)) { Well(pages, { t -> pages = t.filter(Char::isDigit).take(5) }, "320", label = "Pages", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), onDone = ::go) }
             Field("Author", modifier = Modifier.weight(1f)) { Well(author, { author = it.take(120) }, "Optional", label = "Author", onDone = ::go) }
         }
         Field("Cloth") { ClothKeys(Cloth.of(cloth)) { cloth = it.key } }

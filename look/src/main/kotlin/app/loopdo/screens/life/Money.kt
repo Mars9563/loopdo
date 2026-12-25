@@ -1,5 +1,7 @@
 package app.loopdo.screens.life
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -227,7 +229,7 @@ internal fun LifeScope.CurrencySheet(onClose: () -> Unit) = Sheet("Currency", on
     // Only money that is used somewhere today; Java also knows what was replaced long ago.
     val all = remember { java.util.Locale.getISOCountries().mapNotNull { c -> runCatching { java.util.Currency.getInstance(java.util.Locale.Builder().setRegion(c).build()) }.getOrNull() }.distinct().map { it.currencyCode to it.getDisplayName(java.util.Locale.ENGLISH) }.sortedBy { it.second } }
     val found = all.filter { (c, n) -> query.isBlank() || c.contains(query.trim(), true) || n.contains(query.trim(), true) }
-    SheetTitle("Currency"); Well(query, { query = it }, "Search: krone, THB...", field = rememberFirstField())
+    SheetTitle("Currency"); Well(query, { query = it }, "Search: krone, THB...", field = rememberFirstField(), keyboard = KeyboardOptions(imeAction = ImeAction.Done))
     Spacer(Modifier.height(8.dp))
     found.take(30).forEachIndexed { i, (c, n) -> Line(n, Modifier.opens("Use $n") { hands.prefs { it.copy(currency = c) }; onClose() }, first = i == 0) { Txt(c, style = type.meta) } }
     if (found.isEmpty()) Note("No currency is called that.") else if (found.size > 30) Note("${found.size - 30} more. Type to find yours.", Modifier.padding(top = 8.dp))

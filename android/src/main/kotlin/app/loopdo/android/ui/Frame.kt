@@ -91,6 +91,10 @@ fun Lit(hue: Hue, page: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAccent provides hue, content = page)
 }
 
+/** What opens over a page (a form), in the light of that page. */
+@Composable
+fun InPageLight(content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccent provides (LocalPageLight.current?.hue ?: LocalAccent.current), content = content)
+
 /** The page above, the five tabs below. The keyboard covers the tabs, and the page shrinks to stay above whichever is taller. */
 @Composable
 fun Shell(tab: Tab, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {

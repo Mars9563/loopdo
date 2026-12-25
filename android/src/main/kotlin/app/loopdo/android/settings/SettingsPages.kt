@@ -1,5 +1,6 @@
 package app.loopdo.android.settings
 
+import androidx.compose.ui.text.input.ImeAction
 import app.loopdo.screens.life.LifeScope
 import app.loopdo.screens.life.WhatYouTrack
 import app.loopdo.screens.life.TrackerReminders
@@ -115,7 +116,7 @@ fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, life: LifeScope? = 
 fun ZonePage(onPick: (String) -> Unit, onBack: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val zones = remember(q) { if (q.isBlank()) Zones.all() else Zones.search(q) }
-    Page({ Heading("Time zone", onBack = onBack, under = { Well(q, { q = it }, "Search a city") }) }, onBack = onBack, scroll = null) {
+    Page({ Heading("Time zone", onBack = onBack, under = { Well(q, { q = it }, "Search a city", keyboard = KeyboardOptions(imeAction = ImeAction.Done)) }) }, onBack = onBack, scroll = null) {
         if (zones.isEmpty()) Note("No city by that name. Try a bigger one nearby.")
         LazyColumn(Modifier.fillMaxSize()) { itemsIndexed(zones, key = { _, z -> z }) { i, z -> ZoneRow(z, i == 0) { onPick(z) } } }
     }

@@ -156,10 +156,10 @@ fun LampKey(from: Color, to: Color, label: String, chosen: Boolean, onChoose: ()
 
 private fun Size.center() = Offset(width / 2, height / 2)
 
-/** The small round lamp before a name; [square] for a task. */
+/** The small round lamp before a name; [square] for a task. [dim] < 1 = not lit up (alpha() would cut its glow off in a square). */
 @Composable
-fun Dot(hue: Hue, modifier: Modifier = Modifier, square: Boolean = false, size: Dp = 9.dp) = Spacer(modifier.size(size).drawBehind {
+fun Dot(hue: Hue, modifier: Modifier = Modifier, square: Boolean = false, size: Dp = 9.dp, dim: Float = 1f) = Spacer(modifier.size(size).drawBehind {
     val r = this.size.width / 2
-    drawCircle(Brush.radialGradient(listOf(hue.from.copy(alpha = .5f), Color.Transparent), center, r * 2.6f), r * 2.6f)
-    drawPath(box(this.size, if (square) r * .66f else r), hue.from)
+    drawCircle(Brush.radialGradient(listOf(hue.from.copy(alpha = .5f), Color.Transparent), center, r * 2.6f), r * 2.6f, alpha = dim)
+    drawPath(box(this.size, if (square) r * .66f else r), hue.from, dim)
 })

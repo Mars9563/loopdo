@@ -149,7 +149,7 @@ class LifeViewModel(
         require(amount > 0) { "how much was it?" }
         val c = category ?: actions.addCategory(newCategory)
         val name = if (category != null) x.nameOf(category) else newCategory.trim()
-        val u = actions.spend(amount, c, what.ifBlank { null }, on); onSaved(); say("${x.cash(amount)} on ${name.lowercase()}${on(on)}", u)
+        val u = actions.spend(amount, c, what.ifBlank { null }, on); onSaved(); say("${x.cash(amount)} on ${if (name.drop(1).any(Char::isUpperCase)) name else name.lowercase()}${on(on)}", u)
     }
     override fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, onSaved: () -> Unit) = run { val u = actions.editSpend(s.id, amount, category, what, on); onSaved(); say("Saved", u) }
     override fun removeSpend(s: Spend) = run { val u = actions.removeSpend(s.id); say("Spend deleted", u) }

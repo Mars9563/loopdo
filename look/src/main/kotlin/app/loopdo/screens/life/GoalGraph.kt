@@ -283,7 +283,7 @@ fun LifeScope.GoalBar(c: Chain, g: GraphState) {
             else -> StepBar(c, g, g.step(c))
         }
     }
-    if (g.asking) DateSheet("When would you try again?", c.now.retry, today, maxOf(today, c.now.goal.end ?: today).plusDays(1), { g.picked = null; g.retry = it }, { g.asking = false })
+    if (g.asking) DateSheet("When would you try again?", c.now.retry, today, maxOf(today, c.now.goal.end ?: today).plusDays(1), { g.picked = null; g.retry = it }, { g.asking = false }, far = true)
 }
 
 @Composable

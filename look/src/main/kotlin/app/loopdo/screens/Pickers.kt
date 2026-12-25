@@ -71,7 +71,7 @@ private fun HideKeyboard() {
 
 /** One day, or with [onRange] a first and a last day, from [earliest] on. */
 @Composable
-fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit, end: LocalDate? = null, /** The last day there is to pick. */ latest: LocalDate? = null, onRange: ((LocalDate, LocalDate) -> Unit)? = null) = Sheet(title, onClose) {
+fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit, end: LocalDate? = null, /** The last day there is to pick. */ latest: LocalDate? = null, /** Years away, so the phone may type it too. */ far: Boolean = false, onRange: ((LocalDate, LocalDate) -> Unit)? = null) = Sheet(title, onClose) {
     HideKeyboard()
     fun open(d: LocalDate) = d >= earliest && (latest == null || d <= latest)
     var month by rememberSaveable { mutableStateOf(YearMonth.from(maxOf(start ?: earliest, earliest)).toString()) }
@@ -92,12 +92,12 @@ fun DateSheet(title: String, start: LocalDate?, today: LocalDate, earliest: Loca
         val on = from != null && to != null && d in from..to
         DayTile(d.dayOfMonth, if (on) DayFace.DONE else DayFace.PLAIN, d == today, !open(d), Modifier.weight(1f), words = d.short() + if (on) ", chosen" else "", onClick = if (!open(d)) null else ({ tap(d) }))
     }
-    if (LocalDesk.current && onRange == null) {
+    if ((LocalDesk.current || far) && onRange == null) {
         Spacer(Modifier.height(14.dp))
         // Without a year, a day that must be past is the last one of that name.
         val read = parseDay(typed, today)?.let { if (latest != null && it > latest && !Regex("\\d{4}").containsMatchIn(typed)) it.minusYears(1) else it }
         val day = read?.takeIf(::open)
-        Well(typed, { typed = it }, "Or type it, like 21 Nov", label = "Date", onDone = { day?.let(::tap) })
+        Well(typed, { typed = it }, if (far) "Or type it, like 4 Jul ${today.year + 1}" else "Or type it, like 21 Nov", label = "Date", onDone = { day?.let(::tap) })
         if (typed.isNotBlank()) Note(if (day != null) "Enter picks ${day.short()} ${day.year}." else if (read != null) (if (latest != null) "Pick today or an earlier day." else "Pick today or a later day.") else "Type a day like 21 Nov, tomorrow or 2026-11-21.", Modifier.padding(top = 8.dp))
     }
     Actions {

@@ -1,5 +1,6 @@
 package app.loopdo.look
 
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -90,7 +91,7 @@ internal fun DrawScope.tag(m: TextMeasurer, style: TextStyle, t: Tag, d: Float) 
     val l = m.measure(t.text, if (t.bright) style.copy(color = Color(0xFFE8ECFA), fontWeight = FontWeight.SemiBold) else style)
     val at = Offset(t.x * d - l.size.width * t.side, t.y * d - l.firstBaseline)
     if (t.bright) drawText(l, Color(0xBF080A10), at, drawStyle = Stroke(3 * d)) // a dark edge, so it reads over any light
-    drawText(l, topLeft = at)
+    drawText(l, topLeft = at, drawStyle = Fill) // Android keeps the edge's pen for the next text, unless told
 }
 
 @Composable

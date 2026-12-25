@@ -1,5 +1,7 @@
 package app.loopdo.look
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -153,7 +155,8 @@ fun Well(
             text, { val typed = it.text != text.text; text = it; if (typed) onChange(it.text) },
             field.deskField(onDone).typingField().weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }.padding(vertical = 13.dp),
             enabled = enabled, textStyle = style ?: type.body, cursorBrush = SolidColor(light), singleLine = grow == 1, minLines = lines, maxLines = grow,
-            keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
+            keyboardOptions = if (keyboard != KeyboardOptions.Default) keyboard else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (onDone == null) ImeAction.Next else ImeAction.Done),
+            keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, visualTransformation = hidden,
             decorationBox = { inner -> Box { if (text.text.isEmpty()) Txt(hint, style = style ?: type.body, color = Look.dim, maxLines = 1); inner() } },
         )
         after?.invoke(this)

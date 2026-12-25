@@ -86,7 +86,7 @@ fun Key(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            lamp?.let { Dot(it, Modifier.alpha(if (lit) 1f else .75f), square) }
+            lamp?.let { Dot(it, square = square, dim = if (lit) 1f else .75f) }
             icon?.let { Icon(it, color, size = 18.dp) }
             val shadow = if (kind == Kind.PALE && !lit) null else if (lit) glow() else stamped()
             if (label.isNotEmpty()) Txt(label, style = type.key.copy(shadow = shadow), color = color, align = TextAlign.Center)

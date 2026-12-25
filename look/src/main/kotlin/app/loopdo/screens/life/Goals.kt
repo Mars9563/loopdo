@@ -99,7 +99,13 @@ private val MONTH_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
 internal fun GoalStep.parts(): List<Part> = fed.filter { it.source.task == null }.map { Part(Hue.of(it.source.color), it.source.week?.share?.toFloat() ?: if (it.source.done) 1f else 0f) }
 internal val GoalStep.face get() = when { place -> Face.PLACE; passed -> Face.PASSED; current -> Face.NOW; else -> Face.LATER }
-internal val GoalStep.letters get() = short ?: percent?.let { "$it%" } ?: "--"
+/** In its circle: a short name, how well it is fed, a tick once reached, or its first letters while it waits for its turn. */
+internal val GoalStep.letters get() = short ?: when {
+    passed -> "\u2713"
+    percent != null -> "$percent%"
+    current -> "--"
+    else -> goal.title.split(' ').filter { it.isNotEmpty() }.let { w -> if (w.size == 1) w[0].take(2) else w.take(2).joinToString("") { it.take(1) } }.uppercase()
+}
 /** "194 days", "1 day". */
 internal fun daysWords(n: Int) = "$n ${if (abs(n) == 1) "day" else "days"}"
 
@@ -187,7 +193,7 @@ private fun LifeScope.EndKeys(title: String, end: LocalDate?, after: LocalDate?,
         test?.let { Key("Next test, ${it.full().substringAfter(' ')}", on = end == it) { onEnd(it) } }
         Key(if (end != null && end != test) end.full() else "Pick a date", on = end != null && end != test) { open = true }
     }
-    if (open) DateSheet("By when?", end, today, today, onEnd, { open = false })
+    if (open) DateSheet("By when?", end, today, today, onEnd, { open = false }, far = true)
 }
 
 @Composable

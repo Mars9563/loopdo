@@ -337,7 +337,7 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
                 // A habit ticked in a goal's graph speaks here too.
                 val say = listOfNotNull(lifeSay, habitSay, todaySnack?.let { s -> Say(s.text, s.id, s.bad, s.undo?.let { { todayVm.undo(s) } }) { todayVm.dismissSnack(s.id) } }).maxByOrNull { it.id }
                 if (life != null) places.SaveableStateProvider("${tab.name}/$top") { LifePlace(life, top, say) { stack(tab) { it.dropLast(1) } } }
-            } else when (tab) {
+            } else places.SaveableStateProvider("${tab.name}/") { when (tab) { // so the tab is as it was when the page over it closes
                 Tab.TODAY -> if (settingsOpen) app.loopdo.android.settings.SettingsPages(
                     settingsVm,
                     app.loopdo.android.settings.SettingsHost(
@@ -356,8 +356,8 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
                 Tab.HABITS -> app.loopdo.android.habits.HabitsTab(habitsVm, pending?.habit, pending?.nonce ?: 0L, life, lifeSay, { stack(tab) { it + LifePlaces.NEW } }) { handled() }
                 Tab.JOURNAL -> app.loopdo.android.journal.JournalTab(journalVm, openWriter = pending?.write == true) { handled() }
                 Tab.STATS -> app.loopdo.android.stats.StatsTab(statsVm, openReview = pending?.review == true, life, lifeSay) { handled() }
-            }
-            life?.LifeSheets()
+            } }
+            life?.let { app.loopdo.android.ui.InPageLight { it.LifeSheets() } }
         }
     }
 }
