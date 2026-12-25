@@ -90,7 +90,7 @@ private fun LifeScope.Tank() {
 }
 
 @Composable
-private fun LifeScope.Cups() {
+internal fun LifeScope.Cups() {
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(9.dp)) {
         life.prefs.cups.forEach { c -> CupKey(Icons.cup(c.name, c.ml), c.name, life.water(c.ml.toLong()), Modifier.weight(1f)) { hands.pour(c.ml, day) } }
     }

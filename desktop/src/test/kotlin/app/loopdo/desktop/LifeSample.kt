@@ -76,7 +76,7 @@ object LifeSample {
     private fun goal(n: Int, title: String, end: String?, after: Int? = null, jlpt: Int? = null, kind: GoalKind = GoalKind.GOAL, year: Int? = null, target: Long? = null, direction: String? = null) =
         Goal(id(n), title, kind, year, end?.let(LocalDate::parse), after?.let(::id), target, direction, jlpt, n, null, emptyMap(), emptyMap())
     private val goals = listOf(goal(1, "JLPT N5", "2027-07-04", jlpt = 5), goal(2, "JLPT N4", "2027-12-05", 1, 4), goal(3, "JLPT N3", "2028-07-02", 2, 3), goal(4, "Iceland", "2028-10-01", 3, kind = GoalKind.PLACE), goal(5, "Good health", null),
-        goal(6, "books", null, kind = GoalKind.BOOKS, year = 2026, target = 12), goal(7, "water", null, kind = GoalKind.WATER, year = 2026), goal(8, "sleep", null, kind = GoalKind.SLEEP, year = 2026), goal(9, "weight", null, kind = GoalKind.WEIGHT, year = 2026, direction = "lose"))
+        goal(6, "books", null, kind = GoalKind.BOOKS, year = 2026, target = 12), goal(7, "water", null, kind = GoalKind.WATER, year = 2026), goal(8, "sleep", null, kind = GoalKind.SLEEP, year = 2026), goal(9, "weight", null, kind = GoalKind.WEIGHT, year = 2026, direction = "down"))
     private fun link(goal: Int, kind: String, item: String?, t: Tracker? = null) = GoalLink("l$goal$item$t", id(goal), kind, item, t)
     private val links = listOf(link(1, "habit", "vocab"), link(1, "habit", "kanji"), link(1, "habit", "minna"), link(1, "habit", "listen"), link(1, "task", "t1"), link(1, "task", "t2"),
         link(5, "habit", "gym"), link(5, "tracker", null, Tracker.WATER), link(5, "tracker", null, Tracker.SLEEP), link(5, "tracker", null, Tracker.FOOD))

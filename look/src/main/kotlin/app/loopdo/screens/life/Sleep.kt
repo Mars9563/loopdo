@@ -53,7 +53,7 @@ internal fun LifeScope.sleepPage() = LifePage(
 )
 
 @Composable
-private fun LifeScope.Night() {
+internal fun LifeScope.Night() {
     val logged = life.nights[day]; val start = remember(day, logged) { life.dialFor(day) }
     var bed by rememberSaveable(day, logged) { mutableIntStateOf(start.first) }; var wake by rememberSaveable(day, logged) { mutableIntStateOf(start.second) }
     fun fits(b: Int, w: Int) = nightIsValid(b, w)

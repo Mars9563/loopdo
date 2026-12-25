@@ -24,6 +24,9 @@ fun canPass(endDate: LocalDate?, today: LocalDate): Boolean = endDate == null ||
 fun jlptDays(year: Int): List<LocalDate> =
     listOf(Month.JULY, Month.DECEMBER).map { LocalDate.of(year, it, 1).with(TemporalAdjusters.firstInMonth(DayOfWeek.SUNDAY)) }
 
+/** "JLPT N4" or just "N4" names a level of the JLPT; its dates are known then. */
+fun jlptIn(title: String): Int? = Regex("""(?<![A-Za-z0-9])N([1-5])(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE).find(title)?.groupValues?.get(1)?.toInt()
+
 fun nextJlpt(after: LocalDate): LocalDate = (jlptDays(after.year) + jlptDays(after.year + 1)).first { it > after }
 
 /**

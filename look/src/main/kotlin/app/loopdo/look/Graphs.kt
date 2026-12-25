@@ -70,8 +70,8 @@ fun Graph(head: String, sub: String, modifier: Modifier = Modifier, height: Dp =
             val w = maxWidth.value; val p = remember(w, height, plot) { plot(w, height.value) }; val hit = at?.let(p.hits::getOrNull)
             Column {
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(14.dp, 11.dp, 14.dp, 0.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                    Txt(hit?.head ?: head, Modifier.weight(1f), type.h2.copy(fontSize = type.title.fontSize * .94f), Color(0xFFF1F4FF), maxLines = 1)
-                    Txt(hit?.sub ?: sub, style = type.meta, align = TextAlign.End, maxLines = 2)
+                    Txt(hit?.head ?: head, style = type.h2.copy(fontSize = type.title.fontSize * .94f), color = Color(0xFFF1F4FF), maxLines = 1)
+                    Txt(hit?.sub ?: sub, Modifier.weight(1f), type.meta, align = TextAlign.End, maxLines = 2)
                 }
                 Box(
                     Modifier.fillMaxWidth().height(height).semantics { contentDescription = words }
@@ -117,7 +117,7 @@ private fun DrawScope.blank(x: Float, y: Float) = drawCircle(Color(0xFF7B8193), 
  * A line of light over a month. [v] null = nothing written down (a small ring, left out of averages); [ghost] = last
  * month; above [lim] it turns amber when [over] is on. [n] places even if the month has got only [v].size days so far.
  */
-fun area(w: Float, h: Float, v: List<Float?>, hue: Hue, max: Float, ghost: List<Float?> = emptyList(), lim: Float? = null, limWords: String = "", over: Boolean = false, n: Int = maxOf(31, v.size), read: (Int) -> Pair<String, String>): Plot {
+fun area(w: Float, h: Float, v: List<Float?>, hue: Hue, max: Float, ghost: List<Float?> = emptyList(), lim: Float? = null, limWords: String = "", over: Boolean = false, n: Int = maxOf(31, v.size), at: Map<Int, String> = weeks(n), read: (Int) -> Pair<String, String>): Plot {
     fun y(q: Float) = h - q / max * (h - TOP - 8)
     fun x(i: Int) = mid(w, n, i)
     val p = v.mapIndexed { i, q -> Offset(x(i), y(q ?: 0f)) }; val shape = curve(p, h); val edge = curve(p); val high = v.maxOf { it ?: 0f }
@@ -126,7 +126,7 @@ fun area(w: Float, h: Float, v: List<Float?>, hue: Hue, max: Float, ghost: List<
     val back = ghost.takeIf { it.size > 1 }?.let { g -> Path().apply { moveTo(x(0), h); g.forEachIndexed { i, q -> lineTo(x(i), y(q ?: 0f)) }; lineTo(x(g.lastIndex), h); close() } }
     fun DrawScope.risen(ms: Float, f: DrawScope.() -> Unit) = scale(1f, grown(ms, 0), Offset(0f, h)) { f() }
     return Plot(
-        hits = v.mapIndexed { i, q -> read(i).let { (a, b) -> Hit(x(i), step(w, n), y(q ?: 0f), a, b) } }, lines = weeks(n).map { (i, t) -> x(i) to t },
+        hits = v.mapIndexed { i, q -> read(i).let { (a, b) -> Hit(x(i), step(w, n), y(q ?: 0f), a, b) } }, lines = at.map { (i, t) -> x(i) to t },
         tags = listOfNotNull(lim?.let { Tag(limWords, w - 9, y(it) - 5, 1f, true) }), glow = 13f, glowShare = .55f,
         behind = { back?.let { drawPath(it, GHOST) } }, light = { drawPath(shape, hue.to) },
         draw = { ms -> risen(ms) {

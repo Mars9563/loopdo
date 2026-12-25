@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,7 +81,7 @@ fun rememberLifeState(): LifeState = rememberSaveable(saver = LifeState.Saver) {
 
 /** Everything a block needs: what there is, what can be done, what is open. */
 @Stable
-class LifeScope(val ui: LifeUi, val hands: LifeHands, val state: LifeState, val openGoal: (String) -> Unit) {
+class LifeScope(val ui: LifeUi, val hands: LifeHands, val state: LifeState, val ways: LifeWays = LifeWays()) {
     val life get() = ui.life
     val today get() = life.today
     val day get() = state.day(today)
@@ -127,8 +128,8 @@ internal fun LifeScope.Feeds(t: Tracker) {
     if (goals.isEmpty() && year?.goal == null) return
     FlowRow(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Txt("Feeds", style = type.tiny)
-        year?.let { y -> if (y.goal != null) Key("This year") { openGoal("year:${y.kind.key}") } }
-        goals.forEach { g -> Key(g.title) { openGoal(g.id) } }
+        year?.let { y -> if (y.goal != null) Key("This year") { ways.goal("year:${y.kind.key}") } }
+        goals.forEach { g -> Key(g.title) { ways.goal(g.id) } }
     }
 }
 
@@ -164,6 +165,7 @@ fun LifeScope.LifeSheets() {
         "promise" -> PromiseSheet(close)
         "meal" -> MealSheet(id.toInt(), close); "editmeal" -> EditMealSheet(id, close); "foodtarget" -> FoodTargetSheet(close)
         "pages" -> PagesSheet(id, close); "book" -> BookSheet(id, close); "addbook" -> BookEditor(null, close); "editbook" -> BookEditor(id, close); "pagestarget" -> PagesTargetSheet(close)
+        "newgoal" -> NewGoalSheet(close); "attach" -> AttachSheet(id, close); "after" -> AfterSheet(id, close); "editgoal" -> EditGoalSheet(id, close)
         "spend" -> SpendSheet(close); "spent" -> SpentSheet(id, close); "editspend" -> EditSpendSheet(id, close); "money" -> MoneySheet(close); "currencies" -> CurrencySheet { state.open("money") }; "category" -> CategorySheet(id) { state.open("money") }
     }
 }

@@ -40,18 +40,18 @@ import androidx.compose.ui.unit.sp
 /** A small lit screen: [label] on top, [value] in the thing's own light, [note] and whatever [under] draws below. */
 @Composable
 fun Lcd(
-    hue: Hue, label: String?, value: String, modifier: Modifier = Modifier, note: String? = null, size: Float = 19.2f, light: Boolean = true,
+    hue: Hue, label: String?, value: String, modifier: Modifier = Modifier, note: String? = null, size: Float = 19.2f, light: Boolean = true, /** "7h" with a small h. */ smallUnits: Boolean = true, /** How big its words are. */ words: Float = 1f,
     align: Alignment.Horizontal = Alignment.Start, pad: PaddingValues = PaddingValues(11.dp, 9.dp, 11.dp, 8.dp), between: (@Composable ColumnScope.() -> Unit)? = null, under: (@Composable ColumnScope.() -> Unit)? = null,
 ) = Column(modifier.lcd(hue, 18.dp.takeIf { size > 30 } ?: 13.dp, light).padding(pad), horizontalAlignment = align) {
     val t = type.body.copy(fontWeight = if (size > 30) FontWeight.ExtraBold else FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.3f).sp, letterSpacing = (-.05).em, color = hue.from.pale(.3f))
-    label?.let { Txt(it, style = type.tiny.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.8.sp), color = hue.from, maxLines = 1) }
+    label?.let { Txt(it, style = type.tiny.copy(fontWeight = FontWeight.SemiBold, fontSize = (11.8f * words).sp), color = hue.from, maxLines = 1) }
     Txt(buildAnnotatedString {
         // Letters after a number ("7h 05m") are smaller than the number.
-        if (!Regex("""\d+h \d+m""").matches(value)) append(value)
+        if (!smallUnits || !Regex("""\d+h \d+m""").matches(value)) append(value)
         else value.forEach { c -> if (c.isLetter()) withStyle(SpanStyle(hue.from.pale(.3f).copy(alpha = .85f), fontSize = (size * .7f).sp, fontWeight = FontWeight.Medium)) { append(c) } else append(c) }
     }, style = t, maxLines = 1)
     between?.invoke(this)
-    note?.let { Txt(it, style = type.tiny.copy(fontSize = 11.5.sp), color = Color(0xFFE4E8F5).mix(hue.from, .35f), maxLines = 2) }
+    note?.let { Txt(it, style = type.tiny.copy(fontSize = (11.5f * words).sp, lineHeight = (16 * words).sp), color = Color(0xFFE4E8F5).mix(hue.from, .35f), maxLines = 2) }
     if (under != null) { Spacer(Modifier.weight(1f, fill = false).heightIn(min = 5.dp)); under() }
 }
 

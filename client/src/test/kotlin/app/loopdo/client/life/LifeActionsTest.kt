@@ -105,6 +105,8 @@ class LifeActionsTest {
         val undo = act.pass(n5)
         assertEquals(setOf(vocab.id, kanji.id, "sleep"), fed(n4)); assertTrue(fed(n5).isEmpty()); assertEquals(today, rows().goals.first { it.id == n5 }.passedOn)
         undo(); assertEquals(before, listOf(n5, n4, place).associateWith { fed(it) }); assertNull(rows().goals.first { it.id == n5 }.passedOn)
+        // A goal put after N4 goes between N4 and Iceland.
+        val n3 = act.createGoal(GoalDraft("JLPT N3", after = n4, jlpt = 3)); assertEquals(mapOf(n3 to n4, place to n3), rows().goals.filter { it.id == n3 || it.id == place }.associate { it.id to it.after }); act.removeGoal(n3)
         // N4 deleted: Iceland now follows N5, and back.
         val back = act.removeGoal(n4); assertEquals(n5, rows().goals.first { it.id == place }.after); back(); assertEquals(n4, rows().goals.first { it.id == place }.after)
     }

@@ -90,6 +90,10 @@ class LifeTest {
         assertEquals(d("2027-07-04"), nextJlpt(today)); assertEquals(d("2027-12-05"), nextJlpt(d("2027-07-04"))); assertEquals(d("2027-07-04"), nextJlpt(d("2026-12-06")))
     }
 
+    @Test fun aNameTellsItsJlptLevel() {
+        assertEquals(listOf(4, 2, 5, null, null, null), listOf("JLPT N4", "n2", "Pass the N5 test", "N6", "Run 10k", "JN1x").map(::jlptIn))
+    }
+
     @Test fun missingAStepMovesEverythingAfterIt() {
         assertEquals(d("2027-12-05"), suggestedRetry(road[0])); assertNull(suggestedRetry(road[3]))
         val s = slip(road, n5, d("2027-12-05"))

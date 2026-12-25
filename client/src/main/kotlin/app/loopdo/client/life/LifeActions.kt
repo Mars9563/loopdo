@@ -237,6 +237,8 @@ class LifeActions(
         write { tx ->
             val order = tx.get("SELECT coalesce(max(sort_order), -1) + 1 FROM goals") { it.getLong(0)!! }
             tx.put("goals", id.toString(), "title" to d.title.trim(), "kind" to d.kind.key, "end_date" to d.end?.toString(), "after_goal_id" to d.after, "jlpt" to d.jlpt, "sort_order" to order)
+            // Put after a step that already had one after it, it goes between the two.
+            d.after?.let { a -> tx.getAll("SELECT id FROM goals WHERE after_goal_id = ? AND id <> ? AND deleted_at IS NULL", listOf(a, id.toString())) { it.getString(0)!! } }?.forEach { tx.set("goals", it, "after_goal_id" to id.toString()) }
             d.feeds.forEach { tx.link(id, it) }
         }
         return id.toString()
