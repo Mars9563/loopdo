@@ -2,7 +2,7 @@ package app.loopdo.server.upload
 
 /** How a JSON value is bound: as text, cast by Postgres. */
 enum class Col(val cast: String) {
-    TEXT(""), INT("::int"), BOOL("::boolean"), DATE("::date"), TIME("::time"),
+    TEXT(""), INT("::int"), LONG("::bigint"), BOOL("::boolean"), DATE("::date"), TIME("::time"),
     TIMESTAMPTZ("::timestamptz"), UUID("::uuid"), JSONB("::jsonb"), SMALLINT_ARRAY("::smallint[]"),
 }
 
@@ -14,6 +14,8 @@ enum class Col(val cast: String) {
 data class TableSpec(val name: String, val ops: Set<String>, val columns: Map<String, Col>)
 
 private val ALL = setOf("PUT", "PATCH", "DELETE")
+/** One row per day or slot, only ever overwritten. (Above [TABLES]: top-level values are set up in order.) */
+private val KEEPS_NO_DELETED_AT = setOf("tracker_targets", "weigh_ins")
 
 val TABLES: Map<String, TableSpec> = listOf(
     TableSpec("profiles", setOf("PATCH"), mapOf(
@@ -21,7 +23,7 @@ val TABLES: Map<String, TableSpec> = listOf(
     TableSpec("habits", ALL, mapOf(
         "title" to Col.TEXT, "kind" to Col.TEXT, "target" to Col.INT, "reminder_time" to Col.TIME,
         "archived_on" to Col.DATE, "sort_order" to Col.INT,
-        "step" to Col.INT, "unit" to Col.TEXT, "deleted_at" to Col.TIMESTAMPTZ,
+        "step" to Col.INT, "unit" to Col.TEXT, "color" to Col.TEXT, "deleted_at" to Col.TIMESTAMPTZ,
         "evidence" to Col.JSONB)), // proof of when an archive was made; checked, not stored (M6.5)
     TableSpec("habit_schedules", setOf("PUT", "DELETE"), mapOf(
         "habit_id" to Col.UUID, "valid_from" to Col.DATE, "recurrence" to Col.TEXT, "weekdays" to Col.SMALLINT_ARRAY,
@@ -52,7 +54,25 @@ val TABLES: Map<String, TableSpec> = listOf(
     TableSpec("journal_lines", setOf("PUT", "PATCH"), mapOf(
         "entry_id" to Col.UUID, "stamped_at" to Col.TIMESTAMPTZ, "text" to Col.TEXT, "edited_at" to Col.TIMESTAMPTZ,
         "deleted_at" to Col.TIMESTAMPTZ, "sort_order" to Col.INT)),
+    // Life features (0014). Never deleted: deleted_at is set. The dated ones may be for any day up to today.
+    life("tracker_targets", "tracker" to Col.TEXT, "valid_from" to Col.DATE, "value" to Col.LONG),
+    life("water_logs", "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "ml" to Col.INT),
+    life("sleep_logs", "loopdo_date" to Col.DATE, "slept_min" to Col.INT, "woke_min" to Col.INT),
+    life("food_logs", "loopdo_date" to Col.DATE, "part" to Col.INT, "logged_at" to Col.TIMESTAMPTZ, "kcal" to Col.INT, "what" to Col.TEXT),
+    life("books", "title" to Col.TEXT, "author" to Col.TEXT, "pages" to Col.INT, "cloth" to Col.TEXT, "sort_order" to Col.INT),
+    life("book_reads", "book_id" to Col.UUID, "started_on" to Col.DATE, "finished_on" to Col.DATE, "front_at" to Col.TIMESTAMPTZ),
+    life("reading_logs", "read_id" to Col.UUID, "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "pages" to Col.INT),
+    life("money_categories", "name" to Col.TEXT, "sort_order" to Col.INT),
+    life("spends", "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "category_id" to Col.UUID, "what" to Col.TEXT, "amount" to Col.LONG),
+    life("goals", "title" to Col.TEXT, "kind" to Col.TEXT, "year" to Col.INT, "end_date" to Col.DATE, "after_goal_id" to Col.UUID,
+        "target" to Col.LONG, "direction" to Col.TEXT, "jlpt" to Col.INT, "sort_order" to Col.INT, "passed_on" to Col.DATE,
+        "layout_phone" to Col.JSONB, "layout_laptop" to Col.JSONB),
+    life("goal_links", "goal_id" to Col.UUID, "kind" to Col.TEXT, "item_id" to Col.UUID, "tracker" to Col.TEXT),
+    life("weigh_ins", "goal_id" to Col.UUID, "slot" to Col.TEXT, "weighed_on" to Col.DATE, "grams" to Col.INT),
 ).associateBy { it.name }
+
+private fun life(name: String, vararg columns: Pair<String, Col>) =
+    TableSpec(name, setOf("PUT", "PATCH"), if (name in KEEPS_NO_DELETED_AT) mapOf(*columns) else mapOf(*columns, "deleted_at" to Col.TIMESTAMPTZ))
 
 /** Server-decided columns, written alongside the client's. */
 val SERVER_COLUMNS: Map<String, Col> = mapOf("verified" to Col.BOOL, "completed_on" to Col.DATE, "late_since" to Col.DATE)

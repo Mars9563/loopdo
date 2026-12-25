@@ -19,7 +19,7 @@ data class TimeResponse(val serverTime: String, val sig: String)
 fun Route.timeRoutes(deps: Deps) {
     get("/time") {
         val user = call.principal<UserPrincipal>()!!
-        deps.db.asUser(user.id) { c -> c.createStatement().use { it.execute("select 1") } }
+        deps.db.asUser(user.id) { c -> c.createStatement().use { it.execute("select public.note_seen()") } }
         val now = deps.clock()
         call.respond(TimeResponse(now.toString(), signAnchor(deps.anchorSecret, user.id.toString(), now)))
     }

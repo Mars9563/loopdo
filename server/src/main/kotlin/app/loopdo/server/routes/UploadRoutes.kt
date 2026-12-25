@@ -41,6 +41,7 @@ fun Route.uploadRoutes(deps: Deps) {
             deps.db.asUser(user.id) { c ->
                 val applier = Applier(c, user.id, deps.anchorSecret, now, deps.previousAnchorSecret)
                 req.ops.forEachIndexed(applier::apply)
+                c.createStatement().use { it.execute("select public.note_seen()") }
             }
             call.respond(UploadApplied(req.ops.size))
         } catch (r: Rejected) {

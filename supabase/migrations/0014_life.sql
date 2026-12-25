@@ -132,7 +132,7 @@ create table if not exists public.spends (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   unique (id, user_id),
-  foreign key (category_id, user_id) references public.money_categories (id, user_id)
+  foreign key (category_id, user_id) references public.money_categories (id, user_id) on delete cascade -- only an account wipe ever deletes
 );
 create index if not exists spends_day on public.spends (user_id, loopdo_date);
 create index if not exists spends_category on public.spends (category_id, user_id);

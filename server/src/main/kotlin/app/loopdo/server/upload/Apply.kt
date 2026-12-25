@@ -3,6 +3,9 @@ package app.loopdo.server.upload
 import app.loopdo.server.loadDaySettingsVersions
 import app.loopdo.shared.day.DaySettingsVersion
 import app.loopdo.shared.day.dateResolver
+import app.loopdo.shared.life.canPass
+import app.loopdo.shared.life.mayLogOn
+import app.loopdo.shared.life.weighingOpens
 import app.loopdo.shared.stats.MAX_FOCUS
 import app.loopdo.shared.stats.focusWindowOpen
 import app.loopdo.shared.time.ClaimResult
@@ -95,6 +98,10 @@ class Applier(
                 "journal_lines" -> lineRules(i, op.op, id, data, op.old)
                 "weekly_focus" -> focusRules(i, op.op, id, data)
                 "device_presence" -> presenceRules(i, op.op, id, data)
+                "water_logs", "sleep_logs", "food_logs", "reading_logs", "spends" -> { notLater(i, data, "loopdo_date"); Prepared(data) }
+                "book_reads" -> { notLater(i, data, "started_on"); notLater(i, data, "finished_on"); Prepared(data) }
+                "goals" -> { goalRules(i, id, data); Prepared(data) }
+                "weigh_ins" -> { weighRules(i, id, data); Prepared(data) }
                 else -> Prepared(data)
             }
             if (p.skip) return
@@ -356,6 +363,33 @@ class Applier(
         val proven = if (sent["evidence"] is JsonObject) runCatching { verifiedDay(i, sent) }.getOrNull() else null
         if (proven != null && archived == proven.plusDays(1)) return Prepared(data)
         return if (archived < tomorrow) Prepared(data.with("archived_on", tomorrow.toString())) else Prepared(data)
+    }
+
+    /** A day that hasn't come can't be written. One day of slack: a device's clock may cross midnight before the server's. */
+    private fun notLater(i: Int, data: JsonObject, column: String) {
+        if (data.date(column)?.let { !mayLogOn(it, today(i).plusDays(1)) } == true) throw Rejected("FUTURE", i)
+    }
+
+    /** A goal is passed on its date or later, never before (owner, 2026-12-25). */
+    private fun goalRules(i: Int, id: UUID, data: JsonObject) {
+        val passed = data.date("passed_on") ?: return
+        notLater(i, data, "passed_on")
+        val end = if ("end_date" in data) data.date("end_date")
+            else queryOne("select end_date from public.goals where id = ?::uuid", id.toString()) { it.getObject(1, LocalDate::class.java) }
+        if (!canPass(end, passed)) throw Rejected("TOO_EARLY", i)
+    }
+
+    /** The second weighing opens on the 1 January after the goal's year. */
+    private fun weighRules(i: Int, id: UUID, data: JsonObject) {
+        notLater(i, data, "weighed_on")
+        val stored = queryOne("select slot, weighed_on, goal_id::text from public.weigh_ins where id = ?::uuid", id.toString()) {
+            Triple(it.getString(1), it.getObject(2, LocalDate::class.java), it.getString(3))
+        }
+        if ((data.text("slot") ?: stored?.first) != "end") return
+        val goal = data.text("goal_id") ?: stored?.third ?: throw Rejected("BAD_OP", i)
+        val year = queryOne("select year from public.goals where id = ?::uuid", goal) { it.getInt(1) } ?: throw Rejected("FORBIDDEN", i)
+        val on = data.date("weighed_on") ?: stored?.second ?: throw Rejected("BAD_OP", i)
+        if (on < weighingOpens(year)) throw Rejected("TOO_EARLY", i)
     }
 
     /** Checklist items are created once (PUT); a second device creating the same item doesn't reset its tick. */

@@ -1,6 +1,7 @@
 package app.loopdo.server
 
 import app.loopdo.server.routes.accountRoutes
+import app.loopdo.server.routes.adminRoutes
 import kotlinx.coroutines.launch
 import app.loopdo.server.routes.photoRoutes
 import app.loopdo.server.routes.settingsRoutes
@@ -67,6 +68,7 @@ fun Application.loopdoModule(deps: Deps) {
                 settingsRoutes(deps)
                 photoRoutes(deps)
                 accountRoutes(deps)
+                adminRoutes(deps)
             }
         }
     }
