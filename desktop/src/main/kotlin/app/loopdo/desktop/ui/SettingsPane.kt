@@ -1,7 +1,7 @@
 package app.loopdo.desktop.ui
 
-import app.loopdo.screens.AdminBlock
-import app.loopdo.screens.AdminActions
+import app.loopdo.screens.life.WhatYouTrack
+import app.loopdo.screens.life.TrackerReminders
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +31,12 @@ import app.loopdo.look.Switch
 import app.loopdo.look.Txt
 import app.loopdo.look.sentence
 import app.loopdo.look.type
+import app.loopdo.screens.AdminActions
+import app.loopdo.screens.AdminBlock
 import app.loopdo.screens.NameSheet
 import app.loopdo.screens.ReminderRows
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.screens.name
 import app.loopdo.shared.remind.ReminderPrefs
 
 /** This laptop's own switches (not synced). */
@@ -51,7 +55,7 @@ interface SettingsActions {
 
 /** What is shared with the phone on the left, what belongs to this laptop on the right. */
 @Composable
-fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions, admin: AdminActions) {
+fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions, admin: AdminActions, life: LifeScope? = null) {
     var naming by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf<PinStep?>(null) }
     var how by remember { mutableStateOf(false) }
@@ -60,8 +64,9 @@ fun SettingsPane(s: SettingsUi, laptop: LaptopSettings, act: SettingsActions, ad
         Pocket(1f) {
             Label("You", first = true)
             Line("Name", first = true) { Key(s.name.ifBlank { "Not set" }, say = "Name: ${s.name.ifBlank { "not set" }}. Changes it.") { naming = true } }
+            life?.WhatYouTrack()
             Label("Reminders", "shared with the phone")
-            ReminderRows(s.prefs, act::setPrefs)
+            ReminderRows(s.prefs, act::setPrefs); life?.TrackerReminders()
             Label("Day", "change it on the phone")
             Fact("Ends at", s.dayEnd.toString(), first = true)
             Fact("Time zone", s.zone.id.replace('_', ' '))

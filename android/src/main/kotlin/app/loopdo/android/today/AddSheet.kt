@@ -1,5 +1,10 @@
 package app.loopdo.android.today
 
+import androidx.compose.runtime.key
+import app.loopdo.screens.life.AddMode
+import app.loopdo.screens.life.AddForm
+import app.loopdo.screens.life.addModes
+import app.loopdo.screens.life.LifeScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -60,7 +65,24 @@ fun AddSheet(
     error: String? = null,
     /** The list it opens with (from a list's page); the task then starts without a date. */
     startList: String? = null,
+    /** What you track can be written down here too. */
+    life: LifeScope? = null,
 ) = Sheet("Add", onDismiss) {
+    var track by rememberSaveable { mutableStateOf<AddMode?>(null) }
+    val modes = life?.addModes() ?: listOf(AddMode.TASK, AddMode.LINE)
+    val mode = track?.takeIf { it in modes } ?: if (journal) AddMode.LINE else AddMode.TASK
+    Selector(modes.map { it to if (it == AddMode.LINE && modes.size < 4) "Journal line" else it.words }, mode) { m -> track = m.takeIf { it.tracks }; if (!m.tracks) onJournal(m == AddMode.LINE) }
+    Gap(if (mode.tracks) 20.dp else 12.dp)
+    if (mode.tracks) key(mode) { life!!.AddForm(mode, onDismiss) }
+    else TaskOrLine(today, lists, text, onText, journal, onDismiss, onAddTask, onAddJournal, onNewList, error, startList)
+}
+
+@Composable
+private fun TaskOrLine(
+    today: LocalDate, lists: List<Pair<String, String>>, text: String, onText: (String) -> Unit, journal: Boolean, onDismiss: () -> Unit,
+    onAddTask: (title: String, due: LocalDate?, time: LocalTime?, listId: String?, listName: String?, repeat: RepeatRule?) -> Unit,
+    onAddJournal: (String) -> Unit, onNewList: NewList, error: String?, startList: String?,
+) {
     var day by rememberSaveable { mutableStateOf(if (startList == null) When.TODAY else When.NONE) }
     var picked by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
@@ -97,8 +119,6 @@ fun AddSheet(
         }
     }
 
-    Selector(listOf(false to "Task", true to "Journal line"), journal, onChoose = onJournal)
-    Gap(12.dp)
     Well(
         text, onText, if (journal) "A line for today" else "What needs doing?", field = Modifier.focusRequester(focus), label = if (journal) "A line for today" else "Task",
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = ::submit,

@@ -1,5 +1,10 @@
 package app.loopdo.android.stats
 
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.screens.life.MonthSteps
+import app.loopdo.screens.life.WorthKnowing
+import app.loopdo.screens.life.monthBlocks
+import java.time.YearMonth
 import app.loopdo.screens.YearRound
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,23 +51,38 @@ import app.loopdo.shared.stats.isoWeek
 
 /** The stats tab, and the weekly review on top of it. [openReview]: the Sunday reminder's Review. */
 @Composable
-fun StatsTab(vm: StatsViewModel, openReview: Boolean, onLinkHandled: () -> Unit) {
+fun StatsTab(vm: StatsViewModel, openReview: Boolean, life: LifeScope?, say: Say?, onLinkHandled: () -> Unit) {
+    var month by rememberSaveable { mutableStateOf(false) }
     val stats by vm.stats.collectAsStateWithLifecycle()
     val review by vm.review.collectAsStateWithLifecycle()
-    val scroll = rememberScrollState()
+    val scroll = rememberScrollState(); val monthScroll = rememberScrollState()
     LaunchedEffect(openReview, stats != null) { if (openReview && stats != null) { vm.openReview(); onLinkHandled() } }
     val r = review; val s = stats
-    if (r != null) ReviewPage(r, vm) else if (s != null) StatsPage(s, vm, scroll) else Page({ Heading("Stats") }) {}
+    if (r != null) ReviewPage(r, vm) else if (s != null && month && life != null) MonthPage(s, life, say, monthScroll) { month = false } else if (s != null) StatsPage(s, vm, scroll, if (life == null) null else ({ month = true })) else Page({ Heading("Stats") }) {}
 }
 
 @Composable
-private fun StatsPage(s: StatsUi, vm: StatsViewModel, scroll: androidx.compose.foundation.ScrollState) = Page(
+private fun YearOrMonth(month: Boolean, onMonth: (Boolean) -> Unit) = Selector(listOf(false to "Year", true to "Month"), month, onChoose = onMonth)
+
+/** One month of everything you track. */
+@Composable
+private fun MonthPage(s: StatsUi, life: LifeScope, say: Say?, scroll: androidx.compose.foundation.ScrollState, onYear: () -> Unit) {
+    var at by rememberSaveable { mutableStateOf<String?>(null) }
+    val m = at?.let(YearMonth::parse)?.coerceAtMost(life.life.month) ?: life.life.month
+    Page({ Heading("Stats", right = { life.MonthSteps(m) { at = it.toString() } }, under = { YearOrMonth(true) { onYear() } }) }, say = say, scroll = scroll) {
+        life.monthBlocks(m).forEachIndexed { i, b -> b(i == 0) }
+        life.WorthKnowing(s.input, m)
+    }
+}
+
+@Composable
+private fun StatsPage(s: StatsUi, vm: StatsViewModel, scroll: androidx.compose.foundation.ScrollState, onMonth: (() -> Unit)?) = Page(
     header = {
         Heading("Stats", right = {
             RoundKey(Icons.back, "${s.year - 1}") { vm.shiftYear(-1) }
             Txt("${s.year}", style = type.key)
             RoundKey(Icons.fwd, "${s.year + 1}", enabled = s.year < s.today.year) { vm.shiftYear(1) }
-        })
+        }, under = onMonth?.let { { YearOrMonth(false) { _ -> it() } } })
     },
     scroll = scroll,
 ) {

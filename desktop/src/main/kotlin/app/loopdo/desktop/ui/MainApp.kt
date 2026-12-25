@@ -1,5 +1,15 @@
 package app.loopdo.desktop.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.loopdo.shared.habit.nextHabitColor
+import app.loopdo.screens.tapHabit
+import app.loopdo.screens.HabitWays
+import app.loopdo.screens.life.LifeSheets
+import app.loopdo.screens.life.LifeWays
+import app.loopdo.screens.life.LifeState
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.client.life.Feed
+import app.loopdo.client.life.LifeViewModel
 import app.loopdo.screens.AdminActions
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -78,6 +88,7 @@ fun MainApp(g: DesktopGraph) {
     val habits = remember { g.habitsViewModel() }
     val tasks = remember { g.tasksViewModel() }
     val stats = remember { g.statsViewModel() }
+    val lifeVm = remember { g.lifeViewModel() }
     val scope = rememberCoroutineScope()
 
     val model by today.state.collectAsState()
@@ -88,8 +99,11 @@ fun MainApp(g: DesktopGraph) {
     val lists by tasks.lists.collectAsState()
     val templates by tasks.templates.collectAsState()
     val review by stats.review.collectAsState()
+    val lifeUi by lifeVm.state.collectAsState()
 
     var place by remember { mutableStateOf(Place.TODAY) }
+    /** The open goal: its id, "year:books", or null = the list with the first chain. */
+    var goalOpen by remember { mutableStateOf<String?>(null) }
     var habitPick by remember { mutableStateOf<String?>(null) }
     /** null = closed, "" = new, else the habit's id. */
     var habitEditor by remember { mutableStateOf<String?>(null) }
@@ -116,6 +130,8 @@ fun MainApp(g: DesktopGraph) {
     fun closeTask() { taskEditor = null; dirty = false }
     /** Runs [go], unless that would drop typed words: then it asks first. */
     fun leaving(go: () -> Unit) { if (taskEditor != null && dirty) pending = { closeTask(); go() } else go() }
+    /** The rail without what isn't tracked. */
+    val places = Place.entries.filter { p -> p.tracker == null || lifeUi?.life?.prefs?.on(p.tracker) != false }
     fun goTo(p: Place) = leaving { if (p != place) { closeTask(); journalDay = null }; place = p }
     fun openTask(id: String) { if (id != taskEditor) leaving { dirty = false; taskEditor = id } }
     fun write() = leaving { closeTask(); place = Place.JOURNAL; writeAsked++ }
@@ -125,7 +141,7 @@ fun MainApp(g: DesktopGraph) {
             'w' -> write()
             'r' -> if (place == Place.TASKS) taskKeys.rename(taskView)
             '\b' -> if (place == Place.TASKS) taskKeys.delete(taskView)
-            else -> placeForKey(c)?.let { goTo(it) }
+            else -> placeForKey(c)?.takeIf { it in places }?.let { goTo(it) }
         }
     }
     val escOpen = (taskEditor != null && place == Place.TASKS) || (place == Place.STATS && review != null) || (place == Place.JOURNAL && journalDay != null)
@@ -144,6 +160,16 @@ fun MainApp(g: DesktopGraph) {
     }
     DisposableEffect(Unit) { WindowKeys.handler = { lastWord(it) }; onDispose { WindowKeys.handler = null } }
 
+    LaunchedEffect(hdata != null) { if (hdata != null) habits.giveColors() }
+    val lifeState = remember(place) { LifeState() }
+    val ways = remember {
+        LifeWays(
+            goal = { goalOpen = it; goTo(Place.GOALS) }, tracker = { t -> goTo(Place.entries.first { it.tracker == t }) }, habit = { habitPick = it; goTo(Place.HABITS) },
+            task = { id -> goTo(Place.TASKS); openTask(id) }, tickHabit = { tapHabit(it, today) }, tickTask = { today.toggleTask(it) },
+        )
+    }
+    val life = lifeUi?.let { LifeScope(it, lifeVm, lifeState, ways) }
+
     val writer = @Composable {
         jm?.let { j ->
             val v by journalUi.draftVersion.collectAsState()
@@ -154,29 +180,34 @@ fun MainApp(g: DesktopGraph) {
     }
     CompositionLocalProvider(LocalPhotos provides photos) {
         Box(Modifier.fillMaxSize().sheetEsc(escOpen) { esc() }.rootKeys(rootFocus, blocked = false) { onChar(it) }) {
-            Shell(place, { goTo(it) }, saved(g), left = model?.takeIf { place != Place.TODAY }?.let { it.endsIn.countdown() + " left today" },
+            Shell(place, { goTo(it) }, saved(g), left = model?.takeIf { place != Place.TODAY }?.let { it.endsIn.countdown() + " left today" }, places = places,
                 railExtra = { if (place == Place.JOURNAL) jm?.let { j -> j.onThisDay.firstOrNull()?.let { d -> OnceBox(d) { journalDay = d.date } } } }) {
                 when (place) {
                     Place.TODAY -> model?.let { m ->
                         TodayPane(
                             m, line, today, TodayLinks(
-                                onHabit = { habitPick = it; goTo(Place.HABITS) }, onTask = { openTask(it) }, onMenu = { menu = it.id }, onTasks = { taskView = TaskView.All; goTo(Place.TASKS) }, onAdd = { openTask("") },
+                                onHabit = { habitPick = it; goTo(Place.HABITS) }, onTask = { openTask(it) }, onMenu = { menu = it.id }, onTasks = { taskView = TaskView.All; goTo(Place.TASKS) }, onAdd = { openTask("") }, onPower = { habits.power(it) },
                             ),
-                            elsewhere = page?.let { it.upcoming.size + it.noDate.size } ?: 0, journal = jm?.today, hands = hands, onMood = { mood -> jm?.let { journalUi.setMood(it.today.date, mood) } }, writer = writer,
+                            elsewhere = page?.let { it.upcoming.size + it.noDate.size } ?: 0, journal = jm?.today, hands = hands, onMood = { mood -> jm?.let { journalUi.setMood(it.today.date, mood) } }, life = life, writer = writer,
                         )
+                        life?.LifeSheets()
                     }
-                    Place.HABITS -> hdata?.let { d -> HabitsPane(d, habitPick, remember { habitListUi(habits) }, { habitPick = it }, { habitEditor = "" }) { habitEditor = it } }
+                    Place.HABITS -> hdata?.let { d -> HabitsPane(d, habitPick, remember { habitListUi(habits) }, { habitPick = it }, { habitEditor = "" }, ways = { id ->
+                        HabitWays(lifeUi?.goals?.fedBy(Feed.OfHabit(id)).orEmpty().map { it.id to it.title }, ways.goal) { until -> habits.offUntil(UUID.fromString(id), until) }
+                    }) { habitEditor = it } }
+                    Place.GOALS -> life?.let { GoalsPane(it, goalOpen) { goalOpen = null } }
+                    Place.WATER, Place.SLEEP, Place.FOOD, Place.LIBRARY, Place.MONEY -> life?.let { LifePane(it, place.tracker!!) }
                     Place.TASKS -> page?.let { p ->
                         val v = p.valid(taskView)
                         TasksPane(p, v, { nv -> leaving { closeTask(); taskView = nv } }, today, paneUi, taskKeys, repeatingRows(templates, p.today), taskEditor, { openTask(it) }, { menu = it.id }, { openTask("") },
                             editor = taskEditor?.let { id -> { OpenTask(id, tasks, lists, p.today, taskUi, (v as? TaskView.OneList)?.id, { dirty = it }, { esc() }, ::closeTask) } })
                     }
                     Place.JOURNAL -> jm?.let { JournalPane(it, journalUi, hands, journalDay, { d -> journalDay = d }, writer) }
-                    Place.STATS -> StatsPlace(g, stats)
-                    Place.SETTINGS -> SettingsPlace(g)
+                    Place.STATS -> StatsPlace(g, stats, life)
+                    Place.SETTINGS -> SettingsPlace(g, life)
                 }
             }
-            Messages(today, journal, habits, tasks, stats, above = if (place == Place.TODAY) 83.dp else 0.dp)
+            Messages(today, journal, habits, tasks, stats, lifeVm, above = if (place == Place.TODAY) 83.dp else 0.dp)
         }
 
         // What lies over the place.
@@ -193,7 +224,7 @@ fun MainApp(g: DesktopGraph) {
                 val live = row?.let { editorStart(it, d.schedules, d.logs, d.today) }
                 // What it opened with stays while typing; the pause shows as it is now.
                 val start = remember(editing) { live }
-                HabitEditor(start, live?.pause, d.today, remember(editing) { HabitBinding(habits, row?.id?.let(UUID::fromString), { habitPick = it.toString() }, close) }, close)
+                HabitEditor(start, d.today, remember(editing) { HabitBinding(habits, row?.id?.let(UUID::fromString), { habitPick = it.toString() }, close) }, d.colors[editing] ?: nextHabitColor(d.colors.values.toList()), close)
             }
         }
         jm?.let { LogSheets(hands, it, journalUi) }
@@ -245,18 +276,19 @@ private class ListsBinding(private val tasks: TasksViewModel) : TasksPaneUi {
 /** The newest message of any part of the app; each goes by its own clock. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Messages(
-    today: app.loopdo.client.today.TodayViewModel, journal: app.loopdo.client.journal.JournalViewModel, habits: app.loopdo.client.habits.HabitsViewModel, tasks: TasksViewModel, stats: app.loopdo.client.stats.StatsViewModel, above: androidx.compose.ui.unit.Dp,
+    today: app.loopdo.client.today.TodayViewModel, journal: app.loopdo.client.journal.JournalViewModel, habits: app.loopdo.client.habits.HabitsViewModel, tasks: TasksViewModel, stats: app.loopdo.client.stats.StatsViewModel, life: LifeViewModel, above: androidx.compose.ui.unit.Dp,
 ) {
-    val a by today.snack.collectAsState(); val b by journal.snack.collectAsState(); val c by habits.message.collectAsState(); val d by tasks.message.collectAsState(); val e by stats.message.collectAsState()
+    val a by today.snack.collectAsState(); val b by journal.snack.collectAsState(); val c by habits.message.collectAsState(); val d by tasks.message.collectAsState(); val e by stats.message.collectAsState(); val f by life.snack.collectAsState()
     Message(listOfNotNull(
         a?.let { s -> Said(s.text, s.id, s.bad, s.undo?.let { { today.undo(s) } }) { today.dismissSnack(s.id) } },
-        b?.let { s -> Said(s.text, s.id, s.bad) { journal.dismiss(s.id) } }, c?.let { s -> Said(s.text, s.id, s.bad) { habits.dismiss(s.id) } },
+        b?.let { s -> Said(s.text, s.id, s.bad) { journal.dismiss(s.id) } }, c?.let { s -> Said(s.text, s.id, s.bad, s.undo?.let { { habits.undo(s) } }) { habits.dismiss(s.id) } }, f?.let { s -> Said(s.text, s.id, s.bad, s.undo?.let { { life.undo(s) } }) { life.dismissSnack(s.id) } },
         d?.let { s -> Said(s.text, s.id, s.bad) { tasks.dismiss(s.id) } },
     ).maxByOrNull { it.id } ?: e?.let { Said(it, it.hashCode().toLong(), bad = true) { stats.dismissMessage() } }, above)
 }
 
 @Composable
-private fun StatsPlace(g: DesktopGraph, vm: app.loopdo.client.stats.StatsViewModel) {
+private fun StatsPlace(g: DesktopGraph, vm: app.loopdo.client.stats.StatsViewModel, life: LifeScope?) {
+    var month by rememberSaveable { mutableStateOf(false) }
     val stats by vm.stats.collectAsState()
     val review by vm.review.collectAsState()
     val thisWeek by remember { g.thisWeek() }.collectAsState(null)
@@ -270,7 +302,7 @@ private fun StatsPlace(g: DesktopGraph, vm: app.loopdo.client.stats.StatsViewMod
         override fun addFocus(item: PickItem, goal: Int?) { vm.addFocus(item, goal) }
         override fun removeFocus(id: String) { vm.removeFocus(id) }
     } }
-    review?.let { ReviewPane(it, act) } ?: stats?.let { StatsPane(it, thisWeek, act) }
+    review?.let { ReviewPane(it, act) } ?: stats?.let { s -> if (month && life != null) MonthPane(life, s.input) { month = false } else StatsPane(s, thisWeek, act) { month = true } }
 }
 
 /** Whether everything reached the server, and when; or how much still waits. */
@@ -305,7 +337,7 @@ fun quickAllowed(signedIn: Boolean, blocked: String?, hasSettings: Boolean): Boo
 
 /** The settings with this laptop's own state: the shared view model, reminders here, autostart, the pin lock and sign-out. */
 @Composable
-private fun SettingsPlace(g: DesktopGraph) {
+private fun SettingsPlace(g: DesktopGraph, life: LifeScope?) {
     val vm = remember { g.settingsViewModel() }
     val ui by vm.state.collectAsState()
     val pingsOn = g.pings?.on?.collectAsState()?.value ?: false
@@ -329,5 +361,5 @@ private fun SettingsPlace(g: DesktopGraph) {
     }
     val admin = remember { AdminActions({ vm.setSignups(it) }, { vm.invite(it) }, { vm.uninvite(it) }) { vm.refreshAdmin() } }
     LaunchedEffect(Unit) { vm.refreshAdmin() }
-    Box(Modifier.fillMaxSize()) { ui?.let { SettingsPane(it, LaptopSettings(pingsOn, autostartOn, pinOn, email), act, admin) }; Message(said) }
+    Box(Modifier.fillMaxSize()) { ui?.let { SettingsPane(it, LaptopSettings(pingsOn, autostartOn, pinOn, email), act, admin, life) }; life?.LifeSheets(); Message(said) }
 }

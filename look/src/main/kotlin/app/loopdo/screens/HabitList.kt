@@ -1,13 +1,13 @@
 package app.loopdo.screens
 
-import androidx.compose.foundation.layout.Column
-import app.loopdo.look.LocalNarrow
-import app.loopdo.look.Steady
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,7 +32,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,53 +43,61 @@ import app.loopdo.client.habits.HabitLine
 import app.loopdo.client.habits.HabitsList
 import app.loopdo.client.habits.HabitsViewModel
 import app.loopdo.client.habits.short
+import app.loopdo.client.today.short
 import app.loopdo.look.Confirm
 import app.loopdo.look.Fold
+import app.loopdo.look.Hue
 import app.loopdo.look.Key
 import app.loopdo.look.Keys
 import app.loopdo.look.Kind
-import app.loopdo.look.Label
 import app.loopdo.look.Lamp
 import app.loopdo.look.Lamps
 import app.loopdo.look.Legend
 import app.loopdo.look.LocalDesk
+import app.loopdo.look.LocalNarrow
 import app.loopdo.look.Look
 import app.loopdo.look.Note
+import app.loopdo.look.PowerKey
+import app.loopdo.look.Steady
 import app.loopdo.look.Txt
 import app.loopdo.look.cap
 import app.loopdo.look.groove
+import app.loopdo.look.pale
 import app.loopdo.look.type
-import java.time.LocalDate
 import java.util.UUID
 
 /** Connects the shared habit editor to the view model. [id] null = a new habit. */
 class HabitBinding(private val vm: HabitsViewModel, private val id: UUID?, private val onSavedAs: (UUID) -> Unit = {}, private val onArchived: () -> Unit) : HabitEditorUi {
-    override fun save(draft: HabitDraft, pause: ClosedRange<LocalDate>?, onSaved: () -> Unit, onError: (String) -> Unit) = vm.save(id, draft, pause, { onSavedAs(it); onSaved() }, onError)
-    override fun endPause() { id?.let(vm::endPause) }
-    override fun cancelPause() { id?.let(vm::cancelPause) }
+    override fun save(draft: HabitDraft, onSaved: () -> Unit, onError: (String) -> Unit) = vm.save(id, draft, null, { onSavedAs(it); onSaved() }, onError)
     override fun archive() { id?.let { vm.archive(it, onArchived) } }
 }
 
 /** What the list of habits asks for. */
 interface HabitListUi {
     fun reorder(ids: List<String>)
+    /** The power key: off for a while, or on again. */
+    fun power(h: HabitLine)
     fun restore(id: String)
     fun deleteForever(id: String)
 }
 
 fun habitListUi(vm: HabitsViewModel) = object : HabitListUi {
     override fun reorder(ids: List<String>) = vm.reorder(ids.map(UUID::fromString))
+    override fun power(h: HabitLine) { vm.power(h) }
     override fun restore(id: String) = vm.restore(UUID.fromString(id))
     override fun deleteForever(id: String) = vm.deleteForever(UUID.fromString(id))
 }
 
-/** Every habit: the active ones with their week, the paused and the archived. [open] = the one shown beside the list (laptop). */
+/** "6 on, 1 off". */
+fun HabitsList.onAndOff(): String = all.count { it.on }.let { n -> "$n on" + (all.size - n).let { off -> if (off > 0) ", $off off" else "" } }
+
+/** Every habit with its power key: those that are on with their week, those that rest, and the archived. [open] = the one shown beside the list (laptop). */
 @Composable
 fun HabitsOverview(list: HabitsList, vm: HabitListUi, open: String? = null, onOpen: (String) -> Unit) {
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    if (list.active.isEmpty() && list.paused.isEmpty() && list.archived.isEmpty()) return Note("No habits yet. ${if (LocalDesk.current) "The key at the top" else "The round key"} makes one.", Modifier.padding(vertical = 6.dp))
-    if (list.active.isNotEmpty()) {
+    if (list.all.isEmpty() && list.archived.isEmpty()) return Note("No habits yet. ${if (LocalDesk.current) "The key at the top" else "The round key"} makes one.", Modifier.padding(vertical = 6.dp))
+    if (list.all.isNotEmpty()) {
         // One letter over each lamp; the last one is today.
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}.padding(end = STREAK + 13.dp), Arrangement.spacedBy(5.dp, Alignment.End)) {
             list.stripDays.forEach { day ->
@@ -97,13 +105,9 @@ fun HabitsOverview(list: HabitsList, vm: HabitListUi, open: String? = null, onOp
                 Steady(1.2f) { Txt(day.dayOfWeek.short().take(1), Modifier.width(12.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .92f, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal), if (now) Look.lit else Look.dim, TextAlign.Center) }
             }
         }
-        Movable(list.active, open, onOpen, vm::reorder)
+        Movable(list.all, open, onOpen, vm::power, vm::reorder)
         Legend(Lamp.DONE, Lamp.MISSED, Lamp.FROZEN, Lamp.NOT_DUE, Lamp.OPEN)
-        Note(if (LocalDesk.current) "Hold a habit and drag it to move it." else "Hold a habit to move it.", Modifier.padding(top = 10.dp))
-    }
-    if (list.paused.isNotEmpty()) {
-        Label("Paused", "${list.paused.size}")
-        list.paused.forEachIndexed { i, h -> Quiet(h, i == 0, h.id == open) { onOpen(h.id) } }
+        Note("The power key turns a habit off for a while. ${if (LocalDesk.current) "Hold a habit and drag it to move it." else "Hold a habit to move it."}", Modifier.padding(top = 10.dp))
     }
     if (list.archived.isNotEmpty()) Fold("Archived ${list.archived.size}", archivedOpen, { archivedOpen = !archivedOpen }) {
         list.archived.forEachIndexed { i, h ->
@@ -120,16 +124,16 @@ fun HabitsOverview(list: HabitsList, vm: HabitListUi, open: String? = null, onOp
     }
 }
 
-/** A paused or archived habit: its name and since or until when. */
+/** An archived habit: its name and since when. */
 @Composable
 private fun Quiet(h: HabitLine, first: Boolean, open: Boolean, onOpen: () -> Unit) = Row(
     Modifier.fillMaxWidth().groove(!first).combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen).heightIn(min = 52.dp),
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) { Txt(h.title, Modifier.weight(1f).padding(vertical = 6.dp), color = if (open) Look.lit else Look.dim); h.note?.let { Txt(it, style = type.meta) } }
 
-/** The active habits: a tap opens one; holding and dragging changes the order, also on Today and the widget. */
+/** The habits: the key at the left switches one off or on, a tap opens one; holding and dragging changes the order, also on Today and the widget. */
 @Composable
-private fun Movable(habits: List<HabitLine>, open: String?, onOpen: (String) -> Unit, onOrder: (List<String>) -> Unit) {
+private fun Movable(habits: List<HabitLine>, open: String?, onOpen: (String) -> Unit, onPower: (HabitLine) -> Unit, onOrder: (List<String>) -> Unit) {
     val haptics = LocalHapticFeedback.current
     var dragging by remember { mutableStateOf<String?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
@@ -174,15 +178,20 @@ private fun Movable(habits: List<HabitLine>, open: String?, onOpen: (String) -> 
                         CustomAccessibilityAction("Move down") { move(i, i + 1); true }.takeIf { i < rows.lastIndex },
                     )
                 }
-                .heightIn(min = 54.dp).padding(horizontal = if (lifted) 10.dp else 0.dp),
+                .heightIn(min = 59.dp).padding(horizontal = if (lifted) 10.dp else 0.dp),
             Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
         ) {
-            val name = @Composable { m: Modifier -> Txt(h.title, m, color = if (h.id == open) Look.lit else Look.ink, maxLines = 3) }
+            val hue = Hue.of(h.color)
+            PowerKey(h.on, h.title, hue) { onPower(h) }
+            val name = @Composable { m: Modifier -> Column(m) {
+                Txt(h.title, color = if (h.id == open) Look.lit else if (h.on) Look.ink else Look.dim, maxLines = 3)
+                if (!h.on) Txt(if (h.note == "off from tomorrow") "off, today still counts" else "off${h.until?.let { " until ${it.short()}" }.orEmpty()}, waits at ${h.streak}", style = type.tiny)
+            } }
             val week = @Composable {
-                Lamps(h.strip.map(::lamp))
-                Txt(h.streak.toString(), Modifier.width(STREAK), type.small.copy(fontWeight = FontWeight.SemiBold), align = TextAlign.End, maxLines = 1)
+                Lamps(h.strip.map(::lamp), hue = hue)
+                Txt(h.streak.toString(), Modifier.width(STREAK), type.small.copy(fontWeight = FontWeight.SemiBold), hue.from.pale(.4f), align = TextAlign.End, maxLines = 1)
             }
-            if (LocalNarrow.current) Column(Modifier.weight(1f).padding(vertical = 9.dp), Arrangement.spacedBy(5.dp)) {
+            if (!h.on) name(Modifier.weight(1f).padding(vertical = 6.dp)) else if (LocalNarrow.current) Column(Modifier.weight(1f).padding(vertical = 9.dp), Arrangement.spacedBy(5.dp)) {
                 name(Modifier)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(13.dp, Alignment.End), Alignment.CenterVertically) { week() }
             } else { name(Modifier.weight(1f).padding(vertical = 6.dp)); week() }

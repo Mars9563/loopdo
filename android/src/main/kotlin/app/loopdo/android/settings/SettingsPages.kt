@@ -1,5 +1,8 @@
 package app.loopdo.android.settings
 
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.screens.life.WhatYouTrack
+import app.loopdo.screens.life.TrackerReminders
 import app.loopdo.screens.AdminBlock
 import app.loopdo.screens.AdminActions
 import androidx.compose.foundation.layout.Row
@@ -65,7 +68,7 @@ class SettingsHost(
 )
 
 @Composable
-fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, onClose: () -> Unit) {
+fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, life: LifeScope? = null, other: Say? = null, onClose: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     /** null = the list, else "zone" or "delete". */
@@ -75,7 +78,7 @@ fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, onClose: () -> Unit
     var leaving by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) { vm.refreshAdmin() }
-    val say = message?.let { Say(it, it.hashCode().toLong(), !isGoodNews(it)) { vm.dismiss() } } ?: host.said
+    val say = message?.let { Say(it, it.hashCode().toLong(), !isGoodNews(it)) { vm.dismiss() } } ?: host.said ?: other
     if (page == "delete") return DeletePage(vm, host, say) { page = null }
     if (page == "zone") return ZonePage({ vm.setZone(it); page = null }) { page = null }
     val ui = state ?: return Page({ Heading("Settings", onBack = onClose) }, onBack = onClose) {}
@@ -89,7 +92,8 @@ fun SettingsPages(vm: SettingsViewModel, host: SettingsHost, onClose: () -> Unit
         Note("A change starts when today ends, so today is never cut short.", Modifier.padding(top = 6.dp))
         Label("You")
         Line("Name", first = true) { Key(ui.name.ifEmpty { "Add" }, say = "Name: ${ui.name}") { naming = true } }
-        Label("Reminders"); ReminderRows(ui.prefs) { vm.setPrefs(it) }
+        life?.WhatYouTrack()
+        Label("Reminders"); ReminderRows(ui.prefs) { vm.setPrefs(it) }; life?.TrackerReminders()
         Label("App")
         Line("App lock", first = true) { Switch(host.lockOn, "App lock") { host.onToggleLock() } }
         if (host.notificationsOff) Line("Notifications") { Txt("off", style = type.meta); Key("Allow", say = "Allow notifications", onClick = host.onAllowNotifications) }

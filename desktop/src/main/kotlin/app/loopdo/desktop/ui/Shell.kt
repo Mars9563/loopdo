@@ -1,9 +1,5 @@
 package app.loopdo.desktop.ui
 
-import app.loopdo.look.accent
-import app.loopdo.look.LocalNarrow
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -11,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -27,26 +24,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.loopdo.look.Hue
 import app.loopdo.look.Icon
 import app.loopdo.look.Icons
+import app.loopdo.look.LocalAccent
+import app.loopdo.look.LocalNarrow
 import app.loopdo.look.Look
 import app.loopdo.look.RoundKey
 import app.loopdo.look.Tell
@@ -55,6 +53,8 @@ import app.loopdo.look.cap
 import app.loopdo.look.focusRing
 import app.loopdo.look.glow
 import app.loopdo.look.keyFocus
+import app.loopdo.look.litWell
+import app.loopdo.look.pale
 import app.loopdo.look.plate
 import app.loopdo.look.pocket
 import app.loopdo.look.pressed
@@ -62,11 +62,15 @@ import app.loopdo.look.sentence
 import app.loopdo.look.sinks
 import app.loopdo.look.stamped
 import app.loopdo.look.type
+import app.loopdo.shared.life.Tracker
 import kotlinx.coroutines.delay
 
 /** The rail's places, with their keys. */
-enum class Place(val title: String, val key: Char, val icon: ImageVector) {
-    TODAY("Today", 't', Icons.today), HABITS("Habits", 'h', Icons.habits), TASKS("Tasks", 'l', Icons.tasks), JOURNAL("Journal", 'j', Icons.journal), STATS("Stats", 's', Icons.stats), SETTINGS("Settings", ',', Icons.gear)
+enum class Place(val title: String, val key: Char, val icon: ImageVector, val hue: Hue = Hue.ICE, /** Room below it: a group ends. */ val last: Boolean = false, val tracker: Tracker? = null) {
+    TODAY("Today", 't', Icons.today), HABITS("Habits", 'h', Icons.habits, Hue.CYAN), GOALS("Goals", 'g', Icons.goals, Hue.YELLOW), TASKS("Tasks", 'l', Icons.tasks, Hue.GREEN), JOURNAL("Journal", 'j', Icons.journal, last = true),
+    WATER("Water", 'd', Icons.drop, Hue.BLUE, tracker = Tracker.WATER), SLEEP("Sleep", 'z', Icons.moon, Hue.VIOLET, tracker = Tracker.SLEEP), FOOD("Food", 'f', Icons.food, Hue.ORANGE, tracker = Tracker.FOOD),
+    LIBRARY("Library", 'b', Icons.library, Hue.PINK, tracker = Tracker.READING), MONEY("Money", 'm', Icons.money, Hue.TEAL, last = true, tracker = Tracker.MONEY),
+    STATS("Stats", 's', Icons.stats, Hue.MAGENTA), SETTINGS("Settings", ',', Icons.gear)
 }
 
 /** Whether everything has reached the server: "All saved", "just now". */
@@ -78,13 +82,13 @@ data class Said(val text: String, val id: Long, val bad: Boolean = false, val un
 /** The window: the rail with its places on the left, the place itself on the right, two dark lines between the plates. */
 @Composable
 fun Shell(
-    place: Place, onPlace: (Place) -> Unit, saved: Saved, left: String? = null,
+    place: Place, onPlace: (Place) -> Unit, saved: Saved, left: String? = null, /** The rail shows only these. */ places: List<Place> = Place.entries,
     railExtra: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
 ) = Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(2.dp)) {
-    Column(Modifier.width(232.dp).fillMaxHeight().plate().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 19.dp)) {
-        Txt("loopdo_", Modifier.padding(start = 6.dp, bottom = 20.dp), type.mark.copy(fontSize = type.mark.fontSize * .76f, lineHeight = type.mark.lineHeight * .8f))
+    Column(Modifier.width(232.dp).fillMaxHeight().plate().padding(start = 12.dp, end = 12.dp, top = 17.dp, bottom = 16.dp)) {
+        Txt("loopdo_", Modifier.padding(start = 9.dp, bottom = 11.dp), type.mark.copy(fontSize = type.mark.fontSize * .76f, lineHeight = type.mark.lineHeight * .8f))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(2.dp)) {
-            Place.entries.forEach { p -> RailKey(p, p == place) { onPlace(p) } }
+            places.forEachIndexed { i, p -> RailKey(p, p == place, gap = p != places.last() && (p.last || p.tracker != null && places[i + 1].tracker == null)) { onPlace(p) } }
             railExtra()
         }
         Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
@@ -93,28 +97,20 @@ fun Shell(
             left?.let { Txt(it, style = type.tiny) }
         }
     }
-    Box(Modifier.weight(1f).fillMaxHeight(), content = content)
+    CompositionLocalProvider(LocalAccent provides place.hue) { Box(Modifier.weight(1f).fillMaxHeight(), content = content) }
 }
 
 @Composable
-private fun RailKey(p: Place, on: Boolean, onClick: () -> Unit) {
+private fun RailKey(p: Place, on: Boolean, gap: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    val press = pressed(source)
     val color = if (on) Look.lit else Look.dim
-    val light = accent.from
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 13.dp).sinks(press).cap(13.dp, lift = if (on) .2f else 1f).focusRing(keyFocus(source), 13.dp)
-            .drawBehind {
-                if (!on) return@drawBehind
-                val w = 3.dp.toPx(); val h = 26.dp.toPx(); val at = Offset(size.width - w, (size.height - h) / 2)
-                for (i in 3 downTo 1) drawRoundRect(light.copy(alpha = .10f), Offset(at.x - i * w, at.y - i * w), Size(w + i * w, h + 2 * i * w), CornerRadius(4 * w))
-                drawRoundRect(light, at, Size(w, h), CornerRadius(2.dp.toPx()))
-            }
-            .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.height(54.dp).padding(horizontal = 16.dp),
-        Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
+        Modifier.fillMaxWidth().padding(bottom = if (gap) 16.dp else 8.dp).then(if (on) Modifier.litWell(p.hue.from) else Modifier.sinks(pressed(source)).cap(22.dp, pill = true)).focusRing(keyFocus(source), 22.dp, pill = true)
+            .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.height(45.dp).padding(horizontal = 19.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        Icon(p.icon, color, size = 21.dp)
-        Txt(p.title, Modifier.weight(1f), type.label.copy(shadow = if (on) glow() else stamped()), color)
+        Icon(p.icon, if (on) p.hue.from.pale(.3f) else color, size = 20.dp)
+        Txt(p.title, Modifier.weight(1f), type.label.copy(shadow = if (on) glow(1f, p.hue.from) else stamped()), color)
         Txt(p.key.uppercase(), style = type.tiny, color = color.copy(alpha = .75f))
     }
 }

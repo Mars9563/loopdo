@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,20 +24,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.loopdo.client.habits.EditorStart
 import app.loopdo.client.habits.HabitDraft
-import app.loopdo.client.habits.PauseInfo
 import app.loopdo.client.habits.checkDraft
 import app.loopdo.client.habits.targetChangeNote
+import app.loopdo.client.sync.message
 import app.loopdo.client.today.short
 import app.loopdo.look.Actions
 import app.loopdo.look.DayKeys
 import app.loopdo.look.Field
+import app.loopdo.look.Hue
+import app.loopdo.look.HueKeys
 import app.loopdo.look.Key
 import app.loopdo.look.Keys
 import app.loopdo.look.Kind
+import app.loopdo.look.LocalAccent
 import app.loopdo.look.Look
 import app.loopdo.look.Note
 import app.loopdo.look.Selector
 import app.loopdo.look.Well
+import app.loopdo.look.accent
 import app.loopdo.look.sentence
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.Recurrence
@@ -46,19 +51,24 @@ import java.time.LocalTime
 
 /** What the habit editor asks for. */
 interface HabitEditorUi {
-    fun save(draft: HabitDraft, pause: ClosedRange<LocalDate>?, onSaved: () -> Unit, onError: (String) -> Unit)
-    fun endPause()
-    fun cancelPause()
+    fun save(draft: HabitDraft, onSaved: () -> Unit, onError: (String) -> Unit)
     fun archive()
 }
 
 /**
- * A habit's settings. [start] = what the editor opened with (null = a new habit), kept while typing; [pause] = its pause
- * now (one ended elsewhere shows at once). The type stays once there is history; a change of days or target starts
+ * A habit's settings. [start] = what the editor opened with (null = a new habit), kept while typing; [color] = the
+ * colour it has, or the one a new habit would get. The type stays once there is history; a change of days or target starts
  * tomorrow; `checkDraft`'s messages show here and a refused save keeps everything.
  */
 @Composable
-fun HabitEditor(start: EditorStart?, pause: PauseInfo?, today: LocalDate, ui: HabitEditorUi, onClose: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+fun HabitEditor(start: EditorStart?, today: LocalDate, ui: HabitEditorUi, color: String? = null, onClose: () -> Unit) {
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val hue = (picked ?: start?.draft?.color ?: color)?.let(Hue::of) ?: accent
+    CompositionLocalProvider(LocalAccent provides hue) { EditorFields(start, today, ui, hue, picked, { picked = it }, onClose) }
+}
+
+@Composable
+private fun EditorFields(start: EditorStart?, today: LocalDate, ui: HabitEditorUi, hue: Hue, picked: String?, onHue: (String) -> Unit, onClose: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     val s = start?.draft
     val isNew = start == null
     var title by rememberSaveable { mutableStateOf(s?.title ?: "") }
@@ -70,15 +80,11 @@ fun HabitEditor(start: EditorStart?, pause: PauseInfo?, today: LocalDate, ui: Ha
     var weekly by rememberSaveable { mutableStateOf(s?.recurrence == Recurrence.WEEKDAYS) }
     var days by rememberSaveable { mutableStateOf(s?.weekdays?.map { it.value } ?: emptyList()) }
     var reminder by rememberSaveable { mutableStateOf(s?.reminderTime?.toString()) }
-    /** The picked pause as "from/to" (rotation-safe), or null. */
-    var rest by rememberSaveable { mutableStateOf<String?>(null) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    var pickDates by rememberSaveable { mutableStateOf(false) }
     // One save at a time: Enter again (or held) while it ran created the habit twice (ultrareview).
     var saving by remember { mutableStateOf(false) }
     val tomorrow = today.plusDays(1)
-    val range = rest?.split("/")?.let { LocalDate.parse(it[0])..LocalDate.parse(it[1]) }
     val weekdays = days.map(DayOfWeek::of).toSet()
 
     fun save() {
@@ -86,10 +92,10 @@ fun HabitEditor(start: EditorStart?, pause: PauseInfo?, today: LocalDate, ui: Ha
         if (count && target.isBlank()) { error = "type a target first."; return }
         val by = stepText?.let { it.toIntOrNull() ?: 0 } ?: step
         val draft = runCatching {
-            checkDraft(HabitDraft(title, if (count) HabitKind.COUNT else HabitKind.YES_NO, if (count) target.toIntOrNull() ?: 0 else 1, unit, by, if (weekly) Recurrence.WEEKDAYS else Recurrence.DAILY, weekdays, reminder?.let(LocalTime::parse)))
+            checkDraft(HabitDraft(title, if (count) HabitKind.COUNT else HabitKind.YES_NO, if (count) target.toIntOrNull() ?: 0 else 1, unit, by, if (weekly) Recurrence.WEEKDAYS else Recurrence.DAILY, weekdays, reminder?.let(LocalTime::parse), picked ?: s?.color))
         }.getOrElse { error = it.message; return }
         saving = true
-        ui.save(draft, range, { saving = false; onClose() }) { saving = false; error = it }
+        ui.save(draft, { saving = false; onClose() }) { saving = false; error = it }
     }
     val focus = remember { FocusRequester() }
     if (isNew) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -132,24 +138,8 @@ fun HabitEditor(start: EditorStart?, pause: PauseInfo?, today: LocalDate, ui: Ha
             Key("No reminder", on = reminder == null) { reminder = null }
         }
     }
-    when {
-        isNew -> Note("Starts today. Every 7 done days earn a freeze, up to 2.")
-        pause != null -> Field("Pause") {
-            Note(if (pause.started) "Paused until ${pause.until?.short() ?: "you end it"}." else "Paused from ${pause.from.short()}" + (pause.until?.let { " to ${it.short()}" } ?: "") + ".", Modifier.padding(bottom = 10.dp), Look.ink)
-            if (pause.started) Key("End pause", onClick = ui::endPause) else Key("Cancel pause", onClick = ui::cancelPause)
-        }
-        else -> Field("Pause for travel, exams or being sick") {
-            val quick = listOf("3 days" to 3L, "1 week" to 7L, "2 weeks" to 14L).map { (l, n) -> l to "$tomorrow/${tomorrow.plusDays(n - 1)}" }
-            Keys {
-                quick.forEach { (l, r) -> Key(l, on = rest == r) { rest = if (rest == r) null else r } }
-                Key("Pick dates", on = rest != null && quick.none { it.second == rest }) { pickDates = true }
-            }
-            Note(
-                range?.let { "Paused from ${it.start.short()} to ${it.endInclusive.short()}, due again ${it.endInclusive.plusDays(1).short()}. It starts when you save." }
-                    ?: "A pause starts tomorrow. Your streak waits for you.", Modifier.padding(top = 9.dp), if (range == null) Look.dim else Look.ink,
-            )
-        }
-    }
+    Field("Colour", "it follows this habit everywhere") { HueKeys(hue) { onHue(it.key) } }
+    Note(if (isNew) "Starts today. Every 7 done days earn a freeze, up to 2." else "To rest it for a while, use the power key on its page.")
     error?.let { Note(it.sentence(), Modifier.padding(top = 10.dp), Look.hot) }
     Actions(Modifier.padding(bottom = 6.dp)) {
         if (!isNew) Key("Archive", kind = Kind.HOT_TEXT, enabled = !saving, onClick = ui::archive)
@@ -158,5 +148,4 @@ fun HabitEditor(start: EditorStart?, pause: PauseInfo?, today: LocalDate, ui: Ha
         Key(if (isNew) "Create" else "Save", kind = Kind.PALE, enabled = !saving, onClick = ::save)
     }
     if (pickTime) TimeSheet("Reminder", reminder?.let(LocalTime::parse), { reminder = it.toString() }, { pickTime = false }, fallback = LocalTime.of(20, 0))
-    if (pickDates) DateSheet("Pause", range?.start, today, tomorrow, {}, { pickDates = false }, range?.endInclusive) { a, b -> rest = "$a/$b" }
 }

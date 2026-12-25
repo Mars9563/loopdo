@@ -34,10 +34,8 @@ class SaveOnceTest {
         val saves = mutableListOf<HabitDraft>()
         var fail: ((String) -> Unit)? = null
         // The save never finishes on its own (a busy database): it only records the call.
-        setContent { LoopDoTheme { HabitEditor(null, null, today, object : HabitEditorUi {
-            override fun save(draft: HabitDraft, pause: ClosedRange<LocalDate>?, onSaved: () -> Unit, onError: (String) -> Unit) { saves += draft; fail = onError }
-            override fun endPause() {}
-            override fun cancelPause() {}
+        setContent { LoopDoTheme { HabitEditor(null, today, object : HabitEditorUi {
+            override fun save(draft: HabitDraft, onSaved: () -> Unit, onError: (String) -> Unit) { saves += draft; fail = onError }
             override fun archive() {}
         }) {} } }
         val name = onAllNodes(hasSetTextAction()).onFirst()

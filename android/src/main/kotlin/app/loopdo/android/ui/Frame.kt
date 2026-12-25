@@ -1,5 +1,14 @@
 package app.loopdo.android.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.layout.PaddingValues
+import app.loopdo.look.Hue
+import app.loopdo.look.LocalAccent
+import app.loopdo.look.pale
 import app.loopdo.look.accent
 import app.loopdo.look.Steady
 import androidx.activity.compose.BackHandler
@@ -66,20 +75,38 @@ import app.loopdo.look.sentence
 import app.loopdo.look.type
 import kotlinx.coroutines.delay
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    TODAY("Today", Icons.today), TASKS("Tasks", Icons.tasks), HABITS("Habits", Icons.habits), JOURNAL("Journal", Icons.journal), STATS("Stats", Icons.stats)
+enum class Tab(val label: String, val icon: ImageVector, val hue: Hue = Hue.ICE) {
+    TODAY("Today", Icons.today), TASKS("Tasks", Icons.tasks, Hue.GREEN), HABITS("Habits", Icons.habits, Hue.CYAN), JOURNAL("Journal", Icons.journal), STATS("Stats", Icons.stats, Hue.MAGENTA)
+}
+
+/** The light of the page that is open, for the lamp over its tab; null = the tab's own. */
+private class PageLight { var hue by mutableStateOf<Hue?>(null) }
+private val LocalPageLight = staticCompositionLocalOf<PageLight?> { null }
+
+/** A page in a light of its own: its keys, and the lamp over the tab. */
+@Composable
+fun Lit(hue: Hue, page: @Composable () -> Unit) {
+    val light = LocalPageLight.current
+    DisposableEffect(hue) { light?.hue = hue; onDispose { if (light?.hue == hue) light.hue = null } }
+    CompositionLocalProvider(LocalAccent provides hue, content = page)
 }
 
 /** The page above, the five tabs below. The keyboard covers the tabs, and the page shrinks to stay above whichever is taller. */
 @Composable
 fun Shell(tab: Tab, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {
+    val lamp = remember { PageLight() }
+    CompositionLocalProvider(LocalPageLight provides lamp, LocalAccent provides tab.hue) { ShellFrame(tab, lamp.hue ?: tab.hue, onTab, page) }
+}
+
+@Composable
+private fun ShellFrame(tab: Tab, hue: Hue, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {
     val height = 46.dp + with(LocalDensity.current) { 17.sp.toDp() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.add(WindowInsets(bottom = height)).union(WindowInsets.ime))) { page() }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().plate().navigationBarsPadding().height(height).padding(horizontal = 6.dp)) {
             Tab.entries.forEach { t ->
                 val on = t == tab
-                val light = accent.from
+                val light = hue.from
                 val color = if (on) Look.lit else Look.dim
                 Column(
                     Modifier.weight(1f).fillMaxSize().clipToBounds().drawBehind {
@@ -92,8 +119,8 @@ fun Shell(tab: Tab, onTab: (Tab) -> Unit, page: @Composable () -> Unit) {
                         .semantics { selected = on },
                     Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
-                    Icon(t.icon, color)
-                    Steady { Txt(t.label, style = type.tiny.copy(fontSize = 11.sp, lineHeight = 14.sp, shadow = if (on) glow() else null), color = color, align = TextAlign.Center, maxLines = 1) }
+                    Icon(t.icon, if (on) light.pale(.3f) else color)
+                    Steady { Txt(t.label, style = type.tiny.copy(fontSize = 11.sp, lineHeight = 14.sp, shadow = if (on) glow(1f, light) else null), color = color, align = TextAlign.Center, maxLines = 1) }
                 }
             }
         }
@@ -109,12 +136,12 @@ fun Fades(say: Say?) = LaunchedEffect(say?.id) { say?.let { delay(if (it.undo !=
 
 /**
  * One page: a [header] plate, the sunken body that scrolls, perhaps a [foot] plate (a writer) and the round add key.
- * [onBack] also answers the back gesture.
+ * [onBack] also answers the back gesture; [edge] = the body reaches the sides (a graph).
  */
 @Composable
 fun Page(
     header: @Composable ColumnScope.() -> Unit, onBack: (() -> Unit)? = null, foot: (@Composable () -> Unit)? = null, add: String? = null, onAdd: () -> Unit = {},
-    say: Say? = null, scroll: ScrollState? = rememberScrollState(), modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit,
+    say: Say? = null, scroll: ScrollState? = rememberScrollState(), modifier: Modifier = Modifier, edge: Boolean = false, body: @Composable ColumnScope.() -> Unit,
 ) {
     if (onBack != null) BackHandler(onBack = onBack)
     Fades(say)
@@ -123,7 +150,7 @@ fun Page(
         Box(Modifier.weight(1f).fillMaxWidth().pocket().clipToBounds()) {
             Column(
                 (if (scroll != null) Modifier.fillMaxSize().verticalScroll(scroll) else Modifier.fillMaxSize())
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (scroll == null) 0.dp else if (add != null) 96.dp else 26.dp),
+                    .padding(if (edge) PaddingValues(0.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (scroll == null) 0.dp else if (add != null) 96.dp else 26.dp)),
                 content = body,
             )
             val up by animateDpAsState(if (say != null) 66.dp else 0.dp, label = "add key")

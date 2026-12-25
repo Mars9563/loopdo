@@ -89,8 +89,15 @@ object LifeSample {
         HabitRow("listen", "Listening", HabitKind.YES_NO, 1, null, null, 3), HabitRow("gym", "Gym", HabitKind.YES_NO, 1, LocalTime.of(18, 0), null, 4), HabitRow("read", "Read before bed", HabitKind.YES_NO, 1, null, null, 5))
     private val logs = habits.flatMap { h -> days.filter { it < today && r.nextInt(10) < 8 || it == today && h.id in listOf("vocab", "minna") }.map { LogRow(h.id, it, h.target) } }
     private val tasks = listOf(TaskRow("t1", null, "Send the exam form", LocalDate.of(2027, 3, 12), null, null, 1), TaskRow("t2", null, "Buy a mock test book", null, null, null, 2), TaskRow("t3", null, "Call the dentist", today, null, null, 3), TaskRow("t4", null, "Pay the electricity bill", today.plusDays(2), null, null, 4))
+    /** "Read before bed" rests since two days ago, until it is switched on. */
+    private val schedules = habits.map { ScheduleRow(it.id, first, Recurrence.DAILY, emptySet(), it.target) } + ScheduleRow("read", today.minusDays(2), Recurrence.PAUSED, emptySet()) + ScheduleRow("read", app.loopdo.shared.habit.PAUSE_WITHOUT_END.plusDays(1), Recurrence.DAILY, emptySet())
+    val habitsData get() = app.loopdo.client.habits.HabitsData(today, habits, schedules, logs)
+    val input get() = app.loopdo.shared.stats.WeekInput(
+        habits.map { h -> app.loopdo.shared.stats.StatHabit(app.loopdo.shared.habit.Habit(h.id, h.kind, h.target, listOf(app.loopdo.shared.habit.HabitSchedule(first, Recurrence.DAILY, emptySet()))), h.title, h.sortOrder) },
+        logs.groupBy({ it.habitId }) { app.loopdo.shared.habit.HabitLog(it.date, it.count) }, emptyList(), emptySet(),
+    )
     fun ui(rows: LifeRows = life): LifeUi {
-        val t = TodayRows(listOf(DaySettingsVersion(Instant.parse("2020-01-01T00:00:00Z"), DaySettings(zone, LocalTime.of(4, 0)), null)), first.atStartOfDay(zone).toInstant(), habits, habits.map { ScheduleRow(it.id, first, Recurrence.DAILY, emptySet(), it.target) }, logs, tasks, emptyList(), emptySet(), emptySet())
+        val t = TodayRows(listOf(DaySettingsVersion(Instant.parse("2020-01-01T00:00:00Z"), DaySettings(zone, LocalTime.of(4, 0)), null)), first.atStartOfDay(zone).toInstant(), habits, schedules, logs, tasks, emptyList(), emptySet(), emptySet())
         val l = Life(rows, today, zone, LocalTime.of(20, 0))
         return LifeUi(l, Goals(l, t, t.toModel(today.atTime(20, 40).atZone(zone).toInstant())!!.first))
     }

@@ -289,7 +289,7 @@ fun Legend(vararg lamps: Lamp, modifier: Modifier = Modifier) = FlowRow(modifier
 fun MonthLegend(hue: Hue, modifier: Modifier = Modifier) = FlowRow(modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(8.dp)) {
     listOf(DayFace.DONE to "Done", DayFace.MISSED to "Missed", DayFace.FROZEN to "Freeze", null to "Time not proven").forEach { (f, words) ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(Modifier.size(20.dp, 19.dp).dayGround(f ?: DayFace.DONE, hue, 5.dp, 0)) { if (f == null) Txt("?", Modifier.align(Alignment.TopEnd).padding(end = 2.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .8f, lineHeight = type.tiny.fontSize), Look.amber) }
+            Box(Modifier.size(20.dp, 19.dp).then(Modifier.dayGround(f ?: DayFace.DONE, hue, 5.dp, 0))) { if (f == null) Txt("?", Modifier.align(Alignment.TopEnd).padding(end = 2.dp), type.tiny.copy(fontSize = type.tiny.fontSize * .8f, lineHeight = type.tiny.fontSize), Look.amber) }
             Txt(words, style = type.tiny)
         }
     }

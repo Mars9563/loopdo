@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.loopdo.client.habits.CellState
 import app.loopdo.client.habits.HabitsData
 import app.loopdo.client.habits.habitDetail
+import app.loopdo.look.Hue
 import app.loopdo.look.Icons
 import app.loopdo.look.Key
 import app.loopdo.look.Kind
@@ -31,9 +32,13 @@ import app.loopdo.look.Txt
 import app.loopdo.look.type
 import app.loopdo.screens.HabitDetailView
 import app.loopdo.screens.HabitListUi
+import app.loopdo.screens.HabitPower
+import app.loopdo.screens.HabitWays
 import app.loopdo.screens.HabitsOverview
 import app.loopdo.screens.lamp
+import app.loopdo.screens.onAndOff
 import java.time.DayOfWeek
+import java.time.DayOfWeek.MONDAY
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -56,19 +61,21 @@ fun last30(grid: List<Pair<LocalDate, CellState>>, today: LocalDate): Int? {
 
 /** The habits on the left, the picked one on the right: its numbers and month, its last 16 weeks, how often it is done. */
 @Composable
-fun HabitsPane(data: HabitsData, selected: String?, ui: HabitListUi, onSelect: (String) -> Unit, onNew: () -> Unit, onEdit: (String) -> Unit) = Page({
-    PageTop("Habits", "${data.list.active.size} active") { Key("Habit", kind = Kind.PALE, icon = Icons.plus, say = "New habit", onClick = onNew) }
+fun HabitsPane(data: HabitsData, selected: String?, ui: HabitListUi, onSelect: (String) -> Unit, onNew: () -> Unit, ways: (String) -> HabitWays = { HabitWays() }, onEdit: (String) -> Unit) = Page({
+    PageTop("Habits", data.list.onAndOff()) { Key("Habit", kind = Kind.PALE, icon = Icons.plus, say = "New habit", onClick = onNew) }
 }) {
     val list = data.list
-    val pick = selected?.takeIf { data.habit(it) != null } ?: (list.active + list.paused).firstOrNull()?.id
+    val pick = selected?.takeIf { data.habit(it) != null } ?: list.all.firstOrNull()?.id
     Pocket(1f) { HabitsOverview(list, ui, pick, onSelect) }
     Pocket(1.9f) {
-        val row = pick?.let(data::habit) ?: return@Pocket Note(if (list.active.isEmpty()) "What you do each day shows here." else "Pick a habit on the left.")
+        val row = pick?.let(data::habit) ?: return@Pocket Note(if (list.all.isEmpty()) "What you do each day shows here." else "Pick a habit on the left.")
         var month by remember(pick) { mutableStateOf(YearMonth.from(data.today)) }
-        val d = remember(data, pick, month) { habitDetail(row, data.schedules, data.logs, data.today, month) } ?: return@Pocket
+        val d = remember(data, pick, month) { habitDetail(row, data.schedules, data.logs, data.today, month, data.colors[pick] ?: "cyan") } ?: return@Pocket
         val grid = remember(data, pick) { weeksGrid(data, pick) }
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Txt(d.title, Modifier.weight(1f), type.h2)
+        val hue = Hue.of(d.color); val line = list.all.firstOrNull { it.id == pick }
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+            Txt(d.title, Modifier.weight(1f), type.title)
+            line?.let { l -> HabitPower(d) { ui.power(l) } }
             if (row.archivedOn == null) Key("Edit", say = "Edit ${d.title}") { onEdit(row.id) }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -76,17 +83,17 @@ fun HabitsPane(data: HabitsData, selected: String?, ui: HabitListUi, onSelect: (
                 Column(m) {
                     Label("Last 16 weeks", first = true)
                     Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "The last 16 weeks, a lamp a day" }, Arrangement.SpaceBetween) {
-                        grid.chunked(7).forEach { week -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) { week.forEach { (_, s) -> LampDot(lamp(s), size = 14.dp) } } }
+                        grid.chunked(7).forEach { week -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) { week.forEach { (_, s) -> LampDot(lamp(s), size = 14.dp, hue = hue) } } }
                     }
                     Label("Completion")
                     val month30 = last30(grid, data.today); val all = d.donePercent
                     if (month30 == null && all == null) Note("It wasn't due yet.")
-                    month30?.let { Meter("30 days", it) }
-                    all?.let { Meter("All time", it) }
+                    month30?.let { Meter("30 days", it, hue) }
+                    all?.let { Meter("All time", it, hue) }
                 }
             }
-            if (maxWidth < 620.dp) Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { HabitDetailView(d, data.today) { month = it }; history(Modifier) }
-            else Row(horizontalArrangement = Arrangement.spacedBy(38.dp)) { Column(Modifier.weight(1f)) { HabitDetailView(d, data.today) { month = it } }; history(Modifier.weight(1f).padding(top = 2.dp)) }
+            if (maxWidth < 620.dp) Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { HabitDetailView(d, data.today, ways(pick)) { month = it }; history(Modifier) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(38.dp)) { Column(Modifier.weight(1f)) { HabitDetailView(d, data.today, ways(pick)) { month = it } }; history(Modifier.weight(1f).padding(top = 2.dp)) }
         }
     }
 }

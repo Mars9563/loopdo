@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import app.loopdo.client.today.OffHabit
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -114,6 +115,10 @@ class HabitsViewModel(
     /** [until] = the end the pause had, so undo puts exactly that back. */
     fun switchOn(id: UUID, title: String, streak: Int, until: LocalDate? = null) =
         run(null, onDone = { show("$title is back on, at $streak ${if (streak == 1) "day" else "days"}") { actions.switchOff(id, until) } }) { actions.switchOn(id) }
+    /** The key on a row of the list. */
+    fun power(h: HabitLine) = UUID.fromString(h.id).let { if (h.on) switchOff(it, h.title, h.streak, open = h.strip.lastOrNull() == StripCell.TODAY) else switchOn(it, h.title, h.streak, h.until) }
+    /** The key on a quiet row of Today. */
+    fun power(h: OffHabit) = UUID.fromString(h.id).let { if (h.on) switchOff(it, h.title, h.streak, open = false) else switchOn(it, h.title, h.streak, h.until) }
     /** "Until I turn it on" (null), "For a week" or "Until a date", chosen while it is off. */
     fun offUntil(id: UUID, until: LocalDate?) = run(null) { actions.switchOff(id, until) }
     fun undo(s: Snack) { dismiss(s.id); s.undo?.let { u -> run(null) { u() } } }

@@ -35,6 +35,8 @@ class StatsUi(
     val week: WeekReview, val moodRows: List<MoodRow>?, val completion: List<Completion>, val last30: Boolean,
     /** Every habit's colour, by its id. */
     val colors: Map<String, String> = emptyMap(),
+    /** The habits and their days, for "Worth knowing" beside the months of the trackers. */
+    val input: WeekInput = WeekInput(emptyList(), emptyMap(), emptyList(), emptySet()),
 )
 
 /** One row of the focus picker (mock B). */
@@ -67,7 +69,7 @@ fun buildStats(rows: StatsRows, today: LocalDate, year: Int, of: String? = null,
     today, year, yearShow(rows, life, year, of, today),
     weekReview(rows.input, weekStart(today), today),
     moodVsHabits(rows.moods, rows.journalDays, rows.input, today),
-    completion(rows.input, today, last30), last30, colorsOf(rows.input),
+    completion(rows.input, today, last30), last30, colorsOf(rows.input), rows.input,
 )
 
 internal fun colorsOf(input: WeekInput) = habitColors(input.habits.filter { !it.hidden }.sortedWith(compareBy({ it.sortOrder }, { it.title })).map { it.habit.id to it.color })

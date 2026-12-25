@@ -1,5 +1,9 @@
 package app.loopdo.android.today
 
+import app.loopdo.client.today.OffHabit
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.screens.life.Tiles
+import app.loopdo.screens.life.OffRow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -73,11 +77,13 @@ data class OpenTask(val id: String, val nonce: Long = System.nanoTime())
 /** Where Today leads: other tabs, the settings, a task. */
 class TodayLinks(
     val onHabit: (String) -> Unit = {}, val onTasks: () -> Unit = {}, val onSettings: () -> Unit = {}, val onTask: (String) -> Unit = {}, val onMenu: (TaskItem) -> Unit = {},
+    /** The power key of a habit that rests. */
+    val onPower: (OffHabit) -> Unit = {},
 )
 
 /** Today, plus the task editor and the held task's menu over it. [openTask] = a link from the widget or a reminder. */
 @Composable
-fun TodayScreen(vm: TodayViewModel, tasks: TasksViewModel, openTask: OpenTask?, onLinkHandled: () -> Unit, waiting: Int?, onHabit: (String) -> Unit, onTasks: () -> Unit, onSettings: () -> Unit) {
+fun TodayScreen(vm: TodayViewModel, tasks: TasksViewModel, openTask: OpenTask?, onLinkHandled: () -> Unit, waiting: Int?, onHabit: (String) -> Unit, onTasks: () -> Unit, onSettings: () -> Unit, life: LifeScope? = null, onPower: (OffHabit) -> Unit = {}, other: Say? = null) {
     val model by vm.state.collectAsStateWithLifecycle()
     val line by vm.dayLine.collectAsStateWithLifecycle()
     val page by vm.page.collectAsStateWithLifecycle()
@@ -95,8 +101,8 @@ fun TodayScreen(vm: TodayViewModel, tasks: TasksViewModel, openTask: OpenTask?, 
         return
     }
     TodayContent(
-        m, line, snack, vm, TodayLinks(onHabit, onTasks, onSettings, onTask = { editing = it }, onMenu = { menu = it.id }), waiting,
-        elsewhere = page?.let { it.upcoming.size + it.noDate.size } ?: 0, onNewList = tasks::newList, said = said, scroll = scroll,
+        m, line, snack, vm, TodayLinks(onHabit, onTasks, onSettings, onTask = { editing = it }, onMenu = { menu = it.id }, onPower = onPower), waiting,
+        elsewhere = page?.let { it.upcoming.size + it.noDate.size } ?: 0, onNewList = tasks::newList, said = said, scroll = scroll, life = life, other = other,
     )
     val held = menu?.let { id -> m?.run { late + dueToday }?.firstOrNull { it.id == id } }
     if (held != null) TaskMenu(held, m!!.date, lists, tasks, onEdit = { editing = held.id }) { menu = null }
@@ -106,6 +112,7 @@ fun TodayScreen(vm: TodayViewModel, tasks: TasksViewModel, openTask: OpenTask?, 
 fun TodayContent(
     model: TodayModel?, line: DayLine?, snack: Snack?, ui: TodayUi, links: TodayLinks, waiting: Int? = null, elsewhere: Int = 0,
     onNewList: NewList = { _, _, _ -> }, said: Say? = null, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    life: LifeScope? = null, /** What a tracker or a power key has to say. */ other: Say? = null,
 ) {
     // The add sheet's words live here, not in the sheet: closing it (Back, a stray tap) or a failed save never throws
     // typed text away. It is cleared only once the text is stored.
@@ -113,14 +120,14 @@ fun TodayContent(
     var draft by rememberSaveable { mutableStateOf("") }
     var journal by rememberSaveable { mutableStateOf(false) }
     var held by rememberSaveable { mutableStateOf<String?>(null) }
-    val say = snack?.let { s -> Say(s.text, s.id, s.bad, s.undo?.let { { ui.undo(s) } }) { ui.dismissSnack(s.id) } }
+    val say = listOfNotNull(snack?.let { s -> Say(s.text, s.id, s.bad, s.undo?.let { { ui.undo(s) } }) { ui.dismissSnack(s.id) } }, other).maxByOrNull { it.id }
     // What fits lights up in the display, over the dots it moved; a longer message comes at the foot of the page.
     val lit = say?.takeIf { !it.bad && it.text.length <= 40 }
     if (lit != null) Fades(lit)
     Page(
         header = { if (model != null) Display(model, line, lit, links, waiting, ui) else Spacer(Modifier.heightIn(min = 178.dp)) },
         add = "Add".takeIf { model != null }, onAdd = { adding = true }, say = said ?: say.takeIf { lit == null }, scroll = scroll,
-    ) { if (model != null) Sections(model, ui, links, elsewhere) { held = it } }
+    ) { if (model != null) Sections(model, ui, links, elsewhere, life) { held = it } }
 
     val m = model ?: return
     if (adding) {
@@ -129,7 +136,7 @@ fun TodayContent(
             today = m.date, lists = m.lists.map { it.id to it.name }, text = draft, onText = { draft = it }, journal = journal, onJournal = { journal = it },
             onDismiss = { adding = false },
             onAddTask = { title, due, time, listId, listName, repeat -> ui.addTask(title, due, time, listId, listName, m.date, repeat, saved) },
-            onAddJournal = { ui.appendJournal(it, saved) }, onNewList = onNewList,
+            onAddJournal = { ui.appendJournal(it, saved) }, onNewList = onNewList, life = life,
         )
     }
     m.habits.firstOrNull { it.id == held }?.let { h -> HabitSheet(h, ui, { links.onHabit(h.id) }) { held = null } }
@@ -176,7 +183,7 @@ private fun ColumnScope.Display(m: TodayModel, line: DayLine?, say: Say?, links:
 }
 
 @Composable
-private fun Sections(m: TodayModel, ui: TodayUi, links: TodayLinks, elsewhere: Int, onHold: (String) -> Unit) {
+private fun Sections(m: TodayModel, ui: TodayUi, links: TodayLinks, elsewhere: Int, life: LifeScope?, onHold: (String) -> Unit) {
     @Composable
     fun line(t: TaskItem, meta: String, first: Boolean, late: Boolean = false) =
         TaskLine(t, meta, { ui.toggleTask(t) }, { links.onTask(t.id) }, onHold = { links.onMenu(t) }, late = late, first = first)
@@ -184,9 +191,12 @@ private fun Sections(m: TodayModel, ui: TodayUi, links: TodayLinks, elsewhere: I
     m.late.forEachIndexed { i, t -> line(t, lateMeta(t, m.date), i == 0, late = true) }
     if (m.late.isNotEmpty()) Spacer(Modifier.padding(top = 16.dp))
 
-    Label("Habits", if (m.habits.isEmpty()) null else "${m.habits.count { it.isDone }} of ${m.habits.size}", first = true)
+    life?.Tiles()
+
+    Label("Habits", if (m.habits.isEmpty()) null else "${m.habits.count { it.isDone }} of ${m.habits.size}", first = life == null)
     if (m.habits.isEmpty()) Note("No habits due today.", Modifier.padding(vertical = 6.dp))
     else PadGrid(m.habits) { h, mod -> HabitPad(h, ui, { onHold(h.id) }, mod) }
+    m.off.forEach { o -> OffRow(o, { links.onHabit(o.id) }) { links.onPower(o) } }
 
     Label("Tasks", if (m.dueToday.isEmpty()) null else "${m.dueToday.count { !it.done }} left")
     if (m.dueToday.isEmpty()) Note("Nothing due today.", Modifier.padding(top = 6.dp, bottom = 14.dp))

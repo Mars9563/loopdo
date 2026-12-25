@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -39,12 +40,14 @@ import app.loopdo.look.Icons
 import app.loopdo.look.Key
 import app.loopdo.look.Kind
 import app.loopdo.look.Line
+import app.loopdo.look.LocalAccent
 import app.loopdo.look.LocalDesk
 import app.loopdo.look.Note
 import app.loopdo.look.Odometer
 import app.loopdo.look.RoundKey
 import app.loopdo.look.ThreeFacts
 import app.loopdo.look.Txt
+import app.loopdo.look.accent
 import app.loopdo.look.area
 import app.loopdo.look.bars
 import app.loopdo.look.type

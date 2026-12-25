@@ -17,7 +17,7 @@ import app.loopdo.look.Typing
 fun placeForKey(c: Char): Place? = Place.entries.firstOrNull { it.key == c }
 
 /**
- * The one-letter keys (`t h l j s ,`, `n`, `w`; on Tasks `r` and Backspace). Handled on the way BACK from what has the
+ * The one-letter keys (`t h g l j`, `d z f b m`, `s ,`, `n`, `w`; on Tasks `r` and Backspace). Handled on the way BACK from what has the
  * keyboard (onKeyEvent, not onPreviewKeyEvent), so a text field that is typing keeps its letters.
  */
 fun Modifier.placeKeys(blocked: Boolean, onChar: (Char) -> Unit): Modifier = onKeyEvent { e -> letter(e, blocked, onChar) }
@@ -43,6 +43,6 @@ fun letter(e: KeyEvent, blocked: Boolean, onChar: (Char) -> Unit): Boolean {
     if (blocked || Typing.active || e.type != KeyEventType.KeyDown) return false
     if ((e.nativeKeyEvent as? java.awt.event.KeyEvent)?.let { it.isControlDown || it.isAltDown || it.isMetaDown } == true) return false
     val c = e.utf16CodePoint.toChar()
-    if (c !in "thljs,nwr\b") return false
+    if (c !in "thgljdzfbms,nwr\b") return false
     onChar(c); return true
 }

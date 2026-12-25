@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,16 +31,14 @@ class HabitEditorTest {
 
     private class Rec : HabitEditorUi {
         val saved = mutableListOf<HabitDraft>()
-        override fun save(draft: HabitDraft, pause: ClosedRange<LocalDate>?, onSaved: () -> Unit, onError: (String) -> Unit) { saved += draft }
-        override fun endPause() {}
-        override fun cancelPause() {}
+        override fun save(draft: HabitDraft, onSaved: () -> Unit, onError: (String) -> Unit) { saved += draft }
         override fun archive() {}
     }
 
     @Test
     fun `a too-short title shows the phone's message and saves nothing`() = runComposeUiTest {
         val rec = Rec()
-        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(null, null, today, rec) {} } } }
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(null, today, rec) {} } } }
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("ab")
         onNodeWithText("Create").performScrollTo().performClick()
         onNodeWithText("That title is too short. Use at least 3 characters.").assertExists()
@@ -50,10 +49,20 @@ class HabitEditorTest {
     fun `a habit with ticks keeps its kind, and a valid edit is saved`() = runComposeUiTest {
         val rec = Rec()
         val start = EditorStart(HabitDraft("water", HabitKind.COUNT, 8, "glasses", 1, Recurrence.DAILY, emptySet(), null), todayTarget = 8, hasHistory = true)
-        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(start, null, today, rec) {} } } }
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(start, today, rec) {} } } }
         onNodeWithText("The type stays once a habit has history", substring = true).assertExists()
         onNodeWithText("Save").performScrollTo().performClick()
         assertEquals(HabitKind.COUNT, rec.saved.single().kind)
         assertEquals(8, rec.saved.single().target)
+    }
+
+    @Test
+    fun `a colour that is picked is saved with the habit`() = runComposeUiTest {
+        val rec = Rec()
+        val start = EditorStart(HabitDraft("water", HabitKind.YES_NO, 1, null, 1, Recurrence.DAILY, emptySet(), null, "blue"), todayTarget = 1, hasHistory = true)
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(start, today, rec) {} } } }
+        onNodeWithContentDescription("Pink").performScrollTo().performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals("pink", rec.saved.single().color)
     }
 }

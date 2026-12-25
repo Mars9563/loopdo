@@ -70,7 +70,7 @@ data class HabitItem(
  * A habit that rests today: one quiet row with its power key. [on] = switched on again, due from its next day on
  * (the row stays until then, so it never vanishes under the finger that switched it).
  */
-data class OffHabit(val id: String, val title: String, val color: String, val streak: Int, val on: Boolean = false)
+data class OffHabit(val id: String, val title: String, val color: String, val streak: Int, val on: Boolean = false, /** The last day it is off; null = until it is switched on. */ val until: LocalDate? = null)
 
 /** M8: a focus habit's progress this week ("2/4 this week" on Today). */
 data class FocusMark(val done: Int, val goal: Int)
@@ -193,7 +193,7 @@ fun buildToday(
             row.deletedAt == null && (row.archivedOn == null || today < row.archivedOn) && !isDue(h.schedules, today) &&
                 (isSwitchedOff(h.schedules, today) || scheduleOn(h.schedules, today)?.recurrence == Recurrence.PAUSED)
         }.sortedWith(compareBy({ it.first.sortOrder }, { it.first.title })).map { (row, h) ->
-            OffHabit(row.id, row.title, colors[row.id] ?: HABIT_COLORS[0], computeStreak(habitOutcomes(h, sharedLogs[row.id].orEmpty(), today)).current, on = !isSwitchedOff(h.schedules, today))
+            OffHabit(row.id, row.title, colors[row.id] ?: HABIT_COLORS[0], computeStreak(habitOutcomes(h, sharedLogs[row.id].orEmpty(), today)).current, on = !isSwitchedOff(h.schedules, today), until = app.loopdo.client.habits.pauseOf(h.schedules, today)?.until)
         },
     )
 }

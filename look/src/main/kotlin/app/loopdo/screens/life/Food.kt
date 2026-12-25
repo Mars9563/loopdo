@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.loopdo.client.life.Meal
 import app.loopdo.client.life.PART_NAMES
+import app.loopdo.client.life.PartsGraph
 import app.loopdo.client.life.long
 import app.loopdo.client.life.num
 import app.loopdo.client.life.percent
@@ -121,8 +122,12 @@ private fun LifeScope.Steadiness() {
 
 @Composable
 private fun LifeScope.FoodMonth() {
-    val g = remember(life) { life.foodMonth(life.month) }
     Label("Calories a day", life.month.long(), first = LocalDesk.current)
+    FoodGraph(remember(life) { life.foodMonth(life.month) })
+}
+
+@Composable
+internal fun FoodGraph(g: PartsGraph) {
     Graph(g.head, g.sub, words = "${g.head} ${g.sub}. ${g.targetWords}") { w, h -> bars(w, h, g.values, Hue.PARTS, g.max, g.target, g.targetWords, g.days, weeks(g.days)) { g.tips[it] } }
     HueLegend(*Hue.PARTS.mapIndexed { i, h -> h to PART_NAMES[i] }.toTypedArray())
 }

@@ -167,6 +167,10 @@ class DesktopGraph(val dataDir: File) {
 
     fun tasksViewModel() = app.loopdo.client.tasks.TasksViewModel(app.loopdo.client.tasks.TaskData(sync.db), taskActions)
 
+    val lifeActions = app.loopdo.client.life.LifeActions(sync.db, trustedClock, dateAt = { t -> dateResolver(todayData.versionsNow())(t) }, userId = userId)
+    /** What you track, and the goals it feeds. */
+    fun lifeViewModel() = app.loopdo.client.life.LifeViewModel(todayData.rows(), app.loopdo.client.life.LifeData(sync.db).rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() }) { trustedClock.now().instant }
+
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
 
     fun todayViewModel() = TodayViewModel(todayData.rows(), actions, sync.notices, app.loopdo.client.tasks.TaskData(sync.db).templates(), todayData::actionsOn) { trustedClock.now().instant }

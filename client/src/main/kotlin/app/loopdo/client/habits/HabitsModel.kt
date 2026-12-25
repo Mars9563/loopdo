@@ -47,7 +47,7 @@ fun habitStrip(habit: Habit, logs: List<HabitLog>, today: LocalDate, days: Int =
 }
 
 /** A row of the habits tab. [note]: "until thu 19 nov" (paused) or "since tue 10 nov" (archived). */
-data class HabitLine(val id: String, val title: String, val strip: List<StripCell>, val streak: Int, val note: String?, val color: String = "cyan", val on: Boolean = true)
+data class HabitLine(val id: String, val title: String, val strip: List<StripCell>, val streak: Int, val note: String?, val color: String = "cyan", val on: Boolean = true, /** The last day it is off; null = until it is switched on. */ val until: LocalDate? = null)
 
 data class HabitsList(
     val today: LocalDate,
@@ -55,6 +55,8 @@ data class HabitsList(
     val active: List<HabitLine>,
     val paused: List<HabitLine>,
     val archived: List<HabitLine>,
+    /** Active and paused together, in the owner's order: switching one off leaves it where it is. */
+    val all: List<HabitLine> = active + paused,
 )
 
 /** The habits tab: active habits in the user's order, then paused, then archived. Deleted-forever habits are hidden. */
@@ -63,21 +65,23 @@ fun buildHabitsList(habits: List<HabitRow>, schedules: List<ScheduleRow>, logs: 
     val active = mutableListOf<HabitLine>()
     val paused = mutableListOf<HabitLine>()
     val archived = mutableListOf<HabitLine>()
+    val all = mutableListOf<HabitLine>()
     habits.filter { it.deletedAt == null }.sortedWith(compareBy({ it.sortOrder }, { it.title })).forEach { row ->
         val habit = row.toHabit(schedules)
         val mine = logs.of(row.id)
-        val line = { note: String? ->
-            HabitLine(row.id, row.title, habitStrip(habit, mine, today), computeStreak(habitOutcomes(habit, mine, today)).current, note, colors[row.id] ?: "cyan", on = !isSwitchedOff(habit.schedules, today))
-        }
         val pause = pauseOf(habit.schedules, today)
+        val line = { note: String? ->
+            HabitLine(row.id, row.title, habitStrip(habit, mine, today), computeStreak(habitOutcomes(habit, mine, today)).current, note, colors[row.id] ?: "cyan", on = !isSwitchedOff(habit.schedules, today), until = pause?.until)
+        }
         when {
             row.archivedOn != null -> archived += line("since ${row.archivedOn.short()}")
             pause != null && pause.started -> paused += line(pause.until?.let { "off until ${it.short()}" } ?: "off")
             pause != null && !line(null).on -> active += line("off from tomorrow")
             else -> active += line(null)
         }
+        if (row.archivedOn == null) all += (active + paused).first { it.id == row.id }
     }
-    return HabitsList(today, (6 downTo 0).map { today.minusDays(it.toLong()) }, active, paused, archived)
+    return HabitsList(today, (6 downTo 0).map { today.minusDays(it.toLong()) }, active, paused, archived, all)
 }
 
 /** Month heatmap cell: filled = done, red outline = missed, ❄ = saved by a freeze, dim = not due, very dim = future. */
@@ -191,7 +195,7 @@ fun <T> currentPause(sorted: List<T>, today: LocalDate, schedule: (T) -> HabitSc
     return if (resume == null || schedule(resume).validFrom > today) sorted[i] to resume else null
 }
 
-private fun pauseOf(schedules: List<HabitSchedule>, today: LocalDate): PauseInfo? =
+internal fun pauseOf(schedules: List<HabitSchedule>, today: LocalDate): PauseInfo? =
     currentPause(schedules.sortedBy { it.validFrom }, today) { it }?.let { (p, r) ->
         PauseInfo(p.validFrom, r?.validFrom?.minusDays(1)?.takeIf { it < PAUSE_WITHOUT_END }, p.validFrom <= today)
     }

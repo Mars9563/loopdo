@@ -1,5 +1,13 @@
 package app.loopdo.android
 
+import app.loopdo.screens.tapHabit
+import app.loopdo.screens.life.rememberLifeState
+import app.loopdo.screens.life.LifeSheets
+import app.loopdo.screens.life.LifeWays
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.android.life.LifePlaces
+import app.loopdo.android.life.LifePlace
+import app.loopdo.android.habits.say
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -225,7 +233,17 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
     // and coming back doesn't open the same task or habit again.
     var pending by remember { mutableStateOf<Link?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(link) { link?.let { tab = it.tab ?: tab; pending = it; if (it.tab == Tab.TODAY) settingsOpen = false } }
+    // A tab keeps its place (an open editor, a scrolled feed) while another one is looked at.
+    val places = rememberSaveableStateHolder()
+    /** The pages open over each tab (a tracker, a goal), the last one on top. */
+    var over by rememberSaveable { mutableStateOf(hashMapOf<String, ArrayList<String>>()) }
+    fun stack(t: Tab, pages: (List<String>) -> List<String>) {
+        val was = over[t.name].orEmpty(); val now = pages(was)
+        // A page that is left starts afresh the next time.
+        (was - now.toSet()).forEach { places.removeState("${t.name}/$it") }
+        over = HashMap(over).apply { put(t.name, ArrayList(now)) }
+    }
+    androidx.compose.runtime.LaunchedEffect(link) { link?.let { tab = it.tab ?: tab; stack(tab) { emptyList() }; pending = it; if (it.tab == Tab.TODAY) settingsOpen = false } }
     // A link is dropped only once its screen has used it: the signed-in app can be built twice on a cold start
     // (M8: a review link opened Today), and after the app lock it must not open the same thing again (M7 review).
     val handled = { pending?.let(activity::linkHandedOver); pending = null }
@@ -235,6 +253,10 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
     val journalVm = viewModel { graph.journalViewModel() }
     val statsVm = viewModel { graph.statsViewModel() }
     val settingsVm = viewModel { graph.settingsViewModel() }
+    val lifeVm = viewModel { graph.lifeViewModel() }
+    val lifeUi by lifeVm.state.collectAsStateWithLifecycle()
+    val habitsReady by habitsVm.data.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(habitsReady != null) { if (habitsReady != null) habitsVm.giveColors() }
     // M9: today's line about waiting changes, checked every minute, since it appears once something has waited 10 minutes.
     val waiting by remember { graph.dataSafety.waiting() }.collectAsStateWithLifecycle(null)
     var minute by remember { mutableStateOf(0L) }
@@ -280,15 +302,31 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
         val message by settingsVm.message.collectAsStateWithLifecycle()
         return app.loopdo.android.settings.DeletingPage(d, message ?: said?.text, onKeep = { settingsVm.keepAccount() }, onExport = exportNow, onSignOut = signOut)
     }
-    // A tab keeps its place (an open editor, a scrolled feed) while another one is looked at.
-    val places = rememberSaveableStateHolder()
     val go = { t: Tab ->
         // The tab you are on goes back a step, like Back, so an editor still asks before it drops anything.
         if (t != tab) tab = t else if (activity.onBackPressedDispatcher.hasEnabledCallbacks()) activity.onBackPressedDispatcher.onBackPressed()
     }
+    val ways = remember {
+        LifeWays(
+            goal = { id -> stack(tab) { it + LifePlaces.goal(id) } }, tracker = { t -> stack(tab) { it + LifePlaces.of(t) } },
+            habit = { stack(Tab.HABITS) { emptyList() }; pending = Link(Tab.HABITS, it, null); tab = Tab.HABITS },
+            task = { stack(Tab.TODAY) { emptyList() }; settingsOpen = false; pending = Link(Tab.TODAY, null, it); tab = Tab.TODAY },
+            tickHabit = { tapHabit(it, todayVm) }, tickTask = { todayVm.toggleTask(it) },
+        )
+    }
+    val lifeSnack by lifeVm.snack.collectAsStateWithLifecycle(); val habitSnack by habitsVm.message.collectAsStateWithLifecycle(); val todaySnack by todayVm.snack.collectAsStateWithLifecycle()
+    val lifeSay = lifeSnack?.let { s -> Say(s.text, s.id, s.bad, s.undo?.let { { lifeVm.undo(s) } }) { lifeVm.dismissSnack(s.id) } }
+    val habitSay = habitSnack?.let(habitsVm::say)
     Shell(tab, go) {
         places.SaveableStateProvider(tab.name) {
-            when (tab) {
+            val top = over[tab.name].orEmpty().lastOrNull()
+            val lifeState = androidx.compose.runtime.key(top) { rememberLifeState() }
+            val life = lifeUi?.let { LifeScope(it, lifeVm, lifeState, ways) }
+            if (top != null) {
+                // A habit ticked in a goal's graph speaks here too.
+                val say = listOfNotNull(lifeSay, habitSay, todaySnack?.let { s -> Say(s.text, s.id, s.bad, s.undo?.let { { todayVm.undo(s) } }) { todayVm.dismissSnack(s.id) } }).maxByOrNull { it.id }
+                if (life != null) places.SaveableStateProvider("${tab.name}/$top") { LifePlace(life, top, say) { stack(tab) { it.dropLast(1) } } }
+            } else when (tab) {
                 Tab.TODAY -> if (settingsOpen) app.loopdo.android.settings.SettingsPages(
                     settingsVm,
                     app.loopdo.android.settings.SettingsHost(
@@ -297,16 +335,18 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
                         batteryUnrestricted = batteryUnrestricted, onAllowBattery = { activity.openBatteryAsk() },
                         onSignOut = signOut, onExport = exportNow, said = said,
                     ),
-                    onClose = { settingsOpen = false },
+                    life, lifeSay, onClose = { settingsOpen = false },
                 ) else TodayScreen(
                     todayVm, tasksVm, pending?.task?.let { app.loopdo.android.today.OpenTask(it, pending!!.nonce) }, handled, waitingCount,
                     onHabit = { pending = Link(Tab.HABITS, it, null); tab = Tab.HABITS }, onTasks = { tab = Tab.TASKS }, onSettings = { settingsOpen = true },
+                    life = life, onPower = { habitsVm.power(it) }, other = listOfNotNull(lifeSay, habitSay).maxByOrNull { it.id },
                 )
                 Tab.TASKS -> app.loopdo.android.tasks.TasksTab(todayVm, tasksVm)
-                Tab.HABITS -> app.loopdo.android.habits.HabitsTab(habitsVm, pending?.habit, pending?.nonce ?: 0L) { handled() }
+                Tab.HABITS -> app.loopdo.android.habits.HabitsTab(habitsVm, pending?.habit, pending?.nonce ?: 0L, life, lifeSay, { stack(tab) { it + LifePlaces.NEW } }) { handled() }
                 Tab.JOURNAL -> app.loopdo.android.journal.JournalTab(journalVm, openWriter = pending?.write == true) { handled() }
-                Tab.STATS -> app.loopdo.android.stats.StatsTab(statsVm, openReview = pending?.review == true) { handled() }
+                Tab.STATS -> app.loopdo.android.stats.StatsTab(statsVm, openReview = pending?.review == true, life, lifeSay) { handled() }
             }
+            life?.LifeSheets()
         }
     }
 }

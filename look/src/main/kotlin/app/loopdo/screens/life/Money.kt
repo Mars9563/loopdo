@@ -124,7 +124,7 @@ private fun LifeScope.MoneyMonth() {
 
 /** The last months against their limits. */
 @Composable
-internal fun LifeScope.SixMonths() {
+fun LifeScope.SixMonths() {
     val ends = remember(life) { life.monthEnds() }; val shut = ends.filter { !it.open }
     if (shut.isEmpty()) return
     Label("Over or under", "last ${ends.size} months")

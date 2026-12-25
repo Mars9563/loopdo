@@ -130,7 +130,7 @@ fun Modifier.metal(radius: Dp = 22.dp, pill: Boolean = true): Modifier = this
 
 /** A round metal key: a dished top in a bright rim. [glow] = the light around a power key that is on. */
 fun Modifier.roundMetal(glow: Color? = null): Modifier = this
-    .then(if (glow != null) Modifier.drawBehind { val c = center.copy(y = center.y + 1.dp.toPx()); val r = size.minDimension / 2 + 11.dp.toPx(); drawCircle(Brush.radialGradient(.55f to glow.copy(alpha = .5f), 1f to Color.Transparent, center = c, radius = r), r, c) } else Modifier)
+    .then(if (glow != null) Modifier.drawBehind { val c = center.copy(y = center.y + 1.dp.toPx()); val r = size.minDimension / 2 + 14.dp.toPx(); drawCircle(Brush.radialGradient(.6f to glow.copy(alpha = .26f), .72f to glow.copy(alpha = .12f), .84f to glow.copy(alpha = .04f), 1f to Color.Transparent, center = c, radius = r), r, c) } else Modifier)
     .dropShadow(Soft(999.dp), Shadow(radius = 7.dp, color = Color.Black, offset = DpOffset((-1).dp, 4.dp), alpha = .75f))
     .drawWithCache {
         val d = 1.dp.toPx(); val r = size.minDimension / 2; val h = size.minDimension; val center = Offset(size.width / 2, size.height / 2)

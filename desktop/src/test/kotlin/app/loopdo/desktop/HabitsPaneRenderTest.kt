@@ -22,11 +22,11 @@ class HabitsPaneRenderTest {
     @Test
     fun `habits renders in the smallest window`() {
         val out = File("build/renders/habits-small.png")
-        selfCheck(out, 1000, 640) { Shell(Place.HABITS, {}, app.loopdo.desktop.ui.Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}, {}) } }
+        selfCheck(out, 1000, 640) { Shell(Place.HABITS, {}, app.loopdo.desktop.ui.Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}) {} } }
         assertTrue(out.length() > 10_000)
     }
 
-    object NoList : app.loopdo.screens.HabitListUi { override fun reorder(ids: List<String>) {}; override fun restore(id: String) {}; override fun deleteForever(id: String) {} }
+    object NoList : app.loopdo.screens.HabitListUi { override fun reorder(ids: List<String>) {}; override fun power(h: app.loopdo.client.habits.HabitLine) {}; override fun restore(id: String) {}; override fun deleteForever(id: String) {} }
 
     companion object {
         val today: LocalDate = LocalDate.of(2026, 11, 19)
@@ -52,7 +52,7 @@ class HabitsPaneRenderTest {
     @Test
     fun `habits renders with sample history`() {
         val out = File("build/renders/habits.png")
-        selfCheck(out) { Shell(Place.HABITS, {}, Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}, {}) } }
+        selfCheck(out) { Shell(Place.HABITS, {}, Saved("All saved", "just now")) { HabitsPane(sample(), "h1", NoList, {}, {}) {} } }
         assertTrue(out.length() > 10_000)
     }
 }

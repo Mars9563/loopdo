@@ -1,6 +1,7 @@
 package app.loopdo.desktop.ui
 
-import app.loopdo.screens.DayGraph
+import app.loopdo.screens.life.TileRow
+import app.loopdo.screens.count
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import app.loopdo.client.journal.DayView
 import app.loopdo.client.journal.LogItem
 import app.loopdo.client.today.DayLine
+import app.loopdo.client.today.OffHabit
 import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.TodayModel
 import app.loopdo.client.today.TodayUi
@@ -45,37 +47,42 @@ import app.loopdo.look.PadGrid
 import app.loopdo.look.Txt
 import app.loopdo.look.plate
 import app.loopdo.look.type
+import app.loopdo.screens.DayGraph
 import app.loopdo.screens.DayLogView
 import app.loopdo.screens.HabitPad
 import app.loopdo.screens.HabitSheet
 import app.loopdo.screens.LogHands
 import app.loopdo.screens.TaskLine
-import app.loopdo.screens.count
 import app.loopdo.screens.isDone
 import app.loopdo.screens.lateMeta
+import app.loopdo.screens.life.LifeScope
+import app.loopdo.screens.life.OffRow
 import app.loopdo.screens.todayMeta
 
 /** Where Today leads: a habit's page, a task, its menu, the lists, a new task. */
-class TodayLinks(val onHabit: (String) -> Unit = {}, val onTask: (String) -> Unit = {}, val onMenu: (TaskItem) -> Unit = {}, val onTasks: () -> Unit = {}, val onAdd: () -> Unit = {})
+class TodayLinks(val onHabit: (String) -> Unit = {}, val onTask: (String) -> Unit = {}, val onMenu: (TaskItem) -> Unit = {}, val onTasks: () -> Unit = {}, val onAdd: () -> Unit = {}, val onPower: (OffHabit) -> Unit = {})
 
 /** The day on one screen: the lit display, then habits, tasks and today's journal side by side, and the writer below. */
 @Composable
 fun TodayPane(
     m: TodayModel, line: DayLine?, ui: TodayUi, links: TodayLinks, elsewhere: Int = 0,
-    journal: DayView? = null, hands: LogHands? = null, onMood: (Int?) -> Unit = {}, writer: @Composable () -> Unit = {},
+    journal: DayView? = null, hands: LogHands? = null, onMood: (Int?) -> Unit = {}, life: LifeScope? = null, writer: @Composable () -> Unit = {},
 ) {
     var held by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
         Box(Modifier.fillMaxWidth().height(176.dp).plate().padding(19.dp, 16.dp)) { Display(m, line) }
+        life?.TileRow()
         Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(2.dp)) {
             BoxWithConstraints(Modifier.weight(1.15f).fillMaxHeight()) {
                 val rows = ((m.habits.size + 1) / 2).coerceAtLeast(1)
+                val roomy = maxWidth > 380.dp // the slider and the knob fit beside the words
                 // The pads share the height that is there; from about a hand's width on they only grow empty.
-                val tall = ((maxHeight - 12.dp - 41.dp - 40.dp - 13.dp * (rows - 1)) / rows).coerceIn(102.dp, 176.dp)
+                val tall = ((maxHeight - 12.dp - 41.dp - 40.dp - 65.dp * m.off.size - 11.dp * (rows - 1)) / rows).coerceIn(if (roomy) 92.dp else 102.dp, 176.dp)
                 PocketBox(Modifier.fillMaxSize()) {
                     Label("Habits", if (m.habits.isEmpty()) null else "${m.habits.count { it.isDone }} of ${m.habits.size}", first = true)
                     if (m.habits.isEmpty()) Note("No habits due today.", Modifier.padding(vertical = 6.dp))
-                    else PadGrid(m.habits) { h, mod -> HabitPad(h, ui, { held = h.id }, mod, tall) }
+                    else PadGrid(m.habits) { h, mod -> HabitPad(h, ui, { held = h.id }, mod, tall, aside = roomy) }
+                    m.off.forEach { o -> OffRow(o, { links.onHabit(o.id) }) { links.onPower(o) } }
                 }
             }
             Pocket(1f) { Tasks(m, ui, links, elsewhere) }

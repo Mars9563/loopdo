@@ -245,6 +245,16 @@ class AppGraph(context: android.content.Context) {
         userId = { (auth.session.value as? app.loopdo.client.auth.AuthState.SignedIn)?.userId },
     )
 
+    val lifeActions = app.loopdo.client.life.LifeActions(
+        sync.db, trustedClock,
+        dateAt = { t -> app.loopdo.shared.day.dateResolver(todayData.versionsNow())(t) },
+        userId = { (auth.session.value as? app.loopdo.client.auth.AuthState.SignedIn)?.userId },
+    )
+    /** What you track, and the goals it feeds. */
+    fun lifeViewModel() = app.loopdo.client.life.LifeViewModel(
+        todayData.rows(), app.loopdo.client.life.LifeData(sync.db).rows(), lifeActions, { title -> actions.addTask(title, null, null, null).toString() },
+    ) { trustedClock.now().instant }
+
     fun habitsViewModel() = app.loopdo.client.habits.HabitsViewModel(todayData.rows(), habitActions) { trustedClock.now().instant }
 
     fun tasksViewModel() = app.loopdo.client.tasks.TasksViewModel(app.loopdo.client.tasks.TaskData(sync.db), taskActions)

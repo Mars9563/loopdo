@@ -33,6 +33,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -41,7 +43,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun Lcd(
     hue: Hue, label: String?, value: String, modifier: Modifier = Modifier, note: String? = null, size: Float = 19.2f, light: Boolean = true, /** "7h" with a small h. */ smallUnits: Boolean = true, /** How big its words are. */ words: Float = 1f,
-    align: Alignment.Horizontal = Alignment.Start, pad: PaddingValues = PaddingValues(11.dp, 9.dp, 11.dp, 8.dp), between: (@Composable ColumnScope.() -> Unit)? = null, under: (@Composable ColumnScope.() -> Unit)? = null,
+    /** What is under stands at the bottom of a screen that has a height of its own. */ tall: Boolean = false, align: Alignment.Horizontal = Alignment.Start, pad: PaddingValues = PaddingValues(11.dp, 9.dp, 11.dp, 8.dp), between: (@Composable ColumnScope.() -> Unit)? = null, under: (@Composable ColumnScope.() -> Unit)? = null,
 ) = Column(modifier.lcd(hue, 18.dp.takeIf { size > 30 } ?: 13.dp, light).padding(pad), horizontalAlignment = align) {
     val t = type.body.copy(fontWeight = if (size > 30) FontWeight.ExtraBold else FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.3f).sp, letterSpacing = (-.05).em, color = hue.from.pale(.3f))
     label?.let { Txt(it, style = type.tiny.copy(fontWeight = FontWeight.SemiBold, fontSize = (11.8f * words).sp), color = hue.from, maxLines = 1) }
@@ -52,7 +54,7 @@ fun Lcd(
     }, style = t, maxLines = 1)
     between?.invoke(this)
     note?.let { Txt(it, style = type.tiny.copy(fontSize = (11.5f * words).sp, lineHeight = (16 * words).sp), color = Color(0xFFE4E8F5).mix(hue.from, .35f), maxLines = 2) }
-    if (under != null) { Spacer(Modifier.weight(1f, fill = false).heightIn(min = 5.dp)); under() }
+    if (under != null) { if (tall) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(5.dp)); under() }
 }
 
 /** The last days as little lit columns; null = nothing written down. */
@@ -107,15 +109,22 @@ fun Modifier.opens(label: String, role: Role = Role.Button, onHold: (() -> Unit)
 
 /** Three quiet numbers under a graph. */
 @Composable
-fun ThreeFacts(vararg facts: Pair<String, String>, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-    facts.forEach { (v, l) -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$v $l" }) { Txt(v, style = type.h2.copy(fontSize = 17.sp)); Txt(l, style = type.tiny) } }
+fun ThreeFacts(vararg facts: Pair<String, String>, modifier: Modifier = Modifier) = Layout({
+    facts.forEach { (v, l) -> Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "$v $l" }) { Txt(v, style = type.h2.copy(fontSize = 17.sp)); Txt(l, style = type.tiny) } }
+}, modifier.fillMaxWidth().padding(top = 14.dp)) { parts, c ->
+    // Each as wide as its words, from side to side; when that is too much, all equally wide with their words on more lines.
+    val gap = 10.dp.roundToPx(); val w = c.maxWidth; val wide = parts.map { it.maxIntrinsicWidth(c.maxHeight) }
+    val fits = wide.sum() + gap * (parts.size - 1) <= w; val each = (w - gap * (parts.size - 1)) / parts.size.coerceAtLeast(1)
+    val put = parts.mapIndexed { i, p -> p.measure(Constraints(maxWidth = if (fits) wide[i] else each)) }
+    val room = if (fits && put.size > 1) (w - put.sumOf { it.width }) / (put.size - 1) else gap
+    layout(w, put.maxOfOrNull { it.height } ?: 0) { var x = 0; put.forEach { p -> p.placeRelative(x, 0); x += (if (fits) p.width else each) + room } }
 }
 
 /** A row of a thing in its colour: its lamp, its name, and what belongs at the right. */
 @Composable
-fun HueLine(hue: Hue, label: String, first: Boolean = false, right: @Composable RowScope.() -> Unit) = Row(
+fun HueLine(hue: Hue, label: String, first: Boolean = false, color: Color = Look.ink, right: @Composable RowScope.() -> Unit) = Row(
     Modifier.fillMaxWidth().groove(!first).heightIn(min = 46.dp).padding(vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-) { Dot(hue); Txt(label, Modifier.weight(1f), type.small); right() }
+) { Dot(hue); Txt(label, Modifier.weight(1f), type.small, color); right() }
 
 /** A key with the thing's lamp, that can stay pressed in: chosen things to feed a goal, or whose year to show. */
 @Composable

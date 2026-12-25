@@ -87,7 +87,7 @@ fun ReminderRows(p: ReminderPrefs, onChange: (ReminderPrefs) -> Unit) = Column(M
 
 /** A time in steps of 15 minutes. */
 @Composable
-private fun Quarter(at: LocalTime, onChange: (LocalTime) -> Unit) = Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), Alignment.CenterEnd) {
+internal fun Quarter(at: LocalTime, onChange: (LocalTime) -> Unit) = Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), Alignment.CenterEnd) {
     Stepper(at.toString(), "15 minutes earlier", "15 minutes later", { onChange(at.minusMinutes(15)) }, { onChange(at.plusMinutes(15)) })
 }
 

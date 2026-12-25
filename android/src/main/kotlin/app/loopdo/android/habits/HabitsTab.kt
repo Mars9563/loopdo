@@ -1,5 +1,15 @@
 package app.loopdo.android.habits
 
+import app.loopdo.android.ui.Lit
+import app.loopdo.client.life.Feed
+import app.loopdo.look.Hue
+import app.loopdo.look.Selector
+import app.loopdo.screens.HabitPower
+import app.loopdo.screens.HabitWays
+import app.loopdo.screens.onAndOff
+import app.loopdo.shared.habit.nextHabitColor
+import app.loopdo.screens.life.GoalList
+import app.loopdo.screens.life.LifeScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,14 +37,15 @@ import java.util.UUID
 
 /** The habits tab: the list, one habit, its editor, or a new one. [openHabit] (a link) opens that habit. */
 @Composable
-fun HabitsTab(vm: HabitsViewModel, openHabit: String?, linkNonce: Long, onLinkHandled: () -> Unit) {
+fun HabitsTab(vm: HabitsViewModel, openHabit: String?, linkNonce: Long, life: LifeScope?, other: Say?, onNewGoal: () -> Unit, onLinkHandled: () -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     /** "list", "new", "detail:<id>" or "edit:<id>"; kept across rotation. */
     var route by rememberSaveable { mutableStateOf(openHabit?.let { "detail:$it" } ?: "list") }
+    var goals by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openHabit, linkNonce) { openHabit?.let { route = "detail:$it"; onLinkHandled() } }
-    val say = message?.let { s -> Say(s.text, s.id, s.bad) { vm.dismiss(s.id) } }
-    val scroll = rememberScrollState()
+    val say = listOfNotNull(message?.let(vm::say), other).maxByOrNull { it.id }
+    val scroll = rememberScrollState(); val goalScroll = rememberScrollState()
     val d = data ?: return Page({ Heading("Habits", " ") }) {}
     val id = route.substringAfter(':', "")
     val row = d.habit(id)
@@ -43,25 +54,39 @@ fun HabitsTab(vm: HabitsViewModel, openHabit: String?, linkNonce: Long, onLinkHa
     when {
         route.startsWith("detail:") -> {
             var month by rememberSaveable(id) { mutableStateOf(YearMonth.from(d.today).toString()) }
-            val detail = remember(d, id, month) { habitDetail(row!!, d.schedules, d.logs, d.today, YearMonth.parse(month)) }
-            Page({ Heading(row!!.title, onBack = list, right = { if (row.archivedOn == null) Key("Edit") { route = "edit:$id" } }) }, onBack = list, say = say) {
-                if (detail != null) HabitDetailView(detail, d.today) { month = it.toString() }
+            val detail = remember(d, id, month) { habitDetail(row!!, d.schedules, d.logs, d.today, YearMonth.parse(month), d.colors[id] ?: "cyan") }
+            val line = d.list.all.firstOrNull { it.id == id }
+            val ways = HabitWays(life?.ui?.goals?.fedBy(Feed.OfHabit(id)).orEmpty().map { it.id to it.title }, { life?.ways?.goal?.invoke(it) }) { until -> vm.offUntil(UUID.fromString(id), until) }
+            Lit(Hue.of(d.colors[id] ?: "cyan")) {
+                Page({ Heading(row!!.title, onBack = list, right = { if (detail != null && line != null) HabitPower(detail) { vm.power(line) }; if (row.archivedOn == null) Key("Edit") { route = "edit:$id" } }) }, onBack = list, say = say) {
+                    if (detail != null) HabitDetailView(detail, d.today, ways) { month = it.toString() }
+                }
             }
         }
         route.startsWith("edit:") -> {
             val back = { route = "detail:$id" }
-            // What it opened with stays while typing; the pause shows as it is now.
-            val live = editorStart(row!!, d.schedules, d.logs, d.today)
-            val start = remember(id) { live }
-            Page({ Heading("Edit habit", row.title, onBack = back) }, onBack = back, say = say) {
-                HabitEditor(start, live.pause, d.today, remember(id) { HabitBinding(vm, UUID.fromString(id), onArchived = list) }, back)
+            // What it opened with stays while typing.
+            val start = remember(id) { editorStart(row!!, d.schedules, d.logs, d.today) }
+            Lit(Hue.of(d.colors[id] ?: "cyan")) {
+                Page({ Heading("Edit habit", row!!.title, onBack = back) }, onBack = back, say = say) {
+                    HabitEditor(start, d.today, remember(id) { HabitBinding(vm, UUID.fromString(id), onArchived = list) }, d.colors[id], back)
+                }
             }
         }
         route == "new" -> Page({ Heading("New habit", onBack = list) }, onBack = list, say = say) {
-            HabitEditor(null, null, d.today, remember { HabitBinding(vm, null, onArchived = list) }, list)
+            HabitEditor(null, d.today, remember { HabitBinding(vm, null, onArchived = list) }, nextHabitColor(d.colors.values.toList()), list)
         }
-        else -> Page({ Heading("Habits", "${d.list.active.size} active") }, add = "New habit", onAdd = { route = "new" }, say = say, scroll = scroll) {
+        goals && life != null -> Lit(Hue.YELLOW) {
+            Page({ Heading("Goals", under = { HabitsOrGoals(true) { goals = it } }) }, add = "New goal", onAdd = onNewGoal, say = say, scroll = goalScroll) { life.GoalList() }
+        }
+        else -> Page({ Heading("Habits", d.list.onAndOff(), under = life?.let { { HabitsOrGoals(false) { goals = it } } }) }, add = "New habit", onAdd = { route = "new" }, say = say, scroll = scroll) {
             HabitsOverview(d.list, remember(vm) { habitListUi(vm) }) { route = "detail:$it" }
         }
     }
 }
+
+@Composable
+private fun HabitsOrGoals(goals: Boolean, onGoals: (Boolean) -> Unit) = Selector(listOf(false to "Habits", true to "Goals"), goals, onChoose = onGoals)
+
+/** What the habits have to say, with the way back when there is one. */
+fun HabitsViewModel.say(s: HabitsViewModel.Snack): Say = Say(s.text, s.id, s.bad, s.undo?.let { { undo(s) } }) { dismiss(s.id) }

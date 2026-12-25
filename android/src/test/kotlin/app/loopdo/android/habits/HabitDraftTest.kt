@@ -76,6 +76,6 @@ class HabitDraftTest {
 
     @Test
     fun aPauseIsNotAnEdit() {
-        assertEquals("use Pause to pause a habit.", refused(gym.copy(recurrence = Recurrence.PAUSED)))
+        assertEquals("use the power key to pause a habit.", refused(gym.copy(recurrence = Recurrence.PAUSED)))
     }
 }
