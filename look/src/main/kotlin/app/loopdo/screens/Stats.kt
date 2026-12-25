@@ -1,5 +1,6 @@
 package app.loopdo.screens
 
+import app.loopdo.look.SideKeys
 import app.loopdo.look.Legend
 import androidx.compose.ui.graphics.Color
 import app.loopdo.look.mix
@@ -94,7 +95,7 @@ private fun moodLight(t: Float): Color { val i = t.toInt().coerceIn(1, 4); retur
 @Composable
 fun YearRound(s: StatsUi, show: (String?) -> Unit) = Column(Modifier.fillMaxWidth()) {
     YearDial(s.year, remember(s.show) { s.show.lines() }, s.show.head, s.show.sub)
-    YearChips(s.show, show, Modifier.padding(top = 12.dp)); if (s.show.key == null) MoodLegend()
+    SideKeys(Modifier.padding(top = 12.dp)) { YearChips(s.show, show) }; if (s.show.key == null) MoodLegend()
 }
 
 /** The same year from left to right (laptop). */
@@ -103,12 +104,11 @@ fun YearLong(s: StatsUi, show: (String?) -> Unit, modifier: Modifier = Modifier)
     val y = s.show
     val wave = remember(y) { y.wave.map { it.part to if (y.key == null) moodLight(it.mood) else Hue.of(y.color).from } }
     YearWave(s.year, remember(y) { y.lines() }, wave, y.head, y.sub)
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) { YearChips(y, show, Modifier.weight(1f)); if (y.key == null) MoodLegend(Modifier.padding(bottom = 12.dp)) }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) { Keys(Modifier.weight(1f)) { YearChips(y, show) }; if (y.key == null) MoodLegend(Modifier.padding(bottom = 12.dp)) }
 }
 
 @Composable
-private fun YearChips(y: YearShow, show: (String?) -> Unit, modifier: Modifier = Modifier) =
-    Keys(modifier) { y.chips.forEach { c -> Chip(c.label, c.color?.let(Hue::of), c.key == y.key) { show(c.key) } } }
+private fun YearChips(y: YearShow, show: (String?) -> Unit) = y.chips.forEach { c -> Chip(c.label, c.color?.let(Hue::of), c.key == y.key) { show(c.key) } }
 
 /** "9 of 12, 75%", and how that compares with the week before. */
 @Composable

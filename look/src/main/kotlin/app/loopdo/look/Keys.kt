@@ -1,5 +1,8 @@
 package app.loopdo.look
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -136,6 +139,16 @@ fun AddKey(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 fun Keys(modifier: Modifier = Modifier, end: Boolean = false, content: @Composable () -> Unit) = FlowRow(
     modifier.fillMaxWidth(), horizontalArrangement = if (end) Arrangement.spacedBy(9.dp, Alignment.End) else Arrangement.spacedBy(9.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
+) { content() }
+
+/** Keys in one row that is pushed sideways, out to the edges of the phone's page ([edge] = the page's margin). */
+@Composable
+fun SideKeys(modifier: Modifier = Modifier, edge: Dp = 16.dp, content: @Composable () -> Unit) = Row(
+    modifier.layout { row, room ->
+        val out = edge.roundToPx(); val wide = room.maxWidth + 2 * out
+        val p = row.measure(room.copy(minWidth = wide, maxWidth = wide)); layout(room.maxWidth, p.height) { p.place(-out, 0) }
+    }.horizontalScroll(rememberScrollState()).padding(start = edge, end = edge, top = 2.dp, bottom = 10.dp),
+    Arrangement.spacedBy(9.dp),
 ) { content() }
 
 /** The bottom row of a sheet or editor: what takes away on the left, what goes on at the right. */
