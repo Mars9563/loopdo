@@ -38,7 +38,7 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: loopdo-connector
-          image: ghcr.io/mars9563/loopdo-connector:ae017dc6d2d20df83963011ebf4cd335bbf30402
+          image: ghcr.io/mars9563/loopdo-connector:901b97a6dabd35a809951adb1cac2a20eb523a2d
           ports:
             - containerPort: 8765
           env:
