@@ -7,7 +7,10 @@ import app.loopdo.client.today.parseRecurrence
 import app.loopdo.client.today.parseWeekdays
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.HabitSchedule
+import app.loopdo.shared.habit.PAUSE_WITHOUT_END
 import app.loopdo.shared.habit.Recurrence
+import app.loopdo.shared.habit.habitColors
+import app.loopdo.shared.habit.nextHabitColor
 import app.loopdo.shared.habit.nextVersionValidFrom
 import app.loopdo.shared.habit.pauseVersions
 import app.loopdo.shared.habit.scheduleOn
@@ -34,10 +37,15 @@ interface HabitCommands {
     suspend fun pauseHabit(id: UUID, from: LocalDate, to: LocalDate)
     suspend fun endPause(id: UUID)
     suspend fun cancelPause(id: UUID)
+    /** The power key: rests from tomorrow, through [until] or (null) until it is switched on again. Off already: only the end moves. */
+    suspend fun switchOff(id: UUID, until: LocalDate? = null)
+    suspend fun switchOn(id: UUID) = endPause(id)
     suspend fun archiveHabit(id: UUID)
     suspend fun restoreHabit(id: UUID)
     suspend fun hideHabit(id: UUID)
     suspend fun reorderHabits(ids: List<UUID>)
+    /** Habits from before colours get theirs, once. */
+    suspend fun giveColors()
 }
 
 class HabitActions(
@@ -72,8 +80,8 @@ class HabitActions(
         write { tx ->
             val order = tx.get("SELECT coalesce(max(sort_order), -1) + 1 FROM habits") { it.getLong(0)!! }
             tx.execute(
-                "INSERT INTO habits (id, user_id, title, kind, target, step, unit, reminder_time, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                listOf(id.toString(), userId()?.toString(), d.title, d.kind.db(), d.target, d.step, d.unit, d.reminderTime?.toString(), order),
+                "INSERT INTO habits (id, user_id, title, kind, target, step, unit, reminder_time, sort_order, color) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                listOf(id.toString(), userId()?.toString(), d.title, d.kind.db(), d.target, d.step, d.unit, d.reminderTime?.toString(), order, d.color ?: nextHabitColor(tx.colors())),
             )
             // No own target on the first version: it follows habits.target, which may still change while there are no logs.
             tx.insertVersion(id, HabitSchedule(m.today, d.recurrence, d.weekdays), m)
@@ -109,6 +117,7 @@ class HabitActions(
                     listOf(d.title, d.step, d.unit, d.reminderTime?.toString(), id.toString()),
                 )
             }
+            d.color?.let { tx.execute("UPDATE habits SET color = ? WHERE id = ? AND color IS NOT ?", listOf(it, id.toString(), it)) }
             val habitTarget = if (kindChanges) d.target else h.target
             val wanted = HabitSchedule(
                 m.tomorrow, d.recurrence, d.weekdays,
@@ -168,6 +177,30 @@ class HabitActions(
         }
     }
 
+    override suspend fun switchOff(id: UUID, until: LocalDate?) {
+        val m = moment()
+        val to = until ?: PAUSE_WITHOUT_END
+        val planned = db.oneTransaction { tx -> pauseIn(tx.versions(id), m.today)?.first?.from }
+        if (planned != null && planned > m.tomorrow) cancelPause(id) // a later pause was planned: this one replaces it
+        if (planned == null || planned > m.tomorrow) return pauseHabit(id, m.tomorrow, to)
+        require(to > m.today) { "pick a day after today." }
+        write { tx ->
+            val (_, resume) = pauseIn(tx.versions(id), m.today) ?: return@write
+            if (resume == null || resume.from == to.plusDays(1)) return@write
+            tx.deleteVersion(resume)
+            tx.insertVersion(id, resume.s.copy(validFrom = to.plusDays(1)), m)
+        }
+    }
+
+    override suspend fun giveColors() {
+        write { tx ->
+            val all = tx.getAll("SELECT id, color FROM habits WHERE deleted_at IS NULL ORDER BY sort_order, title") { it.getString(0)!! to it.getString(1) }
+            if (all.all { it.second != null }) return@write
+            val given = habitColors(all)
+            all.filter { it.second == null }.forEach { (id, _) -> tx.execute("UPDATE habits SET color = ? WHERE id = ?", listOf(given.getValue(id), id)) }
+        }
+    }
+
     /** Archived from tomorrow (today still counts). Planned changes (pending versions, a pause) are dropped. */
     override suspend fun archiveHabit(id: UUID) {
         val m = moment()
@@ -218,6 +251,8 @@ class HabitActions(
             }
         }
     }
+
+    private fun PowerSyncTransaction.colors(): List<String> = getAll("SELECT color FROM habits WHERE deleted_at IS NULL AND color IS NOT NULL") { it.getString(0)!! }
 
     // --- inside a transaction ------------------------------------------------
 

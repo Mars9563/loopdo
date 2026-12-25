@@ -1,15 +1,19 @@
 package app.loopdo.client.today
 
+import app.loopdo.shared.habit.HABIT_COLORS
 import app.loopdo.shared.habit.Habit
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.HabitLog
 import app.loopdo.shared.habit.HabitSchedule
 import app.loopdo.shared.habit.Recurrence
 import app.loopdo.shared.habit.activeDayOutcomes
+import app.loopdo.shared.habit.habitColors
 import app.loopdo.shared.habit.habitOutcomes
 import app.loopdo.shared.habit.isDue
+import app.loopdo.shared.habit.isSwitchedOff
 import app.loopdo.shared.habit.journalOutcomes
 import app.loopdo.shared.habit.perfectDayOutcomes
+import app.loopdo.shared.habit.scheduleOn
 import app.loopdo.shared.habit.targetOn
 import app.loopdo.shared.streak.computeStreak
 import app.loopdo.shared.task.TaskState
@@ -25,8 +29,12 @@ import java.time.LocalTime
 data class HabitRow(
     val id: String, val title: String, val kind: HabitKind, val target: Int, val reminderTime: LocalTime?, val archivedOn: LocalDate?, val sortOrder: Int,
     /** [+step] for count habits; unit as in "20/35 words"; deletedAt = "delete forever" (hidden, history still counts). */
-    val step: Int = 1, val unit: String? = null, val deletedAt: Instant? = null,
+    val step: Int = 1, val unit: String? = null, val deletedAt: Instant? = null, val color: String? = null,
 )
+
+/** Every live habit's colour, in list order. */
+fun colorsOf(habits: List<HabitRow>): Map<String, String> =
+    habitColors(habits.filter { it.deletedAt == null }.sortedWith(compareBy({ it.sortOrder }, { it.title })).map { it.id to it.color })
 data class ScheduleRow(val habitId: String, val validFrom: LocalDate, val recurrence: Recurrence, val weekdays: Set<DayOfWeek>, val target: Int? = null)
 data class LogRow(val habitId: String, val date: LocalDate, val count: Int, val verified: Boolean = true)
 /**
@@ -52,7 +60,17 @@ data class HabitItem(
     val step: Int = 1, val unit: String? = null,
     /** M8: this week's focus on this habit — done days so far / the goal (null = not a focus). */
     val focus: FocusMark? = null,
+    /** One of HABIT_COLORS. */
+    val color: String = "cyan",
+    /** Its power key is dark: it rests from tomorrow, but today still counts. */
+    val off: Boolean = false,
 )
+
+/**
+ * A habit that rests today: one quiet row with its power key. [on] = switched on again, due from its next day on
+ * (the row stays until then, so it never vanishes under the finger that switched it).
+ */
+data class OffHabit(val id: String, val title: String, val color: String, val streak: Int, val on: Boolean = false)
 
 /** M8: a focus habit's progress this week ("2/4 this week" on Today). */
 data class FocusMark(val done: Int, val goal: Int)
@@ -83,6 +101,7 @@ data class TodayModel(
     val journalToday: Boolean = false,
     /** Every habit due today in the owner's order, done or not: a finished one lights up where it is. */
     val habits: List<HabitItem> = habitsOpen + habitsDone,
+    val off: List<OffHabit> = emptyList(),
 )
 
 /**
@@ -126,6 +145,7 @@ fun buildToday(
     }
     val sharedLogs = logsBy.mapValues { (_, l) -> l.map { HabitLog(it.date, it.count, it.verified) } }
 
+    val colors = colorsOf(habits)
     val dueToday = habits.zip(shared).filter { (row, h) ->
         // Hidden ("delete forever") habits leave the screen, but [shared] keeps them for perfect days.
         row.deletedAt == null && (row.archivedOn == null || today < row.archivedOn) && isDue(h.schedules, today)
@@ -137,7 +157,7 @@ fun buildToday(
             val input = app.loopdo.shared.stats.WeekInput(listOf(app.loopdo.shared.stats.StatHabit(h, row.title, row.sortOrder)), sharedLogs, emptyList(), emptySet())
             (app.loopdo.shared.stats.focusResult(f, input, today) as app.loopdo.shared.stats.FocusResult.Habit).let { FocusMark(it.done, it.goal) }
         }
-        HabitItem(row.id, row.title, row.kind, count, targetOn(h, today), streak, row.reminderTime, row.step, row.unit, mark)
+        HabitItem(row.id, row.title, row.kind, count, targetOn(h, today), streak, row.reminderTime, row.step, row.unit, mark, colors[row.id] ?: HABIT_COLORS[0], isSwitchedOff(h.schedules, today))
     }
 
     val item = taskItems(lists, focus, today)
@@ -169,6 +189,12 @@ fun buildToday(
         },
         journalToday = today in journalDays,
         habits = items,
+        off = habits.zip(shared).filter { (row, h) ->
+            row.deletedAt == null && (row.archivedOn == null || today < row.archivedOn) && !isDue(h.schedules, today) &&
+                (isSwitchedOff(h.schedules, today) || scheduleOn(h.schedules, today)?.recurrence == Recurrence.PAUSED)
+        }.sortedWith(compareBy({ it.first.sortOrder }, { it.first.title })).map { (row, h) ->
+            OffHabit(row.id, row.title, colors[row.id] ?: HABIT_COLORS[0], computeStreak(habitOutcomes(h, sharedLogs[row.id].orEmpty(), today)).current, on = !isSwitchedOff(h.schedules, today))
+        },
     )
 }
 

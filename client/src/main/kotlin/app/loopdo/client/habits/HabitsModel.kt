@@ -3,14 +3,17 @@ package app.loopdo.client.habits
 import app.loopdo.client.today.HabitRow
 import app.loopdo.client.today.LogRow
 import app.loopdo.client.today.ScheduleRow
+import app.loopdo.client.today.colorsOf
 import app.loopdo.client.today.short
 import app.loopdo.shared.habit.DayOutcome
 import app.loopdo.shared.habit.Habit
 import app.loopdo.shared.habit.HabitLog
 import app.loopdo.shared.habit.HabitSchedule
+import app.loopdo.shared.habit.PAUSE_WITHOUT_END
 import app.loopdo.shared.habit.Recurrence
 import app.loopdo.shared.habit.habitOutcomes
 import app.loopdo.shared.habit.isDue
+import app.loopdo.shared.habit.isSwitchedOff
 import app.loopdo.shared.habit.scheduleOn
 import app.loopdo.shared.habit.targetOn
 import app.loopdo.shared.streak.computeStreak
@@ -44,7 +47,7 @@ fun habitStrip(habit: Habit, logs: List<HabitLog>, today: LocalDate, days: Int =
 }
 
 /** A row of the habits tab. [note]: "until thu 19 nov" (paused) or "since tue 10 nov" (archived). */
-data class HabitLine(val id: String, val title: String, val strip: List<StripCell>, val streak: Int, val note: String?)
+data class HabitLine(val id: String, val title: String, val strip: List<StripCell>, val streak: Int, val note: String?, val color: String = "cyan", val on: Boolean = true)
 
 data class HabitsList(
     val today: LocalDate,
@@ -56,6 +59,7 @@ data class HabitsList(
 
 /** The habits tab: active habits in the user's order, then paused, then archived. Deleted-forever habits are hidden. */
 fun buildHabitsList(habits: List<HabitRow>, schedules: List<ScheduleRow>, logs: List<LogRow>, today: LocalDate): HabitsList {
+    val colors = colorsOf(habits)
     val active = mutableListOf<HabitLine>()
     val paused = mutableListOf<HabitLine>()
     val archived = mutableListOf<HabitLine>()
@@ -63,12 +67,13 @@ fun buildHabitsList(habits: List<HabitRow>, schedules: List<ScheduleRow>, logs: 
         val habit = row.toHabit(schedules)
         val mine = logs.of(row.id)
         val line = { note: String? ->
-            HabitLine(row.id, row.title, habitStrip(habit, mine, today), computeStreak(habitOutcomes(habit, mine, today)).current, note)
+            HabitLine(row.id, row.title, habitStrip(habit, mine, today), computeStreak(habitOutcomes(habit, mine, today)).current, note, colors[row.id] ?: "cyan", on = !isSwitchedOff(habit.schedules, today))
         }
         val pause = pauseOf(habit.schedules, today)
         when {
             row.archivedOn != null -> archived += line("since ${row.archivedOn.short()}")
-            pause != null && pause.started -> paused += line(pause.until?.let { "until ${it.short()}" } ?: "paused")
+            pause != null && pause.started -> paused += line(pause.until?.let { "off until ${it.short()}" } ?: "off")
+            pause != null && !line(null).on -> active += line("off from tomorrow")
             else -> active += line(null)
         }
     }
@@ -102,9 +107,12 @@ data class HabitDetail(
     val toNextFreeze: Int?,
     val since: LocalDate?,
     val totalDone: Int,
+    val color: String = "cyan",
+    /** Not null = the power key is dark. */
+    val pause: PauseInfo? = null,
 )
 
-fun habitDetail(habit: HabitRow, schedules: List<ScheduleRow>, logs: List<LogRow>, today: LocalDate, month: YearMonth): HabitDetail? {
+fun habitDetail(habit: HabitRow, schedules: List<ScheduleRow>, logs: List<LogRow>, today: LocalDate, month: YearMonth, color: String = habit.color ?: "cyan"): HabitDetail? {
     if (habit.deletedAt != null) return null
     val h = habit.toHabit(schedules)
     val records = habitOutcomes(h, logs.of(habit.id), today)
@@ -138,6 +146,7 @@ fun habitDetail(habit: HabitRow, schedules: List<ScheduleRow>, logs: List<LogRow
         monthFrozen = cells.count { it.state == CellState.FROZEN },
         nextDue = nextDue, reminder = habit.reminderTime, toNextFreeze = streak.daysToNextFreeze,
         since = h.schedules.minOfOrNull { it.validFrom }, totalDone = done,
+        color = color, pause = pauseOf(h.schedules, today)?.takeIf { isSwitchedOff(h.schedules, today) },
     )
 }
 
@@ -161,7 +170,7 @@ fun editorStart(habit: HabitRow, schedules: List<ScheduleRow>, logs: List<LogRow
     return EditorStart(
         draft = HabitDraft(
             title = habit.title, kind = habit.kind, target = planned?.target ?: habit.target, unit = habit.unit, step = habit.step,
-            recurrence = planned?.recurrence ?: Recurrence.DAILY, weekdays = planned?.weekdays.orEmpty(), reminderTime = habit.reminderTime,
+            recurrence = planned?.recurrence ?: Recurrence.DAILY, weekdays = planned?.weekdays.orEmpty(), reminderTime = habit.reminderTime, color = habit.color,
         ),
         todayTarget = targetOn(h, today),
         hasHistory = logs.any { it.habitId == habit.id },
@@ -184,7 +193,7 @@ fun <T> currentPause(sorted: List<T>, today: LocalDate, schedule: (T) -> HabitSc
 
 private fun pauseOf(schedules: List<HabitSchedule>, today: LocalDate): PauseInfo? =
     currentPause(schedules.sortedBy { it.validFrom }, today) { it }?.let { (p, r) ->
-        PauseInfo(p.validFrom, r?.validFrom?.minusDays(1), p.validFrom <= today)
+        PauseInfo(p.validFrom, r?.validFrom?.minusDays(1)?.takeIf { it < PAUSE_WITHOUT_END }, p.validFrom <= today)
     }
 
 private fun scheduleLine(schedules: List<HabitSchedule>, reminder: LocalTime?, today: LocalDate): String {
@@ -192,7 +201,7 @@ private fun scheduleLine(schedules: List<HabitSchedule>, reminder: LocalTime?, t
     val days = when (s.recurrence) {
         Recurrence.DAILY -> "Every day"
         Recurrence.WEEKDAYS -> s.weekdays.sorted().joinToString(", ") { it.short() }
-        Recurrence.PAUSED -> return pauseOf(schedules, today)?.until?.let { "Paused until ${it.short()}" } ?: "Paused"
+        Recurrence.PAUSED -> return pauseOf(schedules, today)?.until?.let { "Off until ${it.short()}" } ?: "Off until you turn it on"
     }
     return days + (reminder?.let { ", reminder at $it" } ?: "")
 }

@@ -92,10 +92,10 @@ class TodayData(private val db: PowerSyncDatabase) {
         val flows: List<Flow<List<Any>>> = listOf(
             db.watch(versionsSql) { version(it) },
             db.watch("SELECT onboarded_at FROM profiles WHERE onboarded_at IS NOT NULL") { parseInstant(it.str(0)!!) },
-            db.watch("SELECT id, title, kind, target, reminder_time, archived_on, sort_order, step, unit, deleted_at FROM habits") {
+            db.watch("SELECT id, title, kind, target, reminder_time, archived_on, sort_order, step, unit, deleted_at, color FROM habits") {
                 HabitRow(it.str(0)!!, it.str(1)!!, if (it.str(2) == "count") HabitKind.COUNT else HabitKind.YES_NO,
                     it.int(3).coerceAtLeast(1), it.time(4), it.date(5), it.int(6),
-                    step = it.int(7).coerceAtLeast(1), unit = it.str(8)?.takeIf { u -> u.isNotBlank() }, deletedAt = it.str(9)?.let(::parseInstant))
+                    step = it.int(7).coerceAtLeast(1), unit = it.str(8)?.takeIf { u -> u.isNotBlank() }, deletedAt = it.str(9)?.let(::parseInstant), color = it.str(10))
             },
             db.watch("SELECT habit_id, valid_from, recurrence, weekdays, target FROM habit_schedules") {
                 ScheduleRow(it.str(0)!!, it.date(1)!!, parseRecurrence(it.str(2)), parseWeekdays(it.str(3)), it.getLong(4)?.toInt())

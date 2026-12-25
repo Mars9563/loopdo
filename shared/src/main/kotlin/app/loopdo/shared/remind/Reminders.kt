@@ -8,6 +8,7 @@ import app.loopdo.shared.day.dayEndInstant
 import app.loopdo.shared.day.settingsAt
 import app.loopdo.shared.habit.HabitSchedule
 import app.loopdo.shared.habit.isDue
+import app.loopdo.shared.habit.isSwitchedOff
 import app.loopdo.shared.task.RepeatRule
 import app.loopdo.shared.task.instanceId
 import app.loopdo.shared.task.occurrences
@@ -135,6 +136,7 @@ fun planReminders(now: Instant, input: ReminderInput): List<Reminder> {
         if (p.habits) for (h in input.habits) {
             val time = h.reminderTime ?: continue
             if (h.deleted || (h.archivedOn != null && day.date >= h.archivedOn)) continue
+            if (isSwitchedOff(h.schedules, day.date)) continue // its power key is dark: quiet at once, though today still counts
             if (!isDue(h.schedules, day.date) || (h.id to day.date) in input.doneHabits) continue
             twoPings(ReminderKind.HABIT, h.id, day, time)
         }

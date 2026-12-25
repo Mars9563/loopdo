@@ -37,6 +37,7 @@ import java.util.UUID
 /** The rows the habits screens are built from, and the LoopDo date they are judged on. */
 data class HabitsData(val today: LocalDate, val habits: List<HabitRow>, val schedules: List<ScheduleRow>, val logs: List<LogRow>) {
     val list: HabitsList by lazy { buildHabitsList(habits, schedules, logs, today) }
+    val colors: Map<String, String> by lazy { app.loopdo.client.today.colorsOf(habits) }
     fun habit(id: String): HabitRow? = habits.firstOrNull { it.id == id && it.deletedAt == null }
 }
 
@@ -59,7 +60,7 @@ class HabitsViewModel(
     /** A short bottom message ("archived. it stops from tomorrow."). */
     val message: StateFlow<Snack?> = _message.asStateFlow()
 
-    data class Snack(val text: String, val bad: Boolean = false, val id: Long = System.nanoTime())
+    data class Snack(val text: String, val bad: Boolean = false, val id: Long = System.nanoTime(), val undo: (suspend () -> Unit)? = null)
 
     fun dismiss(id: Long) { _message.compareAndSet(_message.value?.takeIf { it.id == id }, null) }
 
@@ -86,7 +87,7 @@ class HabitsViewModel(
         }
     }
 
-    private fun show(text: String, bad: Boolean = false) { _message.value = Snack(text, bad) }
+    private fun show(text: String, bad: Boolean = false, undo: (suspend () -> Unit)? = null) { _message.value = Snack(text, bad, undo = undo) }
 
     /**
      * Creates ([id] null) or edits a habit, then starts [pause] if one was picked. [onSaved] gets the
@@ -107,6 +108,16 @@ class HabitsViewModel(
     fun deleteForever(id: UUID, onDone: () -> Unit = {}) = run("deleted. its past days still count in your streaks.", onDone = onDone) { actions.hideHabit(id) }
     fun endPause(id: UUID) = run("pause ended. it is due again from tomorrow.") { actions.endPause(id) }
     fun cancelPause(id: UUID) = run("pause cancelled.") { actions.cancelPause(id) }
+    /** The power key. [streak] is what waits; [open] = still due and not done today, so today counts. */
+    fun switchOff(id: UUID, title: String, streak: Int, open: Boolean) =
+        run(null, onDone = { show("$title is off. ${if (open) "Today still counts" else if (streak == 1) "Your 1 day waits for you" else "Your $streak days wait for you"}") { actions.switchOn(id) } }) { actions.switchOff(id) }
+    /** [until] = the end the pause had, so undo puts exactly that back. */
+    fun switchOn(id: UUID, title: String, streak: Int, until: LocalDate? = null) =
+        run(null, onDone = { show("$title is back on, at $streak ${if (streak == 1) "day" else "days"}") { actions.switchOff(id, until) } }) { actions.switchOn(id) }
+    /** "Until I turn it on" (null), "For a week" or "Until a date", chosen while it is off. */
+    fun offUntil(id: UUID, until: LocalDate?) = run(null) { actions.switchOff(id, until) }
+    fun undo(s: Snack) { dismiss(s.id); s.undo?.let { u -> run(null) { u() } } }
+    fun giveColors() = run(null, onError = {}) { actions.giveColors() }
     fun reorder(ids: List<UUID>) = run(null) { actions.reorderHabits(ids) }
 
     private companion object {

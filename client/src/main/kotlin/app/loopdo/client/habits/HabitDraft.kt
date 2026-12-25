@@ -1,5 +1,6 @@
 package app.loopdo.client.habits
 
+import app.loopdo.shared.habit.HABIT_COLORS
 import app.loopdo.shared.habit.HabitKind
 import app.loopdo.shared.habit.Recurrence
 import java.time.DayOfWeek
@@ -15,6 +16,8 @@ data class HabitDraft(
     val recurrence: Recurrence,
     val weekdays: Set<DayOfWeek>,
     val reminderTime: LocalTime?,
+    /** One of HABIT_COLORS; null = the next free one. */
+    val color: String? = null,
 )
 
 /**
@@ -33,7 +36,8 @@ fun checkDraft(d: HabitDraft): HabitDraft {
     require(title.length >= MIN_TITLE) { "that title is too short. use at least $MIN_TITLE characters." }
     require(title.length <= MAX_TITLE) { "that title is too long. keep it under $MAX_TITLE characters." }
 
-    require(d.recurrence != Recurrence.PAUSED) { "use Pause to pause a habit." }
+    require(d.recurrence != Recurrence.PAUSED) { "use the power key to pause a habit." }
+    require(d.color == null || d.color in HABIT_COLORS) { "pick one of the colours." }
     require(d.recurrence != Recurrence.WEEKDAYS || d.weekdays.isNotEmpty()) { "pick at least one weekday." }
 
     if (d.kind == HabitKind.YES_NO) {

@@ -89,7 +89,7 @@ class HabitsViewModelTest {
         assertEquals((8..14).map(::d), list.stripDays)
         assertEquals(listOf("b", "a"), list.active.map { it.id }) // the user's order
         assertEquals(listOf("p"), list.paused.map { it.id })
-        assertEquals("until Thu 19 Nov", list.paused.single().note)
+        assertEquals("off until Thu 19 Nov", list.paused.single().note)
         assertEquals(listOf("x"), list.archived.map { it.id })
         assertEquals("since Tue 10 Nov", list.archived.single().note)
     }

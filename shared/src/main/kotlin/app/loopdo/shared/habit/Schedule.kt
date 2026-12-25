@@ -49,5 +49,18 @@ fun pauseVersions(current: HabitSchedule, from: LocalDate, to: LocalDate): List<
     return listOf(HabitSchedule(from, Recurrence.PAUSED), current.copy(validFrom = to.plusDays(1)))
 }
 
+/**
+ * "Until I turn it on": a pause whose end never comes. It is an ordinary pause, so what the habit was (and any edit made
+ * meanwhile) waits in the version after it, like in every other pause.
+ */
+val PAUSE_WITHOUT_END: LocalDate = LocalDate.of(9999, 12, 30)
+
+/**
+ * Is the habit's power key dark on [today]? Off means: it rests from tomorrow on. Today still counts (owner,
+ * 2026-12-25), so switching off can't hide a day; only its reminders stop at once.
+ */
+fun isSwitchedOff(schedules: List<HabitSchedule>, today: LocalDate): Boolean =
+    scheduleOn(schedules, today.plusDays(1))?.recurrence == Recurrence.PAUSED
+
 /** Schedule edits take effect from the next LoopDo day (spec 6.2). */
 fun nextVersionValidFrom(today: LocalDate): LocalDate = today.plusDays(1)
