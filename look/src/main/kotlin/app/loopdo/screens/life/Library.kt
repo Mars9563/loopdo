@@ -40,6 +40,7 @@ import app.loopdo.client.life.day
 import app.loopdo.client.life.long
 import app.loopdo.client.life.num
 import app.loopdo.client.tasks.contains
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.BigWell
 import app.loopdo.look.Board
@@ -277,9 +278,9 @@ internal fun LifeScope.BookSheet(id: String, onClose: () -> Unit) {
 @Composable
 internal fun LifeScope.BookEditor(id: String?, onClose: () -> Unit) {
     val old = id?.let { i -> life.rows.books.firstOrNull { it.id == i } }
-    var title by rememberSaveable { mutableStateOf(old?.title.orEmpty()) }; var author by rememberSaveable { mutableStateOf(old?.author.orEmpty()) }; var pages by rememberSaveable { mutableStateOf(old?.pages?.toString().orEmpty()) }
+    var title by rememberStored(old?.title.orEmpty()); var author by rememberStored(old?.author.orEmpty()); var pages by rememberStored(old?.pages?.toString().orEmpty())
     // A new one gets a cloth that the last few books don't have.
-    var cloth by rememberSaveable { mutableStateOf(old?.cloth ?: Cloth.entries.map { it.key }.let { l -> l.firstOrNull { c -> life.rows.books.takeLast(l.size - 1).none { it.cloth == c } } ?: "teal" }) }; var now by rememberSaveable { mutableStateOf(true) }
+    var cloth by rememberStored(old?.cloth ?: Cloth.entries.map { it.key }.let { l -> l.firstOrNull { c -> life.rows.books.takeLast(l.size - 1).none { it.cloth == c } } ?: "teal" }); var now by rememberSaveable { mutableStateOf(true) }
     val n = pages.toIntOrNull()?.takeIf { it in 1..20_000 }; val ok = title.isNotBlank() && n != null
     fun go() { if (ok) { if (old == null) hands.addBook(title, author, n!!, cloth, now, onClose) else hands.editBook(old, title, author, n!!, cloth, onClose) } }
     Sheet(if (old == null) "Add a book" else "Edit the book", onClose) {

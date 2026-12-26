@@ -233,9 +233,7 @@ fun MainApp(g: DesktopGraph) {
             val close = { habitEditor = null }
             Sheet(if (row == null) "New habit" else "Edit habit", close, Spot.SIDE, 496.dp) {
                 PanelTop(if (row == null) "New habit" else "Edit habit", null, close)
-                val live = row?.let { editorStart(it, d.schedules, d.logs, d.today) }
-                // What it opened with stays while typing; the pause shows as it is now.
-                val start = remember(editing) { live }
+                val start = remember(row, d) { row?.let { editorStart(it, d.schedules, d.logs, d.today) } }
                 HabitEditor(start, d.today, remember(editing) { HabitBinding(habits, row?.id?.let(UUID::fromString), { habitPick = it.toString() }, close) }, d.colors[editing] ?: nextHabitColor(d.colors.values.toList()), close)
             }
         }

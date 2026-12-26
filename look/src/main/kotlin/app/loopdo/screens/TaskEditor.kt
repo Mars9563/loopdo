@@ -39,6 +39,7 @@ import app.loopdo.client.tasks.TasksViewModel
 import app.loopdo.client.tasks.nextLine
 import app.loopdo.client.tasks.saveScope
 import app.loopdo.client.today.short
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.Confirm
 import app.loopdo.look.DayKeys
@@ -137,12 +138,13 @@ fun TaskEditor(
     val id = detail?.id
     val firstRule = detail?.repeat ?: seriesRule
     val firstList = if (detail == null) startList else detail.listId
-    var title by rememberSaveable(id) { mutableStateOf(detail?.title.orEmpty()) }
-    var notes by rememberSaveable(id) { mutableStateOf(detail?.notes.orEmpty()) }
-    var dueText by rememberSaveable(id) { mutableStateOf((if (detail == null) today.takeIf { startList == null } else detail.due)?.toString()) }
-    var timeText by rememberSaveable(id) { mutableStateOf(detail?.time?.toString()) }
-    var listId by rememberSaveable(id) { mutableStateOf(firstList) }
-    var ruleText by rememberSaveable(id) { mutableStateOf(firstRule?.toJson()) }
+    var title by rememberStored(detail?.title.orEmpty(), id)
+    var notes by rememberStored(detail?.notes.orEmpty(), id)
+    var dueText by rememberStored((if (detail == null) today.takeIf { startList == null } else detail.due)?.toString(), id)
+    var timeText by rememberStored(detail?.time?.toString(), id)
+    var listId by rememberStored(firstList, id)
+    // Follows the series too: it can arrive after its copy, and "this and the next ones" must never end the series by that.
+    var ruleText by rememberStored(firstRule?.toJson(), id)
     /** null = untouched: the stored switch shows until it is flipped (the series can arrive after its copy). */
     var skipEdit by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
     var step by rememberSaveable(id) { mutableStateOf("") }
@@ -154,8 +156,6 @@ fun TaskEditor(
     var deleting by rememberSaveable(id) { mutableStateOf(false) }
     var pickDate by rememberSaveable(id) { mutableStateOf(false) }
     var pickTime by rememberSaveable(id) { mutableStateOf(false) }
-    // A copy's series can arrive after the copy: adopt its rule, so "this and the next ones" never ends the series.
-    LaunchedEffect(seriesRule) { if (ruleText == null && detail?.repeat == null && seriesRule != null) ruleText = seriesRule.toJson() }
     val due = dueText?.let(LocalDate::parse); val time = timeText?.let(LocalTime::parse); val rule = ruleText?.let(::parseRepeatRule)
     val skip = skipEdit ?: (detail?.skipIfMissed == true || seriesSkip)
     val scope = detail?.let { saveScope(it.isTemplate, it.isInstance && !stopped) } ?: SaveScope.ONE

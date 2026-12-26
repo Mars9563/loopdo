@@ -31,6 +31,7 @@ import app.loopdo.shared.remind.ReminderPrefs
 import app.loopdo.client.settings.SettingsUi
 import app.loopdo.client.settings.leadLabel
 import app.loopdo.client.settings.nextLead
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.Key
 import app.loopdo.look.Keys
@@ -97,7 +98,7 @@ fun HourKeys(hour: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) = 
 
 @Composable
 fun NameSheet(name: String, onSave: (String) -> Unit, onClose: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(name) }
+    var text by rememberStored(name)
     val save = { if (text.isNotBlank()) { onSave(text); onClose() } }
     Sheet("Name", onClose) {
         SheetTitle("Name")

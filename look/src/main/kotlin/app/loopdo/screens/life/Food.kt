@@ -34,6 +34,7 @@ import app.loopdo.client.life.PartsGraph
 import app.loopdo.client.life.long
 import app.loopdo.client.life.num
 import app.loopdo.client.life.percent
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.BigWell
 import app.loopdo.look.Dot
@@ -135,8 +136,8 @@ internal fun FoodGraph(g: PartsGraph) {
 /** What was eaten, in which part of the day. Shared with the add sheet on Today. */
 @Composable
 fun LifeScope.MealForm(start: Int, day: LocalDate, meal: Meal? = null, onClose: () -> Unit) {
-    var part by rememberSaveable { mutableIntStateOf(meal?.part ?: start) }; var typed by rememberSaveable { mutableStateOf(meal?.kcal?.toString().orEmpty()) }
-    var what by rememberSaveable { mutableStateOf(meal?.what.orEmpty()) }; var on by rememberSaveable { mutableStateOf(day.toString()) }
+    var part by rememberStored(meal?.part ?: start); var typed by rememberStored(meal?.kcal?.toString().orEmpty())
+    var what by rememberStored(meal?.what.orEmpty()); var on by rememberStored(day.toString())
     val kcal = typed.toIntOrNull()?.takeIf { it in 1..20_000 }
     fun go() { val k = kcal ?: return; if (meal == null) hands.eat(part, k, what, LocalDate.parse(on), onClose) else hands.editMeal(meal, part, k, what, onClose) }
     Field("When") {

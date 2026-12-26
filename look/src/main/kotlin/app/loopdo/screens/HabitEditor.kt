@@ -28,6 +28,7 @@ import app.loopdo.client.habits.checkDraft
 import app.loopdo.client.habits.targetChangeNote
 import app.loopdo.client.sync.message
 import app.loopdo.client.today.short
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.DayKeys
 import app.loopdo.look.Field
@@ -56,7 +57,7 @@ interface HabitEditorUi {
 }
 
 /**
- * A habit's settings. [start] = what the editor opened with (null = a new habit), kept while typing; [color] = the
+ * A habit's settings. [start] = the habit as it is stored now (null = a new habit); what is typed here stays; [color] = the
  * colour it has, or the one a new habit would get. The type stays once there is history; a change of days or target starts
  * tomorrow; `checkDraft`'s messages show here and a refused save keeps everything.
  */
@@ -71,15 +72,15 @@ fun HabitEditor(start: EditorStart?, today: LocalDate, ui: HabitEditorUi, color:
 private fun EditorFields(start: EditorStart?, today: LocalDate, ui: HabitEditorUi, hue: Hue, picked: String?, onHue: (String) -> Unit, onClose: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     val s = start?.draft
     val isNew = start == null
-    var title by rememberSaveable { mutableStateOf(s?.title ?: "") }
-    var count by rememberSaveable { mutableStateOf(s?.kind == HabitKind.COUNT) }
-    var target by rememberSaveable { mutableStateOf(s?.target?.takeIf { s.kind == HabitKind.COUNT }?.toString() ?: "") }
-    var unit by rememberSaveable { mutableStateOf(s?.unit ?: "") }
-    var step by rememberSaveable { mutableStateOf(s?.step ?: 1) }
+    var title by rememberStored(s?.title ?: "")
+    var count by rememberStored(s?.kind == HabitKind.COUNT)
+    var target by rememberStored(s?.target?.takeIf { s.kind == HabitKind.COUNT }?.toString() ?: "")
+    var unit by rememberStored(s?.unit ?: "")
+    var step by rememberStored(s?.step ?: 1)
     var stepText by rememberSaveable { mutableStateOf<String?>(null) }
-    var weekly by rememberSaveable { mutableStateOf(s?.recurrence == Recurrence.WEEKDAYS) }
-    var days by rememberSaveable { mutableStateOf(s?.weekdays?.map { it.value } ?: emptyList()) }
-    var reminder by rememberSaveable { mutableStateOf(s?.reminderTime?.toString()) }
+    var weekly by rememberStored(s?.recurrence == Recurrence.WEEKDAYS)
+    var days by rememberStored(s?.weekdays?.map { it.value }?.sorted() ?: emptyList())
+    var reminder by rememberStored(s?.reminderTime?.toString())
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     // One save at a time: Enter again (or held) while it ran created the habit twice (ultrareview).
@@ -128,7 +129,7 @@ private fun EditorFields(start: EditorStart?, today: LocalDate, ui: HabitEditorU
     }
     Field("Days") {
         Selector(listOf(false to "Every day", true to "Pick days"), weekly) { weekly = it; error = null }
-        if (weekly) Column(Modifier.padding(top = 11.dp)) { DayKeys(weekdays) { d -> days = d.map { it.value }; error = null } }
+        if (weekly) Column(Modifier.padding(top = 11.dp)) { DayKeys(weekdays) { d -> days = d.map { it.value }.sorted(); error = null } }
         if (s != null && (weekly != (s.recurrence == Recurrence.WEEKDAYS) || (weekly && weekdays != s.weekdays)))
             Note("New days apply from tomorrow, ${tomorrow.short()}. Past days keep the days they had.", Modifier.padding(top = 9.dp))
     }

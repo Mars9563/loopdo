@@ -4,6 +4,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
@@ -64,5 +68,16 @@ class HabitEditorTest {
         onNodeWithContentDescription("Pink").performScrollTo().performClick()
         onNodeWithText("Save").performScrollTo().performClick()
         assertEquals("pink", rec.saved.single().color)
+    }
+
+    @Test
+    fun `a change from the other device shows in the open form, and what was typed here stays`() = runComposeUiTest {
+        val rec = Rec()
+        var start by mutableStateOf(EditorStart(HabitDraft("water", HabitKind.COUNT, 8, "glasses", 1, Recurrence.DAILY, emptySet(), null, "blue"), todayTarget = 8, hasHistory = true))
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HabitEditor(start, today, rec) {} } } }
+        onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("water, cold"); waitForIdle()
+        start = start.copy(draft = start.draft.copy(title = "aqua", target = 10, reminderTime = java.time.LocalTime.of(9, 0), color = "pink")); waitForIdle()
+        onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals(HabitDraft("water, cold", HabitKind.COUNT, 10, "glasses", 1, Recurrence.DAILY, emptySet(), java.time.LocalTime.of(9, 0), "pink"), rec.saved.single())
     }
 }

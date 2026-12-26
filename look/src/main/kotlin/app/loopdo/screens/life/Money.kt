@@ -35,6 +35,7 @@ import app.loopdo.client.life.parseCash
 import app.loopdo.client.life.percent
 import app.loopdo.client.life.sign
 import app.loopdo.client.tasks.contains
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.BigWell
 import app.loopdo.look.Dot
@@ -143,9 +144,9 @@ fun LifeScope.SixMonths() {
 @Composable
 fun LifeScope.SpendForm(day: LocalDate, spend: Spend? = null, onClose: () -> Unit) {
     val cents = hasCents(life.prefs.currency)
-    var what by rememberSaveable { mutableStateOf(spend?.what.orEmpty()) }; var category by rememberSaveable { mutableStateOf(spend?.categoryId ?: life.categories.firstOrNull()?.id) }
-    var fresh by rememberSaveable { mutableStateOf(life.categories.isEmpty()) }; var name by rememberSaveable { mutableStateOf("") }; var on by rememberSaveable { mutableStateOf(day.toString()) }
-    var typed by rememberSaveable { mutableStateOf(spend?.let { s -> "${s.amount / 100}" + if (s.amount % 100 != 0L) ".%02d".format(s.amount % 100) else "" }.orEmpty()) }
+    var what by rememberStored(spend?.what.orEmpty()); var category by rememberStored(spend?.categoryId ?: life.categories.firstOrNull()?.id)
+    var fresh by rememberSaveable { mutableStateOf(life.categories.isEmpty()) }; var name by rememberSaveable { mutableStateOf("") }; var on by rememberStored(day.toString())
+    var typed by rememberStored(spend?.let { s -> "${s.amount / 100}" + if (s.amount % 100 != 0L) ".%02d".format(s.amount % 100) else "" }.orEmpty())
     val amount = parseCash(typed); val ok = amount != null && if (fresh) name.isNotBlank() else category != null
     fun go() {
         val a = amount ?: return; if (!ok) return
@@ -214,7 +215,7 @@ internal fun LifeScope.MoneySheet(onClose: () -> Unit) = Sheet("Money", onClose)
 internal fun LifeScope.CategorySheet(id: String, onClose: () -> Unit) {
     val c = life.categories.firstOrNull { it.id == id }
     if (c == null) { LaunchedEffect(Unit) { onClose() }; return }
-    var name by rememberSaveable { mutableStateOf(c.name) }
+    var name by rememberStored(c.name)
     fun go() { if (name.isNotBlank()) { if (name.trim() != c.name) hands.renameCategory(id, name); onClose() } }
     Sheet("Category", onClose) {
         SheetTitle("Category"); Well(name, { name = it.take(60) }, "Name", onDone = ::go)

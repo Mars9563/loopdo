@@ -65,8 +65,7 @@ fun HabitsTab(vm: HabitsViewModel, openHabit: String?, linkNonce: Long, life: Li
         }
         route.startsWith("edit:") -> {
             val back = { route = "detail:$id" }
-            // What it opened with stays while typing.
-            val start = remember(id) { editorStart(row!!, d.schedules, d.logs, d.today) }
+            val start = remember(row, d) { editorStart(row!!, d.schedules, d.logs, d.today) }
             Lit(Hue.of(d.colors[id] ?: "cyan")) {
                 Page({ Heading("Edit habit", row!!.title, onBack = back) }, onBack = back, say = say) {
                     HabitEditor(start, d.today, remember(id) { HabitBinding(vm, UUID.fromString(id), onArchived = list) }, d.colors[id], back)

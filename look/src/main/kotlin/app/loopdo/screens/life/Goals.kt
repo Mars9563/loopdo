@@ -39,6 +39,7 @@ import app.loopdo.client.life.full
 import app.loopdo.client.today.HabitItem
 import app.loopdo.client.today.TaskItem
 import app.loopdo.client.today.short
+import app.loopdo.look.rememberStored
 import app.loopdo.look.Actions
 import app.loopdo.look.ChainLine
 import app.loopdo.look.Chip
@@ -260,9 +261,9 @@ internal fun LifeScope.AfterSheet(id: String, onClose: () -> Unit) = Sheet("Next
 
 @Composable
 internal fun LifeScope.EditGoalSheet(id: String, onClose: () -> Unit) = Sheet("Change the goal", onClose) {
-    val g = remember(id) { ui.goals.chainOf(id)?.get(id)?.goal }
+    val g = remember(ui, id) { ui.goals.chainOf(id)?.get(id)?.goal }
     if (g == null) { LaunchedEffect(Unit) { onClose() }; return@Sheet }
-    var title by rememberSaveable { mutableStateOf(g.title) }; var end by rememberSaveable(stateSaver = DATE) { mutableStateOf(g.end) }
+    var title by rememberStored(g.title); var end by rememberStored(g.end, saver = DATE)
     fun go() { if (title.isNotBlank()) { hands.editGoal(g, title, end); onClose() } }
     SheetTitle("Change it")
     Field("Goal") { Well(title, { title = it }, "Name of the goal", onDone = ::go) }

@@ -4,7 +4,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,9 +33,9 @@ class TaskEditorTest {
     private val today = LocalDate.of(2026, 11, 19)
 
     class Rec : TaskEditorUi {
-        val saves = mutableListOf<Pair<SaveScope, String?>>()
+        val saves = mutableListOf<Pair<SaveScope, String?>>(); val drafts = mutableListOf<TaskDraft>()
         override fun saveNew(draft: TaskDraft, onSaved: () -> Unit, onError: (String) -> Unit) { saves += SaveScope.ONE to null; onSaved() }
-        override fun save(id: String, seriesId: String?, draft: TaskDraft, scope: SaveScope, onSaved: () -> Unit, onError: (String) -> Unit) { saves += scope to seriesId; onSaved() }
+        override fun save(id: String, seriesId: String?, draft: TaskDraft, scope: SaveScope, onSaved: () -> Unit, onError: (String) -> Unit) { saves += scope to seriesId; drafts += draft; onSaved() }
         override fun delete(id: String, onDone: () -> Unit) {}
         override fun stopRepeating(templateId: String, onDone: () -> Unit) {}
         override fun addStep(taskId: String, title: String, onDone: () -> Unit, onError: (String) -> Unit) {}
@@ -50,6 +56,28 @@ class TaskEditorTest {
             onNodeWithText(answer).performClick()
             assertEquals<List<Pair<SaveScope, String?>>>(listOf(scope to "s1"), rec.saves)
         }
+    }
+
+    /** Review of 2026-12: the phone's open form put its old, empty date over the one just set on the laptop. */
+    @Test
+    fun `a change from the other device shows in the open form, and what was typed here stays`() = runComposeUiTest {
+        val rec = Rec(); var stored by mutableStateOf(TaskDetail("t1", "dentist", null, null, null, null, null, templateId = null, completedOn = null, lateSince = null, generatedThrough = null))
+        var dirty = false
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(stored, null, emptyList(), emptyList(), today, rec, onDirty = { dirty = it }) {} } } }
+        onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("dentist, 2nd floor"); waitForIdle()
+        stored = stored.copy(title = "dentist!", due = today.plusDays(1), notes = "bring the card"); waitForIdle()
+        onNodeWithText("Save").performScrollTo().performClick()
+        val d = rec.drafts.single()
+        assertEquals("dentist, 2nd floor", d.title, "typed here: stays")
+        assertEquals(today.plusDays(1), d.due, "set there, untouched here"); assertEquals("bring the card", d.notes)
+    }
+
+    @Test
+    fun `a change from the other device alone is nothing unsaved`() = runComposeUiTest {
+        var stored by mutableStateOf(copy); var dirty = false
+        setContent { LoopDoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { TaskEditor(stored, null, emptyList(), emptyList(), today, Rec(), onDirty = { dirty = it }) {} } } }
+        stored = stored.copy(title = "gym bag, blue", due = today.plusDays(2)); waitForIdle()
+        assertEquals(false, dirty)
     }
 
     @Test
