@@ -1,8 +1,11 @@
 package app.loopdo.look
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -43,11 +46,19 @@ fun Modifier.typingField(): Modifier = composed {
     onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; Typing.focus(it.isFocused) } }
 }
 
+/**
+ * Like rememberUpdatedState, for something to run. Kotlin calls two references to a form's own function (`::go`) equal even
+ * when they hold different values, and rememberUpdatedState keeps the old one of two equals: Enter then ran the form as it
+ * was when it opened, still empty (review of 2026-12). Here only the very same object counts as the same.
+ */
+@Composable
+internal fun <T> rememberNewest(act: T): State<T> = remember { mutableStateOf(act, referentialEqualityPolicy()) }.apply { value = act }
+
 /** On the laptop Enter runs [onEnter] (Shift + Enter makes a new line) and Tab goes to the next field. */
 internal fun Modifier.deskField(onEnter: (() -> Unit)?): Modifier = composed {
     if (!LocalDesk.current) return@composed Modifier
     val focus = LocalFocusManager.current
-    val enter by rememberUpdatedState(onEnter)
+    val enter by rememberNewest(onEnter)
     onPreviewKeyEvent { e ->
         when (e.key) {
             Key.Enter, Key.NumPadEnter -> enter?.takeIf { !e.isShiftPressed }?.let { if (e.type == KeyEventType.KeyDown) it(); true } ?: false
