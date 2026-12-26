@@ -185,7 +185,7 @@ internal fun LifeScope.SpentSheet(id: String, onClose: () -> Unit) {
     val s = spendOf(id, onClose) ?: return
     Sheet("Spend", onClose) {
         SheetTitle(s.what ?: life.nameOf(s.categoryId), life.cash(s.amount) + if (s.bill != null) " is your share" else "")
-        Note("${life.nameOf(s.categoryId)}, ${life.dayName(s.date).let { if (s.date >= today.minusDays(1)) it.lowercase() else it }}")
+        Note("${life.nameOf(s.categoryId)}, ${lowerDay(s.date)}")
         s.bill?.let { BillBox(s, it) }
         Actions { Key("Delete", kind = Kind.HOT_TEXT) { hands.removeSpend(s); onClose() }; Spacer(Modifier.weight(1f)); Key("Change", kind = Kind.TEXT) { state.open("editspend:$id") }; Key("Close", onClick = onClose) }
     }

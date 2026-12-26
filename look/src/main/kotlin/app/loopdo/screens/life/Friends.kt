@@ -72,8 +72,8 @@ private val TO_ME = Color(0xFF7FE3D2)
 private fun way(a: Long) = if (a > 0) TO_ME else if (a < 0) Look.amber else Look.dim
 /** An amount as it is typed: "180", "12.50". */
 internal fun typedCash(a: Long): String = "${a / 100}" + if (a % 100 != 0L) ".%02d".format(a % 100) else ""
-/** "Aman" in the middle of the page's own words. */
-private fun LifeScope.lowerDay(d: LocalDate) = life.dayName(d).let { if (d >= today.minusDays(1)) it.lowercase() else it }
+/** "yesterday" inside a sentence; a date keeps its capital. */
+internal fun LifeScope.lowerDay(d: LocalDate) = life.dayName(d).let { if (d in today.minusDays(1)..today) it.lowercase() else it }
 
 @Composable
 internal fun LifeScope.Friends() {
