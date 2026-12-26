@@ -69,9 +69,14 @@ object LifeSample {
     private val categories = listOf("Food", "Travel", "Daily essentials", "Fun", "Study").mapIndexed { i, n -> Category("c$i", n, i, false) }
     private var n = 0
     private fun s(day: Int, what: String, c: Int, a: Int, month: Int = 12) = Spend("s${n++}", LocalDate.of(2026, month, day), at(LocalDate.of(2026, month, day), "%02d:%02d".format(9 + n % 12, n % 60)), "c$c", what, a * 100L)
-    private val spends = listOf(s(22, "Auto to the station", 1, 60), s(22, "Vegetables", 0, 180), s(21, "Dinner with friends", 0, 540), s(20, "Milk and bread", 0, 95), s(20, "Soap and shampoo", 2, 310), s(19, "Phone recharge", 2, 299), s(18, "Movie", 3, 280), s(17, "Groceries", 0, 860),
+    private val friends = listOf("Aman", "Riya", "Kabir", "Sara").mapIndexed { i, n -> app.loopdo.client.life.Friend("f$i", n, i, false) }
+    /** The third and the seventh spend were shared. */
+    private val shares = listOf(app.loopdo.client.life.Share("s2", "f0", 540_00), app.loopdo.client.life.Share("s2", "f1", 540_00), app.loopdo.client.life.Share("s6", "f0", 280_00), app.loopdo.client.life.Share("s6", "f1", 280_00))
+    private val payments = listOf(app.loopdo.client.life.Payment("h1", "f2", LocalDate.of(2026, 12, 15), at(LocalDate.of(2026, 12, 15), "10:00"), -260_00, null), app.loopdo.client.life.Payment("h2", "f2", LocalDate.of(2026, 12, 19), at(LocalDate.of(2026, 12, 19), "10:00"), 500_00, "Lent for a ticket"))
+    private fun Spend.shared() = when (id) { "s2" -> copy(bill = 1620_00, paidBy = "f0"); "s6" -> copy(bill = 840_00); else -> this }
+    private val spends = (listOf(s(22, "Auto to the station", 1, 60), s(22, "Vegetables", 0, 180), s(21, "Dinner with friends", 0, 540), s(20, "Milk and bread", 0, 95), s(20, "Soap and shampoo", 2, 310), s(19, "Phone recharge", 2, 299), s(18, "Movie", 3, 280), s(17, "Groceries", 0, 860),
         s(15, "Notebook and pens", 4, 230), s(14, "Lunch", 0, 220), s(13, "Bus pass", 1, 450), s(11, "Kanji book", 4, 600), s(10, "Rice and dal", 0, 780), s(8, "Coffee", 0, 160), s(7, "Detergent", 2, 390), s(6, "Snacks", 3, 190), s(5, "Cab", 1, 360), s(3, "Groceries", 0, 950), s(1, "Dinner", 0, 500)) +
-        listOf(7 to 10800, 8 to 13700, 9 to 9600, 10 to 13300, 11 to 10400).flatMap { (m, all) -> (1..15).map { s(it * 2 - 1, "Things", it % 5, all / 15, m) } }
+        listOf(7 to 10800, 8 to 13700, 9 to 9600, 10 to 13300, 11 to 10400).flatMap { (m, all) -> (1..15).map { s(it * 2 - 1, "Things", it % 5, all / 15, m) } }).map { it.shared() }
 
     private fun goal(n: Int, title: String, end: String?, after: Int? = null, jlpt: Int? = null, kind: GoalKind = GoalKind.GOAL, year: Int? = null, target: Long? = null, direction: String? = null) =
         Goal(id(n), title, kind, year, end?.let(LocalDate::parse), after?.let(::id), target, direction, jlpt, n, null, emptyMap(), emptyMap())
@@ -83,7 +88,7 @@ object LifeSample {
 
     val life = LifeRows(
         mapOf(Tracker.WATER to listOf(Target(first, 2500)), Tracker.FOOD to listOf(Target(first, 2200)), Tracker.SLEEP to listOf(Target(first, 450)), Tracker.MONEY to listOf(Target(first, 1_200_000)), Tracker.READING to listOf(Target(first, 20))),
-        drinks, nights, meals, shelf.map { it.first } + desk + pile, reads, pages, categories, spends, goals, links, listOf(WeighIn(id(9), "start", LocalDate.of(2026, 1, 1), 70_000)), TrackerPrefs(),
+        drinks, nights, meals, shelf.map { it.first } + desk + pile, reads, pages, categories, spends, goals, links, listOf(WeighIn(id(9), "start", LocalDate.of(2026, 1, 1), 70_000)), TrackerPrefs(), friends, shares, payments,
     )
     val habits = listOf(HabitRow("vocab", "Vocab", HabitKind.COUNT, 35, LocalTime.of(7, 0), null, 0, 5, "words"), HabitRow("kanji", "Kanji", HabitKind.COUNT, 10, null, null, 1, 1, "kanji"), HabitRow("minna", "Minna no Nihongo", HabitKind.YES_NO, 1, null, null, 2),
         HabitRow("listen", "Listening", HabitKind.YES_NO, 1, null, null, 3), HabitRow("gym", "Gym", HabitKind.YES_NO, 1, LocalTime.of(18, 0), null, 4), HabitRow("read", "Read before bed", HabitKind.YES_NO, 1, null, null, 5))

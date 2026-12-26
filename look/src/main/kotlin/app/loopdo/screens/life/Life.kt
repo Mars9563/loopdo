@@ -171,7 +171,8 @@ fun LifeScope.LifeSheets() {
         "meal" -> MealSheet(id.toInt(), close); "editmeal" -> EditMealSheet(id, close); "foodtarget" -> FoodTargetSheet(close)
         "pages" -> PagesSheet(id, close); "book" -> BookSheet(id, close); "addbook" -> BookEditor(null, close); "editbook" -> BookEditor(id, close); "pagestarget" -> PagesTargetSheet(close)
         "newgoal" -> NewGoalSheet(close); "attach" -> AttachSheet(id, close); "after" -> AfterSheet(id, close); "editgoal" -> EditGoalSheet(id, close)
-        "spend" -> SpendSheet(close); "spent" -> SpentSheet(id, close); "editspend" -> EditSpendSheet(id, close); "money" -> MoneySheet(close); "currencies" -> CurrencySheet { state.open("money") }; "category" -> CategorySheet(id) { state.open("money") }
+        "spend" -> SpendSheet(close); "spent" -> SpentSheet(id, close); "editspend" -> EditSpendSheet(id, close); "money" -> MoneySheet(close); "friendnew" -> NewFriendSheet(close); "friend" -> FriendSheet(id, close); "editfriend" -> EditFriendSheet(id) { state.open("friend:$id") }; "settle" -> SettleSheet(id, close); "paid" -> PaidSheet(id, close)
+        "currencies" -> CurrencySheet { state.open("money") }; "category" -> CategorySheet(id) { state.open("money") }
     }
 }
 

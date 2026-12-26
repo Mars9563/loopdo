@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -72,7 +73,7 @@ internal fun keyFocus(source: MutableInteractionSource): Boolean {
 @Composable
 fun Key(
     label: String, modifier: Modifier = Modifier, kind: Kind = Kind.CAP, on: Boolean? = null, enabled: Boolean = true,
-    icon: ImageVector? = null, after: ImageVector? = null, count: String? = null, say: String? = null, lamp: Hue? = null, square: Boolean = false, onClick: () -> Unit,
+    icon: ImageVector? = null, after: ImageVector? = null, count: String? = null, say: String? = null, lamp: Hue? = null, square: Boolean = false, /** A friend's [Face], in place of a lamp. */ face: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
@@ -94,6 +95,7 @@ fun Key(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            face?.invoke()
             lamp?.let { Dot(it, square = square, dim = if (lit) 1f else .75f) }
             icon?.let { Icon(it, color, size = 18.dp) }
             val shadow = if (kind == Kind.PALE && !lit) null else if (lit) glow() else stamped()
@@ -150,13 +152,25 @@ fun Keys(modifier: Modifier = Modifier, end: Boolean = false, content: @Composab
 
 /** Keys in one row that is pushed sideways, out to the edges of the phone's page ([edge] = the page's margin). */
 @Composable
-fun SideKeys(modifier: Modifier = Modifier, edge: Dp = 16.dp, content: @Composable () -> Unit) = Row(
-    modifier.layout { row, room ->
+fun SideKeys(modifier: Modifier = Modifier, edge: Dp = 16.dp, content: @Composable () -> Unit) { val at = rememberScrollState(); Row(
+    modifier.wheel(at).layout { row, room ->
         val out = edge.roundToPx(); val wide = room.maxWidth + 2 * out
         val p = row.measure(room.copy(minWidth = wide, maxWidth = wide)); layout(room.maxWidth, p.height) { p.place(-out, 0) }
-    }.horizontalScroll(rememberScrollState()).padding(start = edge, end = edge, top = 2.dp, bottom = 10.dp),
+    }.horizontalScroll(at).padding(start = edge, end = edge, top = 2.dp, bottom = 10.dp),
     Arrangement.spacedBy(9.dp),
-) { content() }
+) { content() } }
+
+/** A mouse has no finger to push a row with: its wheel does it, until the row's end. */
+private fun Modifier.wheel(at: androidx.compose.foundation.ScrollState) = pointerInput(at) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+            val d = e.changes.first().scrollDelta
+            if (d.x == 0f && d.y != 0f && at.dispatchRawDelta(d.y * 48.dp.toPx()) != 0f) e.changes.forEach { it.consume() }
+        }
+    }
+}
 
 /** The bottom row of a sheet or editor: what takes away on the left, what goes on at the right. */
 @Composable

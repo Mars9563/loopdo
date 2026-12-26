@@ -70,7 +70,7 @@ class LifeEmptyRenderTest {
 class LifeSheetRenderTest {
     @Test fun `every sheet opens`() {
         listOf("other", "cups", "drink:w1").forEach { LifeRender.sheet(it, Tracker.WATER) }; LifeRender.sheet("promise", Tracker.SLEEP); listOf("meal:1", "editmeal:m1", "foodtarget").forEach { LifeRender.sheet(it, Tracker.FOOD) }
-        listOf("pages:rk", "book:a3", "addbook", "editbook:kafka", "pagestarget").forEach { LifeRender.sheet(it, Tracker.READING) }; listOf("spend", "spent:s1", "editspend:s1", "money", "currencies", "category:c0").forEach { LifeRender.sheet(it, Tracker.MONEY) }
+        listOf("pages:rk", "book:a3", "addbook", "editbook:kafka", "pagestarget").forEach { LifeRender.sheet(it, Tracker.READING) }; listOf("spend", "spent:s2", "editspend:s2", "money", "currencies", "category:c0", "friendnew", "friend:f0", "editfriend:f0", "settle:f0", "paid:h2").forEach { LifeRender.sheet(it, Tracker.MONEY) }
     }
 }
 

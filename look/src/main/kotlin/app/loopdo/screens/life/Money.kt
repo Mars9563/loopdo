@@ -77,7 +77,7 @@ internal fun LifeScope.moneyPage(): LifePage {
     val key = LifeKey("Spend", "spend", pale = true); val mark = sign(life.prefs.currency).trim()
     return LifePage(
         "Money", life.month.long(), Hue.TEAL, listOf(LifeKey("$mark and limit", "money"), key), add = key, shares = listOf(1.05f, 1f, 1.15f),
-        columns = listOf({ Purse(); Where() }, { Roll(5) }, { MoneyMonth(); SixMonths() }), phone = { Purse(); Roll(3); Where(); MoneyMonth(); SixMonths() },
+        columns = listOf({ Purse(); Friends(); Where() }, { Roll(5) }, { MoneyMonth(); SixMonths() }), phone = { Purse(); Friends(); Roll(3); Where(); MoneyMonth(); SixMonths() },
     )
 }
 
@@ -101,14 +101,15 @@ private fun LifeScope.Roll(days: Int) {
     val all = remember(life) { life.receipt(life.month) }; var more by rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(if (LocalDesk.current) 3.dp else 18.dp))
     if (all.isEmpty()) return Note("Nothing spent in ${life.month.long()} yet.")
-    Receipt((if (more) all else all.take(days)).map { d -> SlipDay(d.label, life.cash(d.total), d.spends.map { Slip(it.id, it.what ?: life.nameOf(it.categoryId), life.nameOf(it.categoryId), life.cash(it.amount)) }) }) { state.open("spent:$it") }
+    Receipt((if (more) all else all.take(days)).map { d -> SlipDay(d.label, life.cash(d.total), d.spends.map { Slip(it.id, it.what ?: life.nameOf(it.categoryId), life.nameOf(it.categoryId) + it.bill?.let { b -> ", your share of ${life.cash(b)}" }.orEmpty(), life.cash(it.amount)) }) }) { state.open("spent:$it") }
     if (all.size > days) Actions { Spacer(Modifier.weight(1f)); Key(if (more) "Only the last days" else "All of ${life.month.long()}", kind = Kind.TEXT) { more = !more }; Spacer(Modifier.weight(1f)) }
 }
 
 @Composable
 private fun LifeScope.Where() {
     val list = remember(life) { life.shares(life.month) }; val lit = list.filter { it.amount > 0 }
-    Label("Where it went", life.month.long())
+    val shared = remember(life) { life.rows.spends.any { it.bill != null && java.time.YearMonth.from(it.date) == life.month } }
+    Label("Where it went", life.month.long() + if (shared) ", your share" else "")
     if (lit.isEmpty()) return Note("Your first spend shows here.")
     MixBar(lit.map { Hue.of(it.color) to it.amount.toFloat() }, Modifier.padding(top = 6.dp, bottom = 9.dp))
     lit.forEachIndexed { i, c ->
@@ -146,24 +147,27 @@ fun LifeScope.SpendForm(day: LocalDate, spend: Spend? = null, onClose: () -> Uni
     val cents = hasCents(life.prefs.currency)
     var what by rememberStored(spend?.what.orEmpty()); var category by rememberStored(spend?.categoryId ?: life.categories.firstOrNull()?.id)
     var fresh by rememberSaveable { mutableStateOf(life.categories.isEmpty()) }; var name by rememberSaveable { mutableStateOf("") }; var on by rememberStored(day.toString())
-    var typed by rememberStored(spend?.let { s -> "${s.amount / 100}" + if (s.amount % 100 != 0L) ".%02d".format(s.amount % 100) else "" }.orEmpty())
-    val amount = parseCash(typed); val ok = amount != null && if (fresh) name.isNotBlank() else category != null
+    var typed by rememberStored(spend?.let { s -> typedCash(s.bill ?: s.amount) }.orEmpty())
+    val split = rememberSplit(spend); val amount = parseCash(typed); val cut = if (split.shared) amount?.let { split.of(it, life.prefs.currency) } else null
+    val ok = amount != null && (if (fresh) name.isNotBlank() else category != null) && (!split.shared || cut?.let { it.fine && (it.mine > 0 || spend == null) } == true)
     fun go() {
         val a = amount ?: return; if (!ok) return
-        if (spend == null) hands.spend(a, category.takeIf { !fresh }, name, what, LocalDate.parse(on), onClose) else hands.editSpend(spend, a, category!!, what, LocalDate.parse(on), onClose)
+        if (spend == null) hands.spend(cut?.mine ?: a, category.takeIf { !fresh }, name, what, LocalDate.parse(on), cut?.bill, onClose) else hands.editSpend(spend, cut?.mine ?: a, category!!, what, LocalDate.parse(on), cut?.bill, onClose)
     }
-    Field("What") { Well(what, { what = it.take(200) }, "Vegetables, bus, shampoo...", field = rememberFirstField(always = spend == null)) }
+    Field("What") { Well(what, { what = it.take(200) }, if (split.shared) "Dinner, tickets, cab..." else "Vegetables, bus, shampoo...", field = rememberFirstField(always = spend == null)) }
     Field("Category") {
-        Keys {
+        KeyRow(side = split.shared) {
             // One that was taken off the list still shows on the spend that has it.
             life.rows.categories.filter { !it.deleted || it.id == spend?.categoryId }.forEach { c -> Key(c.name, on = !fresh && c.id == category, lamp = Hue.of(life.colorOf(c.id))) { category = c.id; fresh = false } }
             if (spend == null) Key("New", icon = Icons.plus, on = if (fresh) true else null) { fresh = !fresh || life.categories.isEmpty() }
         }
         if (fresh) Well(name, { name = it.take(60) }, "Name of the new category", Modifier.padding(top = 10.dp), field = if (life.categories.isEmpty()) Modifier else rememberFirstField())
     }
-    Field("How much") { BigWell(typed, { typed = it }, "", "How much", before = sign(life.prefs.currency).trim(), decimals = cents, onDone = ::go) }
+    val ask = if (split.shared) "The whole bill" else "How much"
+    Field(ask) { BigWell(typed, { typed = it }, "", ask, before = sign(life.prefs.currency).trim(), decimals = cents, onDone = ::go) }
+    SplitFields(split, cut, ::go)
     WhenLine(LocalDate.parse(on), first = true) { on = it.toString() }
-    Foot { Actions { Spacer(Modifier.weight(1f)); Key("Cancel", kind = Kind.TEXT, onClick = onClose); Key(if (spend == null) "Add" else "Save", kind = Kind.PALE, enabled = ok, onClick = ::go) } }
+    Foot { if (split.shared && split.there.isNotEmpty()) SplitSay(cut, spend != null); Actions { Spacer(Modifier.weight(1f)); Key("Cancel", kind = Kind.TEXT, onClick = onClose); Key(if (spend == null) "Add" else "Save", kind = Kind.PALE, enabled = ok, onClick = ::go) } }
 }
 
 @Composable
@@ -180,8 +184,9 @@ private fun LifeScope.spendOf(id: String, onClose: () -> Unit): Spend? {
 internal fun LifeScope.SpentSheet(id: String, onClose: () -> Unit) {
     val s = spendOf(id, onClose) ?: return
     Sheet("Spend", onClose) {
-        SheetTitle(s.what ?: life.nameOf(s.categoryId), life.cash(s.amount))
+        SheetTitle(s.what ?: life.nameOf(s.categoryId), life.cash(s.amount) + if (s.bill != null) " is your share" else "")
         Note("${life.nameOf(s.categoryId)}, ${life.dayName(s.date).let { if (s.date >= today.minusDays(1)) it.lowercase() else it }}")
+        s.bill?.let { BillBox(s, it) }
         Actions { Key("Delete", kind = Kind.HOT_TEXT) { hands.removeSpend(s); onClose() }; Spacer(Modifier.weight(1f)); Key("Change", kind = Kind.TEXT) { state.open("editspend:$id") }; Key("Close", onClick = onClose) }
     }
 }

@@ -14,12 +14,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import app.loopdo.client.life.Bill
 import app.loopdo.client.life.LifeHands
 import app.loopdo.client.life.Spend
 import app.loopdo.desktop.ui.LoopDoTheme
@@ -38,8 +41,8 @@ class FormKeysTest {
     private val saved = mutableListOf<String>()
     private val hands = object : LifeHands by LifeSample.hands {
         override fun eat(part: Int, kcal: Int, what: String, on: LocalDate, onSaved: () -> Unit) { saved += "$kcal $what" }
-        override fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, onSaved: () -> Unit) { saved += "$amount $what" }
-        override fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, onSaved: () -> Unit) { saved += "$amount $what" }
+        override fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit) { saved += "$amount $what" + bill?.let { " of ${it.total}, ${it.paidBy} paid, ${it.shares}" }.orEmpty() }
+        override fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit) { saved += "$amount $what" }
     }
     private fun ComposeUiTest.show(form: @androidx.compose.runtime.Composable LifeScope.() -> Unit) = setContent {
         LoopDoTheme { Sheet("form", {}) { LifeScope(LifeSample.ui(LifeSample.life), hands, LifeState(null, null)).form() } }
@@ -72,6 +75,18 @@ class FormKeysTest {
         show { SpendForm(LocalDate.of(2026, 12, 25)) {} }
         type("Vegetables, bus, shampoo...", "bus"); type("How much", "45"); enter("How much")
         assertEquals(listOf("4500 bus"), saved)
+    }
+
+    @Test fun `a bill with friends is cut up and saved`() = runComposeUiTest {
+        show { SpendForm(LocalDate.of(2026, 12, 25)) {} }
+        onNodeWithText("With friends").performClick(); type("The whole bill", "1000"); onNodeWithText("Aman").performClick(); onNodeWithText("Riya").performClick(); waitForIdle()
+        onNodeWithText("₹334 counts as your spending. Aman and Riya owe you ₹333 each.").assertExists()
+        onAllNodesWithText("Aman").filterToOne(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.isNotSelected()).performClick(); waitForIdle()
+        onNodeWithText("₹334 counts as your spending. You owe Aman ₹334.").assertExists(); enter("The whole bill")
+        onNodeWithText("By amount").performClick(); type("What Aman had", "900"); waitForIdle(); type("What Riya had", "200"); waitForIdle()
+        onNodeWithText("That is more than the bill.").assertExists(); enter("The whole bill") // refused
+        assertEquals(1, saved.size, "$saved")
+        assertEquals("33400  of 100000, f0 paid, {f0=33300, f1=33300}", saved.single())
     }
 
     @Test fun `an open edit of a spend takes what the other device changed`() = runComposeUiTest {
