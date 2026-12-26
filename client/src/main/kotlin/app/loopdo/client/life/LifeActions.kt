@@ -1,5 +1,7 @@
 package app.loopdo.client.life
 
+import app.loopdo.shared.life.PAGES_IN_A_BOOK
+import app.loopdo.shared.life.KCAL_IN_A_MEAL
 import app.loopdo.client.notify.QuickDrink
 import app.loopdo.client.sync.oneTransaction
 import app.loopdo.client.time.TrustedClock
@@ -136,7 +138,7 @@ class LifeActions(
     }
     suspend fun editMeal(id: String, part: Int, kcal: Int, what: String?): Undo { checkMeal(part, kcal); return change("food_logs", id, "part" to part, "kcal" to kcal, "what" to what.clean()) }
     suspend fun removeMeal(id: String) = remove("food_logs", id)
-    private fun checkMeal(part: Int, kcal: Int) { require(part in 0..3); require(kcal in 1..20_000) { "how many calories? a number from 1 to 20,000." } }
+    private fun checkMeal(part: Int, kcal: Int) { require(part in 0..3); require(kcal in KCAL_IN_A_MEAL) { "how many calories? a number from 1 to 20,000." } }
 
     // --- library -----------------------------------------------------------------
 
@@ -157,7 +159,7 @@ class LifeActions(
     private fun checkBook(title: String, pages: Int) {
         require(title.isNotBlank()) { "what is the book called?" }
         require(title.trim().length <= 200) { "that title is too long." }
-        require(pages in 1..20_000) { "how many pages does it have?" }
+        require(pages in PAGES_IN_A_BOOK) { "how many pages does it have?" }
     }
     suspend fun removeBook(id: String) = remove("books", id)
 
@@ -179,7 +181,7 @@ class LifeActions(
 
     /** Pages read on [date]; the last page finishes the book on that day. */
     suspend fun read(readId: String, pages: Int, finishes: Boolean, date: LocalDate? = null): Undo {
-        require(pages in 1..20_000) { "how many pages?" }
+        require(pages in PAGES_IN_A_BOOK) { "how many pages?" }
         val on = loggable(date).toString(); val id = UUID.randomUUID().toString(); var started = ""
         write { tx ->
             tx.put("reading_logs", id, "read_id" to readId, "loopdo_date" to on, "logged_at" to stamp(), "pages" to pages)

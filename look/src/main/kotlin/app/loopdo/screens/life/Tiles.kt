@@ -139,7 +139,8 @@ private fun LifeScope.WaterTile(modifier: Modifier, wide: Boolean) {
         Row(m.opens("Water") { ways.tracker(Tracker.WATER) }.padding(if (wide) 1.dp else 4.dp, 2.dp, 0.dp, 0.dp), Arrangement.spacedBy(if (wide) 10.dp else if (LocalDesk.current) 7.dp else 10.dp), Alignment.CenterVertically) {
             Tumbler(ml.toFloat(), target.toFloat(), "$said of ${life.water(target)} today", if (wide) Modifier.size(70.dp, 108.dp) else if (LocalDesk.current) Modifier.size(48.dp, 68.dp) else Modifier.size(62.dp, 84.dp))
             Column {
-                Txt(said.substringBefore(' ').let { if ('.' in it && !life.prefs.ounces) "%.1f".format(Locale.ENGLISH, ml / 1000.0) else it }, style = type.date.copy(fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.06).em, color = Color(0xFFCFE0FF)), maxLines = 1)
+                val n = said.substringBefore(' ') // "0.25" is four signs where "2" is one: smaller letters rather than a rounded number
+                Txt(n, style = type.date.copy(fontSize = if (n.length > 3) 21.sp else 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.06).em, color = Color(0xFFCFE0FF)), maxLines = 1)
                 Txt("of ${life.water(target)}", style = type.tiny, maxLines = 1)
             }
         }

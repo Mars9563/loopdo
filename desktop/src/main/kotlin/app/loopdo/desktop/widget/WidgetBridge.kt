@@ -2,6 +2,7 @@
 
 package app.loopdo.desktop.widget
 
+import app.loopdo.shared.life.KCAL_IN_A_MEAL
 import app.loopdo.client.auth.AuthState
 import app.loopdo.client.journal.LogItem
 import app.loopdo.client.life.parseCash
@@ -74,7 +75,7 @@ class WidgetHands(private val g: DesktopGraph, private val scope: CoroutineScope
             "habit" -> day?.habits?.firstOrNull { it.id == s("id") }?.let { tapHabit(it, today) }
             "task" -> day?.let { it.late + it.dueToday + today.page.value?.upcoming.orEmpty().filter { u -> !u.series }.map { u -> u.item } }?.firstOrNull { it.id == s("id") }?.let(today::toggleTask)
             "pour" -> l?.let { life.pour(it.prefs.cups.first().ml, it.today) }
-            "eat" -> l?.let { x -> n("kcal")?.takeIf { it in 1..20_000 }?.let { life.eat(n("part")?.coerceIn(0, 3) ?: x.partNow, it, s("what"), x.today, stored) } }
+            "eat" -> l?.let { x -> n("kcal")?.takeIf { it in KCAL_IN_A_MEAL }?.let { life.eat(n("part")?.coerceIn(0, 3) ?: x.partNow, it, s("what"), x.today, stored) } }
             "read" -> l?.let { x -> x.desk.firstOrNull { it.read.id == s("book") }?.let { b -> n("pages")?.coerceAtMost(b.book.pages - b.at)?.takeIf { it > 0 }?.let { life.read(b, it, x.today, stored) } } }
             "spend" -> l?.let { x -> parseCash(s("amount"))?.let { life.spend(it, s("category").ifEmpty { null }, "", s("what"), x.today, stored) } }
             "mood" -> journal.state.value?.today?.let { d -> n("mood")?.takeIf { it in 1..5 }?.let { m -> journal.setMood(d.date, m.takeIf { it != d.mood }) } }

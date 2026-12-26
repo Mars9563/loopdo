@@ -1,5 +1,6 @@
 package app.loopdo.screens.life
 
+import app.loopdo.shared.life.PAGES_IN_A_BOOK
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -281,14 +282,14 @@ internal fun LifeScope.BookEditor(id: String?, onClose: () -> Unit) {
     var title by rememberStored(old?.title.orEmpty()); var author by rememberStored(old?.author.orEmpty()); var pages by rememberStored(old?.pages?.toString().orEmpty())
     // A new one gets a cloth that the last few books don't have.
     var cloth by rememberStored(old?.cloth ?: Cloth.entries.map { it.key }.let { l -> l.firstOrNull { c -> life.rows.books.takeLast(l.size - 1).none { it.cloth == c } } ?: "teal" }); var now by rememberSaveable { mutableStateOf(true) }
-    val n = pages.toIntOrNull()?.takeIf { it in 1..20_000 }; val ok = title.isNotBlank() && n != null
+    val n = pages.toIntOrNull()?.takeIf { it in PAGES_IN_A_BOOK }; val ok = title.isNotBlank() && n != null
     fun go() { if (ok) { if (old == null) hands.addBook(title, author, n!!, cloth, now, onClose) else hands.editBook(old, title, author, n!!, cloth, onClose) } }
     Sheet(if (old == null) "Add a book" else "Edit the book", onClose) {
         SheetTitle(if (old == null) "Add a book" else "Edit the book")
         Field("Name") { Well(title, { title = it.take(200) }, "Name of the book", field = rememberFirstField()) }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
             Field("Pages", modifier = Modifier.weight(1f)) { Well(pages, { t -> pages = t.filter(Char::isDigit).take(5) }, "320", label = "Pages", keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), onDone = ::go) }
-            Field("Author", modifier = Modifier.weight(1f)) { Well(author, { author = it.take(120) }, "Optional", label = "Author", onDone = ::go) }
+            Field("Author", modifier = Modifier.weight(1f)) { Well(author, { author = it.take(200) }, "Optional", label = "Author", onDone = ::go) }
         }
         Field("Cloth") { ClothKeys(Cloth.of(cloth)) { cloth = it.key } }
         if (old == null) Selector(listOf(true to "Start now", false to "On the pile"), now) { now = it }

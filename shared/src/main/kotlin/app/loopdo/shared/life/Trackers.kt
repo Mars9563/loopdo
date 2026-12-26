@@ -50,6 +50,10 @@ fun dayPartAt(time: LocalTime): DayPart = when (time.hour) {
     else -> DayPart.NIGHT
 }
 
+/** What one meal may have, and one book or one sitting. The boxes let nothing else through; the actions and the server check again. */
+val KCAL_IN_A_MEAL = 1..20_000
+val PAGES_IN_A_BOOK = 1..20_000
+
 const val MIN_NIGHT = 30
 const val MAX_NIGHT = 960
 

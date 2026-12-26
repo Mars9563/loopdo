@@ -1,5 +1,6 @@
 package app.loopdo.screens.life
 
+import app.loopdo.shared.life.KCAL_IN_A_MEAL
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -138,7 +139,7 @@ internal fun FoodGraph(g: PartsGraph) {
 fun LifeScope.MealForm(start: Int, day: LocalDate, meal: Meal? = null, onClose: () -> Unit) {
     var part by rememberStored(meal?.part ?: start); var typed by rememberStored(meal?.kcal?.toString().orEmpty())
     var what by rememberStored(meal?.what.orEmpty()); var on by rememberStored(day.toString())
-    val kcal = typed.toIntOrNull()?.takeIf { it in 1..20_000 }
+    val kcal = typed.toIntOrNull()?.takeIf { it in KCAL_IN_A_MEAL }
     fun go() { val k = kcal ?: return; if (meal == null) hands.eat(part, k, what, LocalDate.parse(on), onClose) else hands.editMeal(meal, part, k, what, onClose) }
     Field("When") {
         CompositionLocalProvider(LocalAccent provides Hue.PARTS[part]) { Selector(PART_NAMES.mapIndexed { i, n -> i to n }, part) { part = it } }
