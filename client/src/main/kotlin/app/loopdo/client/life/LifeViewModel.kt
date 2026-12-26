@@ -82,8 +82,10 @@ class LifeViewModel(
     private val addTask: suspend (String) -> String,
     private val now: () -> Instant,
 ) : ViewModel(), LifeHands {
+    @Volatile private var dateNow: (() -> LocalDate)? = null
     val state: StateFlow<LifeUi?> = combine(rows, life) { r, l -> r to l }.flatMapLatest { (r, l) ->
         if (r.versions.isEmpty()) return@flatMapLatest flowOf(null)
+        dateNow = { dateResolver(r.versions)(now()) }
         // Only the part of the day matters here, so the pages are worked out again once an hour, not every minute.
         ticker(now) { dayEndAt(r.versions, now()) }.map { t ->
             val zone = r.versions.filter { it.effectiveAt <= t }.maxByOrNull { it.effectiveAt }?.settings?.zone ?: r.versions.first().settings.zone
@@ -109,20 +111,22 @@ class LifeViewModel(
         }
     }
     private val l: Life? get() = state.value?.life
+    /** The day a key writes on. "Today" is the day it is now: after a night asleep the screen still shows the old one for a moment. */
+    private fun day(shown: LocalDate) = if (shown == l?.today) dateNow?.invoke() ?: shown else shown
     private fun on(d: LocalDate) = l?.takeIf { it.today != d }?.let { ", ${it.dayName(d).replaceFirstChar(Char::lowercase)}" }.orEmpty()
 
     override fun pour(ml: Int, on: LocalDate) = run {
-        val x = l ?: return@run; val was = x.drunk[on] ?: 0; val t = x.target(Tracker.WATER, on)
+        val x = l ?: return@run; val on = day(on); val was = x.drunk[on] ?: 0; val t = x.target(Tracker.WATER, on)
         val undo = actions.drink(ml, on)
         say(poured(was, ml, t, x.prefs.ounces) + on(on), undo)
     }
     override fun unpour(d: DrinkLine) = run { val u = actions.removeDrink(d.id); say("${d.amount} taken out", u) }
     override fun sleep(bed: Int, wake: Int, on: LocalDate) = run {
-        val n = asleep(bed, wake); val t = l?.target(Tracker.SLEEP, on)?.toInt() ?: return@run; val u = actions.sleep(bed, wake, on)
+        val on = day(on); val n = asleep(bed, wake); val t = l?.target(Tracker.SLEEP, on)?.toInt() ?: return@run; val u = actions.sleep(bed, wake, on)
         say(if (n >= t) "${hours(n)}. You kept your word" else "${hours(n)}. ${if (t - n < 60) "${t - n} min" else hours(t - n)} short of your word", u)
     }
     override fun forgetNight(n: Night) = run { val u = actions.removeNight(n.id); say("Night taken out", u) }
-    override fun eat(part: Int, kcal: Int, what: String, on: LocalDate, onSaved: () -> Unit) = run { val u = actions.eat(part, kcal, what, on); onSaved(); say("${PART_NAMES[part]}, ${num(kcal.toLong())} kcal${on(on)}", u) }
+    override fun eat(part: Int, kcal: Int, what: String, on: LocalDate, onSaved: () -> Unit) = run { val on = day(on); val u = actions.eat(part, kcal, what, on); onSaved(); say("${PART_NAMES[part]}, ${num(kcal.toLong())} kcal${on(on)}", u) }
     override fun editMeal(m: Meal, part: Int, kcal: Int, what: String, onSaved: () -> Unit) = run { val u = actions.editMeal(m.id, part, kcal, what); onSaved(); say("Saved", u) }
     override fun removeMeal(m: Meal) = run { val u = actions.removeMeal(m.id); say("${num(m.kcal.toLong())} kcal taken out", u) }
 
@@ -134,7 +138,7 @@ class LifeViewModel(
     override fun startBook(b: Book) = run { val again = (l?.readTimes(b.id) ?: 0) > 0; val u = actions.startBook(b.id); say(if (again) "Back on the desk, from page 1" else "On the desk", u) }
     override fun bringToFront(b: DeskBook) = run { actions.bringToFront(b.read.id) }
     override fun read(b: DeskBook, pages: Int, on: LocalDate, onSaved: () -> Unit) = run {
-        val ends = b.at + pages >= b.book.pages; val nth = nth(on)
+        val on = day(on); val ends = b.at + pages >= b.book.pages; val nth = nth(on)
         val u = actions.read(b.read.id, pages, ends, on); onSaved()
         say(if (ends) nth else "$pages ${if (pages == 1) "page" else "pages"}${on(on)}. ${b.book.pages - b.at - pages} left in this one", u)
     }
@@ -143,7 +147,7 @@ class LifeViewModel(
     override fun removePages(p: Pages) = run { val u = actions.removePages(p.id); say("${p.pages} pages taken out", u) }
 
     override fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, onSaved: () -> Unit) = run {
-        val x = l ?: return@run
+        val x = l ?: return@run; val on = day(on)
         require(category != null || newCategory.isNotBlank()) { "which category is it?" }
         // Checked here first: a refused amount must not leave a new category behind.
         require(amount > 0) { "how much was it?" }

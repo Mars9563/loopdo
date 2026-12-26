@@ -87,4 +87,13 @@ class LifeViewModelTest {
         vm.read(b, 100, today) { }; val s = said("Book 1 of the year. Well read"); assertEquals(1, life { it.shelfOf(2026).size == 1 }.shelfOf(2026).size)
         vm.undo(s); assertNull(life { it.desk.isNotEmpty() }.desk.single().read.finished)
     }
+
+    /** A laptop that slept through the day's end shows the old day for up to a minute; its water key wrote on that day. */
+    @Test fun aKeyOnYesterdaysScreenWritesOnTheDayItIs() = page { life ->
+        life { it.today == today }; now = Instant.parse("2026-12-26T00:00:20Z")
+        vm.pour(250, today); vm.eat(0, 300, "toast", today) { }
+        val x = life { it.rows.drinks.size == 1 && it.rows.meals.size == 1 }
+        assertEquals(listOf(today.plusDays(1), today.plusDays(1)), listOf(x.rows.drinks.single().date, x.rows.meals.single().date))
+        vm.pour(250, today.minusDays(3)); life { l -> l.rows.drinks.any { it.date == today.minusDays(3) } }; Unit
+    }
 }

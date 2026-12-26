@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.loopdo.android.today.AddSheet
+import app.loopdo.android.today.refusedHere
 import app.loopdo.android.ui.Heading
 import app.loopdo.android.ui.Page
 import app.loopdo.android.ui.Say
@@ -119,6 +120,7 @@ fun TasksTab(today: TodayViewModel, tasks: TasksViewModel) {
             onDismiss = { adding = false },
             onAddTask = { title, due, time, listId, listName, repeat -> today.addTask(title, due, time, listId, listName, p.today, repeat, saved) },
             onAddJournal = { today.appendJournal(it, saved) }, onNewList = tasks::newList, startList = list?.id,
+            error = refusedHere(draft, say),
         )
     }
     menu?.let { id -> (p.late + p.dueToday + p.upcoming.filter { !it.series }.map { it.item } + p.noDate + p.done).firstOrNull { it.id == id } }

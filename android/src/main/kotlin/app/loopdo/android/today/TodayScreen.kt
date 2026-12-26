@@ -137,6 +137,7 @@ fun TodayContent(
             onDismiss = { adding = false },
             onAddTask = { title, due, time, listId, listName, repeat -> ui.addTask(title, due, time, listId, listName, m.date, repeat, saved) },
             onAddJournal = { ui.appendJournal(it, saved) }, onNewList = onNewList, life = life,
+            error = refusedHere(draft, snack?.let { Say(it.text, it.id, it.bad) {} }, other),
         )
     }
     m.habits.firstOrNull { it.id == held }?.let { h -> HabitSheet(h, ui, { links.onHabit(h.id) }) { held = null } }

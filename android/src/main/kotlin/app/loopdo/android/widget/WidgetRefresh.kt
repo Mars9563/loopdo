@@ -31,10 +31,10 @@ fun elapsedAlarms(trustedNow: Instant, elapsedNowMs: Long, dayEndAt: Instant): L
 
 
 /**
- * Schedules the widget's two boot-clock alarms, each with Android's smallest inexact window (10 min), so no
- * exact-alarm permission is needed. Plain set()/setAndAllowWhileIdle() got windows of up to 1 h
- * on the A55. The day-end alarm may wake the phone. The 15-minute one is RTC: it never wakes the
- * phone and fires when the screen is next on. A stale tap is refused and redraws anyway (Task 2).
+ * Schedules the widget's two boot-clock alarms. The day-end one is exact, like the reminders (once a day; with a window
+ * the widget showed the old day for up to 10 minutes, review of 2026-12), and may wake the phone. The 15-minute one has
+ * Android's smallest inexact window (10 min; plain set() got windows of up to 1 h on the A55) and never wakes the phone:
+ * it fires when the screen is next on. A stale tap is refused and redraws anyway (Task 2).
  */
 class WidgetRefresher(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -49,8 +49,11 @@ class WidgetRefresher(private val context: Context) {
         val elapsed = SystemClock.elapsedRealtime()
         alarms.setWindow(AlarmManager.ELAPSED_REALTIME, elapsed + REFRESH_EVERY.toMillis(), WINDOW_MS, pending(CODE_REFRESH))
         val dayEndAlarm = dayEndAt?.plusSeconds(1)?.takeIf { it > trustedNow }?.let { toElapsed(trustedNow, elapsed, it) }
-        if (dayEndAlarm != null) alarms.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, dayEndAlarm, WINDOW_MS, pending(CODE_DAY_END))
-        else alarms.cancel(pending(CODE_DAY_END))
+        when {
+            dayEndAlarm == null -> alarms.cancel(pending(CODE_DAY_END))
+            alarms.canScheduleExactAlarms() -> alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, dayEndAlarm, pending(CODE_DAY_END))
+            else -> alarms.setWindow(AlarmManager.ELAPSED_REALTIME_WAKEUP, dayEndAlarm, WINDOW_MS, pending(CODE_DAY_END))
+        }
     }
 
     private fun cancel() {

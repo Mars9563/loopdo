@@ -1,5 +1,6 @@
 package app.loopdo.android.today
 
+import app.loopdo.android.ui.Say
 import androidx.compose.runtime.key
 import app.loopdo.screens.life.AddMode
 import app.loopdo.screens.life.AddForm
@@ -51,6 +52,19 @@ import java.time.LocalTime
 
 /** Makes a list and answers with its id, or with what went wrong. */
 typealias NewList = (name: String, onMade: (String) -> Unit, onError: (String) -> Unit) -> Unit
+
+/**
+ * What was refused since the sheet opened, until its text changes, for [AddSheet]'s error. Said on the page it lay under
+ * the sheet, so a task of more than 300 characters seemed to do nothing (review of 2026-12).
+ */
+@Composable
+fun refusedHere(text: String, vararg said: Say?): String? {
+    val opened = remember { System.nanoTime() }
+    var words by remember(text) { mutableStateOf<String?>(null) }
+    val last = said.filterNotNull().filter { it.bad && it.id > opened }.maxByOrNull { it.id }
+    LaunchedEffect(last?.id) { if (last != null) words = last.text }
+    return words
+}
 
 private enum class When { TODAY, TOMORROW, PICKED, NONE }
 

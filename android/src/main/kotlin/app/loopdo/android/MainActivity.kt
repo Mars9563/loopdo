@@ -299,7 +299,7 @@ private fun SignedInApp(graph: AppGraph, link: Link?, activity: MainActivity) {
         if (activity.askBatteryOnce(otherAskShowing = asked)) todayVm.showMessage("so reminders and the laptop's handover work with the screen off.")
     }
     val exportNow = {
-        activity.pickExportFile(java.time.LocalDate.now()) { uri ->
+        activity.pickExportFile(todayVm.state.value?.date ?: java.time.LocalDate.now()) { uri ->
             settingsVm.exportTo(
                 open = { activity.contentResolver.openOutputStream(uri) },
                 discard = { runCatching { android.provider.DocumentsContract.deleteDocument(activity.contentResolver, uri) } },
