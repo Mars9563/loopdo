@@ -190,7 +190,7 @@ class AppGraph(context: android.content.Context) {
         // The app lock counts time in the background from the whole app (not one screen).
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = appLock.onBackground()
-            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) { appLock.onForeground(); scope.launch { redrawWidget() } }
+            override fun onStart(owner: androidx.lifecycle.LifecycleOwner) { appLock.onForeground(); app.loopdo.client.today.wakeTickers(); scope.launch { redrawWidget() } }
         })
     }
 
