@@ -37,6 +37,9 @@ import app.loopdo.look.Key
 import app.loopdo.look.Kind
 import app.loopdo.look.Label
 import app.loopdo.look.Look
+import app.loopdo.look.opens
+import app.loopdo.look.sunk
+import app.loopdo.client.journal.LogItem
 import app.loopdo.look.MoodKeys
 import app.loopdo.look.Note
 import app.loopdo.look.Odometer
@@ -50,7 +53,6 @@ import app.loopdo.screens.DayHead
 import app.loopdo.screens.DayLogView
 import app.loopdo.screens.JournalMonth
 import app.loopdo.screens.LogHands
-import app.loopdo.screens.OnThisDay
 import app.loopdo.screens.stamp
 import java.io.File
 import java.net.URI
@@ -75,19 +77,27 @@ fun JournalPane(m: JournalModel, ui: WriterUi, hands: LogHands, day: LocalDate?,
         Pocket(1.35f, scroll = null) {
             val days = if (day == null) m.feed else (m.feed + m.today).filter { it.date == day }.take(1)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 15.dp, bottom = 6.dp)) {
-                if (day == null) items(m.onThisDay, key = { "once-${it.date}" }) { OnThisDay(it, today, Modifier.padding(bottom = 22.dp)) }
                 if (days.isEmpty()) item { Note(if (day == null) "Nothing written yet. Your first line goes in at the right." else "Nothing written on this day.") }
                 items(days, key = { it.date.toString() }) { d -> Day(d, today, hands) }
             }
         }
         Pocket(1f) {
             JournalMonth(m, month, { month = it }) { onDay(it) }
+            m.onThisDay.forEachIndexed { i, d -> OnceBox(d, first = i == 0) { onDay(d.date) } }
             Label("Write", today.short())
             MoodKeys(m.today.mood, Modifier.padding(bottom = 16.dp)) { ui.setMood(today, it) }
             writer()
             Note("Enter saves. You can drop photos here, up to 4 a day.", Modifier.padding(top = 11.dp))
         }
     }
+}
+
+/** "On this day": the same date in an earlier year. A click opens it. */
+@Composable
+private fun OnceBox(d: DayView, first: Boolean, onOpen: () -> Unit) {
+    val words = d.blocks.flatMap { it.items }.filterIsInstance<LogItem.Line>().firstOrNull()?.line?.text ?: "Only photos"
+    Label(if (first) "On this day" else "And before", "${d.date.year}")
+    Txt(words, Modifier.fillMaxWidth().sunk(12.dp).opens("Open this day", onClick = onOpen).padding(horizontal = 15.dp, vertical = 13.dp), type.small, Look.ink, maxLines = 4)
 }
 
 @Composable

@@ -66,7 +66,7 @@ interface TasksPaneUi {
     fun delete(id: String)
 }
 
-/** The keyboard's part of the page: `r` renames the picked list, Backspace asks to delete it. */
+/** What is being asked about a list: its new name, or whether it can go. */
 class TasksKeys {
     var renaming by mutableStateOf<String?>(null)
     var deleting by mutableStateOf<String?>(null)

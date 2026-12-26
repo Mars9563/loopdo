@@ -65,12 +65,12 @@ import app.loopdo.look.type
 import app.loopdo.shared.life.Tracker
 import kotlinx.coroutines.delay
 
-/** The rail's places, with their keys. */
-enum class Place(val title: String, val key: Char, val icon: ImageVector, val hue: Hue = Hue.ICE, /** Room below it: a group ends. */ val last: Boolean = false, val tracker: Tracker? = null) {
-    TODAY("Today", 't', Icons.today), HABITS("Habits", 'h', Icons.habits, Hue.CYAN), GOALS("Goals", 'g', Icons.goals, Hue.YELLOW), TASKS("Tasks", 'l', Icons.tasks, Hue.GREEN), JOURNAL("Journal", 'j', Icons.journal, last = true),
-    WATER("Water", 'd', Icons.drop, Hue.BLUE, tracker = Tracker.WATER), SLEEP("Sleep", 'z', Icons.moon, Hue.VIOLET, tracker = Tracker.SLEEP), FOOD("Food", 'f', Icons.food, Hue.ORANGE, tracker = Tracker.FOOD),
-    LIBRARY("Library", 'b', Icons.library, Hue.PINK, tracker = Tracker.READING), MONEY("Money", 'm', Icons.money, Hue.TEAL, last = true, tracker = Tracker.MONEY),
-    STATS("Stats", 's', Icons.stats, Hue.MAGENTA), SETTINGS("Settings", ',', Icons.gear)
+/** The rail's places. */
+enum class Place(val title: String, val icon: ImageVector, val hue: Hue = Hue.ICE, /** Room below it: a group ends. */ val last: Boolean = false, val tracker: Tracker? = null) {
+    TODAY("Today", Icons.today), HABITS("Habits", Icons.habits, Hue.CYAN), GOALS("Goals", Icons.goals, Hue.YELLOW), TASKS("Tasks", Icons.tasks, Hue.GREEN), JOURNAL("Journal", Icons.journal, last = true),
+    WATER("Water", Icons.drop, Hue.BLUE, tracker = Tracker.WATER), SLEEP("Sleep", Icons.moon, Hue.VIOLET, tracker = Tracker.SLEEP), FOOD("Food", Icons.food, Hue.ORANGE, tracker = Tracker.FOOD),
+    LIBRARY("Library", Icons.library, Hue.PINK, tracker = Tracker.READING), MONEY("Money", Icons.money, Hue.TEAL, last = true, tracker = Tracker.MONEY),
+    STATS("Stats", Icons.stats, Hue.MAGENTA), SETTINGS("Settings", Icons.gear)
 }
 
 /** Whether everything has reached the server: "All saved", "just now". */
@@ -79,40 +79,14 @@ data class Saved(val text: String, val note: String? = null, val ok: Boolean = t
 /** Something that just happened, with a way back when there is one. */
 data class Said(val text: String, val id: Long, val bad: Boolean = false, val undo: (() -> Unit)? = null, val gone: () -> Unit)
 
-/** The window: the rail with its places on the left, the place itself on the right, two dark lines between the plates. */
+/** The window: the slim rail with its places on the left, the place itself on the right, two dark lines between the plates. */
 @Composable
 fun Shell(
-    place: Place, onPlace: (Place) -> Unit, saved: Saved, left: String? = null, /** The rail shows only these. */ places: List<Place> = Place.entries,
-    railExtra: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
+    place: Place, onPlace: (Place) -> Unit, saved: Saved, /** The rail shows only these. */ places: List<Place> = Place.entries, /** How a place stands, beside its key. */ says: (Place) -> String? = { null },
+    content: @Composable BoxScope.() -> Unit,
 ) = Row(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(2.dp)) {
-    Column(Modifier.width(232.dp).fillMaxHeight().plate().padding(start = 12.dp, end = 12.dp, top = 17.dp, bottom = 16.dp)) {
-        Txt("loopdo_", Modifier.padding(start = 9.dp, bottom = 11.dp), type.mark.copy(fontSize = type.mark.fontSize * .76f, lineHeight = type.mark.lineHeight * .8f))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(2.dp)) {
-            places.forEachIndexed { i, p -> RailKey(p, p == place, gap = p != places.last() && (p.last || p.tracker != null && places[i + 1].tracker == null)) { onPlace(p) } }
-            railExtra()
-        }
-        Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
-            Txt(saved.text, style = type.tiny.copy(fontWeight = FontWeight.SemiBold), color = if (saved.ok) Look.green else Look.amber)
-            saved.note?.let { Txt(it, style = type.tiny) }
-            left?.let { Txt(it, style = type.tiny) }
-        }
-    }
+    Rail(place, onPlace, places, saved, says)
     CompositionLocalProvider(LocalAccent provides place.hue) { Box(Modifier.weight(1f).fillMaxHeight(), content = content) }
-}
-
-@Composable
-private fun RailKey(p: Place, on: Boolean, gap: Boolean, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val color = if (on) Look.lit else Look.dim
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = if (gap) 16.dp else 8.dp).then(if (on) Modifier.litWell(p.hue.from) else Modifier.sinks(pressed(source)).cap(22.dp, pill = true)).focusRing(keyFocus(source), 22.dp, pill = true)
-            .combinedClickable(source, indication = null, role = Role.Tab, onClick = onClick).semantics { selected = on }.height(45.dp).padding(horizontal = 19.dp),
-        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-    ) {
-        Icon(p.icon, if (on) p.hue.from.pale(.3f) else color, size = 20.dp)
-        Txt(p.title, Modifier.weight(1f), type.label.copy(shadow = if (on) glow(1f, p.hue.from) else stamped()), color)
-        Txt(p.key.uppercase(), style = type.tiny, color = color.copy(alpha = .75f))
-    }
 }
 
 /** A place's header plate: its name, a quiet word, and its keys at the right. */

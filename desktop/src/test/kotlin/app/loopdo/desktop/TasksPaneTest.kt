@@ -25,7 +25,6 @@ import app.loopdo.screens.TaskEditor
 import app.loopdo.desktop.ui.TasksKeys
 import app.loopdo.desktop.ui.TasksPane
 import app.loopdo.desktop.ui.TasksPaneUi
-import app.loopdo.desktop.ui.placeForKey
 import app.loopdo.desktop.ui.Saved
 import app.loopdo.shared.task.RepeatRule
 import java.io.File
@@ -67,12 +66,11 @@ class TasksPaneTest {
         onAllNodesWithText("errands")[0].performClick(); waitForIdle() // the list column (the rows carry it as a tag)
         listOf("call bank", "renew passport", "buy milk").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("fix bike brake").assertCountEqualsZero()
-        keys.delete(view); waitForIdle()
+        keys.deleting = "E"; waitForIdle()
         onNodeWithText("Its 3 open tasks go to the inbox.").assertExists()
         assertEquals(emptyList(), rec.calls)
         onNodeWithText("Delete list").performClick()
         assertEquals(listOf("delete E"), rec.calls)
-        assertEquals(Place.TASKS, placeForKey('l'))
     }
 
     @OptIn(ExperimentalTestApi::class)

@@ -112,8 +112,6 @@ fun MainApp(g: DesktopGraph) {
     var taskView by remember { mutableStateOf<TaskView>(TaskView.All) }
     var menu by remember { mutableStateOf<String?>(null) }
     var journalDay by remember { mutableStateOf<LocalDate?>(null) }
-    /** Moves when `w` asks for the writer. */
-    var writeAsked by remember { mutableStateOf(0) }
     /** The open task has words that aren't saved; [pending] = where the user wanted to go meanwhile. */
     var dirty by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -122,7 +120,6 @@ fun MainApp(g: DesktopGraph) {
     val hands = rememberLogHands()
     val journalUi = remember { JournalBinding(journal, g.photoDir, g.popupDrafts, g.drafts) }
     val photos = remember { DeskPhotos { id, path -> journal.photo(id, path) } }
-    val writerFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
     val taskUi = remember { newTaskBinding(g, tasks, scope) }
     val paneUi = remember { ListsBinding(tasks) }
@@ -134,16 +131,6 @@ fun MainApp(g: DesktopGraph) {
     val places = Place.entries.filter { p -> p.tracker == null || lifeUi?.life?.prefs?.on(p.tracker) != false }
     fun goTo(p: Place) = leaving { if (p != place) { closeTask(); journalDay = null }; place = p }
     fun openTask(id: String) { if (id != taskEditor) leaving { dirty = false; taskEditor = id } }
-    fun write() = leaving { closeTask(); place = Place.JOURNAL; writeAsked++ }
-    fun onChar(c: Char) {
-        when (c) {
-            'n' -> if (place == Place.TASKS) openTask("") else { goTo(Place.TODAY); openTask("") }
-            'w' -> write()
-            'r' -> if (place == Place.TASKS) taskKeys.rename(taskView)
-            '\b' -> if (place == Place.TASKS) taskKeys.delete(taskView)
-            else -> placeForKey(c)?.takeIf { it in places }?.let { goTo(it) }
-        }
-    }
     val escOpen = (taskEditor != null && place == Place.TASKS) || (place == Place.STATS && review != null) || (place == Place.JOURNAL && journalDay != null)
     fun esc() = when {
         taskEditor != null -> leaving { closeTask() }
@@ -154,9 +141,8 @@ fun MainApp(g: DesktopGraph) {
     val sheets = sheetsOpen()
     LaunchedEffect(place, sheets, taskEditor) { if (!sheets && !Typing.active && taskEditor == null) runCatching { rootFocus.requestFocus() } }
     LaunchedEffect(place) { if (place != Place.STATS) stats.closeReview() }
-    LaunchedEffect(writeAsked) { if (writeAsked > 0) { delay(80); runCatching { writerFocus.requestFocus() } } }
     val lastWord by rememberUpdatedState { e: androidx.compose.ui.input.key.KeyEvent ->
-        if (sheets || g.pinLock.needed.value) false else if (escOpen && e.isEsc) { esc(); true } else letter(e, false, ::onChar)
+        (!sheets && !g.pinLock.needed.value && escOpen && e.isEsc).also { if (it) esc() }
     }
     DisposableEffect(Unit) { WindowKeys.handler = { lastWord(it) }; onDispose { WindowKeys.handler = null } }
 
@@ -186,14 +172,13 @@ fun MainApp(g: DesktopGraph) {
         jm?.let { j ->
             val v by journalUi.draftVersion.collectAsState()
             val on = remember(v, j.today.date) { writerDate(j.today.date, journalUi) }
-            Writer(on, j.today.date, j.now, journalUi, ::pickPhotoFile, writerFocus)
+            Writer(on, j.today.date, j.now, journalUi, ::pickPhotoFile)
         }
         Unit
     }
     CompositionLocalProvider(LocalPhotos provides photos) {
-        Box(Modifier.fillMaxSize().sheetEsc(escOpen) { esc() }.rootKeys(rootFocus, blocked = false) { onChar(it) }) {
-            Shell(place, { goTo(it) }, saved(g), left = model?.takeIf { place != Place.TODAY }?.let { it.endsIn.countdown() + " left today" }, places = places,
-                railExtra = { if (place == Place.JOURNAL) jm?.let { j -> j.onThisDay.firstOrNull()?.let { d -> OnceBox(d) { journalDay = d.date } } } }) {
+        Box(Modifier.fillMaxSize().sheetEsc(escOpen) { esc() }.root(rootFocus)) {
+            Shell(place, { goTo(it) }, saved(g), places, says = { railSays(it, model, page, jm, lifeUi) }) {
                 when (place) {
                     Place.TODAY -> model?.let { m ->
                         TodayPane(
@@ -328,16 +313,6 @@ fun saved(g: DesktopGraph): Saved {
         ago < 1 -> Saved("All saved", "just now")
         ago < 60 -> Saved("All saved", "$ago min ago")
         else -> Saved("All saved", "${ago / 60}h ago")
-    }
-}
-
-/** The rail's "On this day": the same date in an earlier year. A click opens it. */
-@Composable
-private fun OnceBox(d: DayView, onOpen: () -> Unit) {
-    val first = d.blocks.flatMap { it.items }.filterIsInstance<LogItem.Line>().firstOrNull()?.line?.text ?: return
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp).sunk(12.dp).combinedClickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Open this day", onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Txt("On this day, ${d.date.year}", Modifier.padding(bottom = 3.dp), type.tiny)
-        Txt(first, style = type.meta, color = app.loopdo.look.Look.ink, maxLines = 5)
     }
 }
 

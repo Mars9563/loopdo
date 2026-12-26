@@ -82,7 +82,7 @@ fun main(args: Array<String>) {
                     position = androidx.compose.ui.window.WindowPosition.Aligned(androidx.compose.ui.Alignment.TopCenter),
                 )
                 Window(onCloseRequest = { quick.value = false }, state = qs, title = "loopdo_ quick add", undecorated = true, transparent = true, onPreviewKeyEvent = zoom::handle,
-                    alwaysOnTop = true, resizable = false, icon = androidx.compose.ui.res.painterResource("tray.png")) {
+                    alwaysOnTop = true, resizable = false, icon = androidx.compose.ui.res.painterResource("logo.png")) {
                     LaunchedEffect(Unit) { window.toFront(); window.requestFocus() }
                     val vm = remember { graph.popupViewModel() }
                     LaunchedEffect(z) { qs.size = androidx.compose.ui.unit.DpSize(640.dp * z, 172.dp * z) }
@@ -134,7 +134,7 @@ fun main(args: Array<String>) {
         // Closing the window keeps loopdo_ in the tray (pings and quick add need it running); [quit] really quits.
         Window(
             onCloseRequest = { shown.value = false }, visible = shown.value, title = "loopdo_",
-            icon = androidx.compose.ui.res.painterResource("tray.png"),
+            icon = androidx.compose.ui.res.painterResource("logo.png"),
             state = main,
             onPreviewKeyEvent = zoom::handle, onKeyEvent = app.loopdo.desktop.ui.WindowKeys::handle,
         ) {

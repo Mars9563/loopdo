@@ -35,7 +35,7 @@ import kotlin.test.Test
 
 /** Today, Habits, Stats and Settings with what you track in them, to be laid next to the locked pictures. */
 class LifePlacesLaptopRenderTest {
-    private fun shell(name: String, place: Place, w: Int = 1520, h: Int = 860, body: @Composable () -> Unit) = LifeRender.check("place-$name", w, h) { Shell(place, {}, Saved("All saved", "just now"), "7h 20m left today") { body() } }
+    private fun shell(name: String, place: Place, w: Int = 1520, h: Int = 860, body: @Composable () -> Unit) = LifeRender.check("place-$name", w, h) { Shell(place, {}, Saved("All saved", "just now")) { body() } }
     private val model: TodayModel get() = LifeRender.scope().ui.goals.model
     @Test fun `today with its tiles`() = listOf(Triple("today", 1520, 860), Triple("today-small", 1000, 640)).forEach { (n, w, h) ->
         shell(n, Place.TODAY, w, h) { TodayPane(model, demoLine(), DemoUi, TodayLinks(), elsewhere = 7, hands = rememberLogHands(), life = LifeRender.scope()) { Writer(model.date, model.date, LocalTime.of(20, 40), JournalPaneRenderTest.FakeUi, { null }) } }

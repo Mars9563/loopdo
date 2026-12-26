@@ -44,7 +44,7 @@ class JournalPaneRenderTest {
         val today = day(18, 4, "09:19" to "slow start, good coffee.", "13:02" to "finished the phone tests. nothing lost, not even after a reinstall.")
         val feed = listOf(today, day(17, 3, "21:40" to "long day at college. tired, but the notifications work.", "23:05" to "tomorrow: stats."), day(16, 5, "07:30" to "gym before class, first time in weeks."))
         val moods = (4..18).associate { LocalDate.of(2026, 11, it) to listOf(2, 3, 2, 4, 3, 2, 5, 4, 3, 5, 3, 4, 5, 3, 4)[it - 4] }
-        val m = JournalModel(today, feed, emptyList(), 12, LocalTime.of(20, 16), moods)
+        val m = JournalModel(today, feed, listOf(day(18, 4, "20:10" to "first snow of the year.").copy(date = LocalDate.of(2025, 11, 18))), 12, LocalTime.of(20, 16), moods)
         val out = File("build/renders/journal.png")
         selfCheck(out) { Shell(Place.JOURNAL, {}, Saved("All saved", "1 min ago")) { JournalPane(m, FakeUi, rememberLogHands(), null, {}) { Writer(today.date, today.date, m.now, FakeUi, { null }) } } }
         assertTrue(out.length() > 10_000)
