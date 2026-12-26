@@ -141,7 +141,7 @@ private fun LifeScope.WaterTile(modifier: Modifier, wide: Boolean) {
             Column {
                 val n = said.substringBefore(' ') // "0.25" is four signs where "2" is one: smaller letters rather than a rounded number
                 Txt(n, style = type.date.copy(fontSize = if (n.length > 3) 21.sp else 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.06).em, color = Color(0xFFCFE0FF)), maxLines = 1)
-                Txt("of ${life.water(target)}", style = type.tiny, maxLines = 1)
+                Txt("of ${life.water(target)}", style = type.tiny, maxLines = 2)
             }
         }
     }

@@ -192,7 +192,7 @@ fun buildToday(
         journalToday = today in journalDays,
         habits = items,
         off = habits.zip(shared).filter { (row, h) ->
-            row.deletedAt == null && (row.archivedOn == null || today < row.archivedOn) && !isDue(h.schedules, today) &&
+            row.deletedAt == null && row.archivedOn == null && !isDue(h.schedules, today) &&
                 (isSwitchedOff(h.schedules, today) || scheduleOn(h.schedules, today)?.recurrence == Recurrence.PAUSED)
         }.sortedWith(compareBy({ it.first.sortOrder }, { it.first.title })).map { (row, h) ->
             OffHabit(row.id, row.title, colors[row.id] ?: HABIT_COLORS[0], computeStreak(habitOutcomes(h, sharedLogs[row.id].orEmpty(), today)).current, on = !isSwitchedOff(h.schedules, today), until = app.loopdo.client.habits.pauseOf(h.schedules, today)?.until)

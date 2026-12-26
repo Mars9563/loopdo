@@ -143,7 +143,7 @@ private fun JsonObjectBuilder.trackers(life: Life) = putJsonArray("trackers") {
     val today = life.today
     on(Tracker.WATER) {
         val ml = life.drunk[today] ?: 0; val target = life.target(Tracker.WATER); val said = life.water(ml, liters = true).substringBefore(' ')
-        put("value", if ('.' in said && !life.prefs.ounces) "%.1f".format(Locale.ENGLISH, ml / 1000.0) else said); put("sub", "of ${life.water(target)}")
+        put("value", said); put("sub", "of ${life.water(target)}")
         put("share", part((ml.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1.06f))); put("add", "+${life.water(life.prefs.cups.first().ml.toLong())}")
     }
     on(Tracker.SLEEP) {

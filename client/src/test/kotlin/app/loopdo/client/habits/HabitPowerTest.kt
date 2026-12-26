@@ -59,6 +59,11 @@ class HabitPowerTest {
         assertEquals(1L, db.get("SELECT count(*) FROM habit_schedules") { it.getLong(0)!! }); assertFalse(model().habits.single().off)
     }
 
+    @Test fun anArchivedHabitHasNoPowerKeyLeft() = runBlocking {
+        val h = act.createHabit(draft()); act.switchOff(h); later(2); assertEquals(1, model().off.size)
+        act.archiveHabit(h); assertTrue(model().off.isEmpty()); assertEquals(1, list().archived.size)
+    }
+
     @Test fun theEndCanBeSetMovedAndTakenAway() = runBlocking {
         val h = act.createHabit(draft()); act.switchOff(h, day("2027-01-01")); later(2)
         assertEquals("off until Fri 1 Jan", list().paused.single().note)

@@ -148,7 +148,7 @@ fun LifeScope.MealForm(start: Int, day: LocalDate, meal: Meal? = null, onClose: 
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp), Arrangement.spacedBy(8.dp)) {
         listOf(50, 100, 250, 500).forEach { n -> Key("+$n", Modifier.weight(1f)) { typed = "${(typed.toIntOrNull() ?: 0) + n}" } }
     }
-    Well(what, { what = it }, "What was it? (optional)", onDone = ::go)
+    Well(what, { what = it.take(200) }, "What was it? (optional)", onDone = ::go)
     if (meal == null) WhenLine(LocalDate.parse(on), first = true) { on = it.toString() }
     Foot {
         Actions {
