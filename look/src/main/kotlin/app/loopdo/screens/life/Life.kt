@@ -1,5 +1,7 @@
 package app.loopdo.screens.life
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -184,13 +186,16 @@ internal fun LifeScope.WhenLine(day: LocalDate, first: Boolean = false, onDay: (
 /** A number with a key on each side, and what it counts. */
 @Composable
 internal fun TargetStepper(value: Long, unit: String, step: Long, range: LongRange, onChange: (Long) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-    // Several quick taps count from what was tapped last, not from what has been saved.
-    var now by remember(value) { mutableLongStateOf(value) }
-    fun go(by: Long) { val n = (now + by).coerceIn(range); if (n != now) { now = n; onChange(n) } }
-    RoundKey(Icons.minus, "Less", enabled = now > range.first) { go(-step) }
+    // Several quick taps count from what was tapped last, not from what has been saved; only the number it stops at is written.
+    var now by remember(value) { mutableLongStateOf(value) }; val save by rememberUpdatedState(onChange); val stored by rememberUpdatedState(value)
+    LaunchedEffect(now) { if (now != stored) { delay(350); save(now) } }
+    val leave by rememberUpdatedState { if (now != stored) save(now) }
+    DisposableEffect(Unit) { onDispose { leave() } }
+    fun go(by: Long) { now = (now + by).coerceIn(range) }
+    RoundKey(Icons.minus, "Less", enabled = now > range.first, goesOn = true) { go(-step) }
     Odometer("$now")
     if (unit.isNotEmpty()) Txt(unit, style = type.meta)
-    RoundKey(Icons.plus, "More", enabled = now < range.last) { go(step) }
+    RoundKey(Icons.plus, "More", enabled = now < range.last, goesOn = true) { go(step) }
 }
 
 @Composable

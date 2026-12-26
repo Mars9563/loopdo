@@ -47,11 +47,13 @@ val HabitItem.isDone: Boolean get() = count >= target
 
 /** The pad's quiet line: how far, this week's focus, the reminder, or how long it has held. */
 fun habitMeta(h: HabitItem): String = when {
-    h.kind == HabitKind.COUNT -> h.unit ?: h.reminderTime?.takeIf { !h.isDone }?.toString() ?: if (h.streak > 0) days(h.streak) else "Starts today"
+    h.kind == HabitKind.COUNT -> h.unit ?: h.reminderTime?.takeIf { !h.isDone }?.toString() ?: held(h)
     h.focus != null -> h.focus!!.let { "${it.done} of ${it.goal} this week" }
-    h.isDone || h.reminderTime == null -> if (h.streak > 0) days(h.streak) else "Starts today"
+    h.isDone || h.reminderTime == null -> held(h)
     else -> h.reminderTime.toString()
 }
+
+private fun held(h: HabitItem) = if (h.streak > 0) days(h.streak) else if (h.firstDay) "Starts today" else "No streak yet"
 
 /** A tap adds a step or ticks; a finished yes/no habit is unticked by the next tap, a count just goes on. */
 fun tapHabit(h: HabitItem, ui: TodayUi) = if (h.kind == HabitKind.COUNT || !h.isDone) ui.tick(h) else ui.untick(h)

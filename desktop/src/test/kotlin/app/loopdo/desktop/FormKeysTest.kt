@@ -1,5 +1,10 @@
 package app.loopdo.desktop
 
+import kotlin.test.assertTrue
+import app.loopdo.shared.life.Tracker
+import app.loopdo.screens.life.MoneySheet
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -81,5 +86,26 @@ class FormKeysTest {
         show { SpendForm(LocalDate.of(2026, 12, 25)) {} }
         onNodeWithText("New").performClick(); mainClock.advanceTimeBy(300); waitForIdle()
         field("Name of the new category").assertIsFocused()
+    }
+
+    /** Review of 2026-12: 17 taps for a month's limit. Holding the key keeps going, and only the last number is written. */
+    @Test fun `holding More keeps counting and saves once`() = runComposeUiTest {
+        val set = mutableListOf<Long>()
+        val counting = object : LifeHands by LifeSample.hands { override fun target(t: Tracker, value: Long) { set += value } }
+        setContent { LoopDoTheme { LifeScope(LifeSample.ui(LifeSample.life), counting, LifeState(null, null)).MoneySheet {} } }
+        val from = LifeSample.ui(LifeSample.life).life.target(Tracker.MONEY)
+        waitForIdle(); mainClock.autoAdvance = false // while it is held the screen is never idle
+        onNodeWithContentDescription("More").performMouseInput { moveTo(center); press() }
+        mainClock.advanceTimeBy(2_000)
+        onNodeWithContentDescription("More").performMouseInput { release() }
+        mainClock.advanceTimeBy(1_000); mainClock.autoAdvance = true; waitForIdle()
+        assertEquals(1, set.size, "$set"); assertTrue(set.single() >= from + 10 * 50_000, "$from to $set")
+        onNodeWithContentDescription("Less").performClick(); mainClock.advanceTimeBy(1_000); waitForIdle()
+        assertEquals(2, set.size)
+    }
+
+    @Test fun `a habit without a streak starts today only on its first day`() {
+        val h = app.loopdo.client.today.HabitItem("h", "gym", app.loopdo.shared.habit.HabitKind.YES_NO, 0, 1, 0, null)
+        assertEquals("No streak yet", app.loopdo.screens.habitMeta(h)); assertEquals("Starts today", app.loopdo.screens.habitMeta(h.copy(firstDay = true)))
     }
 }

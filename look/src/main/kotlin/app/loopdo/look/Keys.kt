@@ -1,5 +1,10 @@
 package app.loopdo.look
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.layout
@@ -111,12 +116,14 @@ private val KEY_ROUND = 22.dp
 
 /** A round key with only an icon; [label] is what it says to a screen reader. [flat] = no cap. */
 @Composable
-fun RoundKey(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, flat: Boolean = false, color: Color = if (flat) Look.dim else Look.ink, onClick: () -> Unit) {
+fun RoundKey(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, flat: Boolean = false, color: Color = if (flat) Look.dim else Look.ink, /** Held down, it goes on. */ goesOn: Boolean = false, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val press = pressed(source)
+    var held by remember { mutableStateOf(false) }; val go by rememberNewest(onClick); val down by source.collectIsPressedAsState()
+    if (goesOn) LaunchedEffect(held, down) { if (held && down) while (true) { go(); delay(70) } else if (!down) held = false }
     Box(
         modifier.size(44.dp).sinks(press).then(if (flat) Modifier else Modifier.roundMetal()).focusRing(keyFocus(source), 22.dp)
-            .combinedClickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .combinedClickable(source, indication = null, enabled = enabled, role = Role.Button, onLongClick = if (goesOn) ({ held = true }) else null, onClick = onClick)
             .semantics { contentDescription = label }.then(if (enabled) Modifier else Modifier.alpha(.4f)),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, color, size = if (flat) 20.dp else 18.dp) }

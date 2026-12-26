@@ -214,4 +214,13 @@ class AuthRepositoryTest {
         b.google = "ok"
         assertTrue(repo(b, this).signInWithGoogleBrowser().isSuccess)
     }
+
+    /** Review of 2026-12: an empty "Create account" answered "something went wrong (anonymous_provider_disabled)". */
+    @Test
+    fun emptyFieldsAreNamedBeforeTheServerIsAsked() = runTest(UnconfinedTestDispatcher()) {
+        val auth = repo(FakeBackend().apply { offline = true }, this)
+        for (r in listOf(auth.signUp(" ", "a-long-password"), auth.signIn("", ""), auth.sendReset(" "))) assertEquals("type your email first.", r.exceptionOrNull()?.message)
+        assertEquals("type a password first.", auth.signUp("x@example.com", "").exceptionOrNull()?.message)
+        assertEquals("type your password first.", auth.signIn("x@example.com", "").exceptionOrNull()?.message)
+    }
 }

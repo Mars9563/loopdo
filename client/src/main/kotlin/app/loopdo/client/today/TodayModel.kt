@@ -64,6 +64,8 @@ data class HabitItem(
     val color: String = "cyan",
     /** Its power key is dark: it rests from tomorrow, but today still counts. */
     val off: Boolean = false,
+    /** Today is the first day it was ever due from. */
+    val firstDay: Boolean = false,
 )
 
 /**
@@ -157,7 +159,7 @@ fun buildToday(
             val input = app.loopdo.shared.stats.WeekInput(listOf(app.loopdo.shared.stats.StatHabit(h, row.title, row.sortOrder)), sharedLogs, emptyList(), emptySet())
             (app.loopdo.shared.stats.focusResult(f, input, today) as app.loopdo.shared.stats.FocusResult.Habit).let { FocusMark(it.done, it.goal) }
         }
-        HabitItem(row.id, row.title, row.kind, count, targetOn(h, today), streak, row.reminderTime, row.step, row.unit, mark, colors[row.id] ?: HABIT_COLORS[0], isSwitchedOff(h.schedules, today))
+        HabitItem(row.id, row.title, row.kind, count, targetOn(h, today), streak, row.reminderTime, row.step, row.unit, mark, colors[row.id] ?: HABIT_COLORS[0], isSwitchedOff(h.schedules, today), h.schedules.all { it.validFrom >= today })
     }
 
     val item = taskItems(lists, focus, today)

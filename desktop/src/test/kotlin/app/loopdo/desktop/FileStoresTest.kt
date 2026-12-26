@@ -1,5 +1,6 @@
 package app.loopdo.desktop
 
+import java.nio.file.attribute.PosixFilePermissions
 import app.loopdo.client.time.SignedAnchor
 import app.loopdo.client.files.FileAnchorStore
 import app.loopdo.client.files.FileKeyValue
@@ -40,5 +41,14 @@ class FileStoresTest {
         assertEquals(a, FileAnchorStore(f).current())
         f.writeText("nope")
         assertNull(FileAnchorStore(f).current())
+    }
+
+    /** Review of 2026-12: lock.json holds the PIN's hash, and four digits are guessed quickly by whoever can read it. */
+    @Test
+    fun `no other user of the laptop can read a stored file`() {
+        val f = File(dir, "lock.json").apply { writeText("{}") }
+        Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("rw-r--r--"))
+        FileKeyValue(f).putString("pin", "hash")
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(f.toPath())))
     }
 }

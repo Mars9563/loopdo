@@ -35,11 +35,11 @@ class AuthRepository(
         .scan(backend.status.value.toState()) { prev, next -> if (next is AuthState.Loading && prev is AuthState.SignedIn) prev else next }
         .stateIn(scope, SharingStarted.Eagerly, backend.status.value.toState())
 
-    suspend fun signIn(email: String, password: String) = attempt { backend.signInWithPassword(email.trim(), password) }
-    suspend fun signUp(email: String, password: String) = attempt { backend.signUp(email.trim(), password) }
+    suspend fun signIn(email: String, password: String) = missing(email, password, "your") ?: attempt { backend.signInWithPassword(email.trim(), password) }
+    suspend fun signUp(email: String, password: String) = missing(email, password, "a") ?: attempt { backend.signUp(email.trim(), password) }
     suspend fun verifyCode(email: String, code: String) = attempt { backend.verifySignupCode(email.trim(), code.trim()) }
     suspend fun resendCode(email: String) = attempt { backend.resendSignupCode(email.trim()) }
-    suspend fun sendReset(email: String) = attempt { backend.sendPasswordReset(email.trim()) }
+    suspend fun sendReset(email: String) = missing(email) ?: attempt { backend.sendPasswordReset(email.trim()) }
     suspend fun resetWithCode(email: String, code: String, newPassword: String) =
         attempt { backend.resetPasswordWithCode(email.trim(), code.trim(), newPassword) }
     suspend fun signInWithGoogle(idToken: String, rawNonce: String) = attempt { backend.signInWithGoogleIdToken(idToken, rawNonce) }
@@ -78,6 +78,13 @@ class AuthRepository(
     } catch (e: IOException) {
         Result.failure(AuthProblem("no connection. signing out needs the network."))
     }
+
+    /** What isn't typed yet. Sent empty, the server takes it for a guest and answers in its own words. */
+    private fun missing(email: String, password: String? = null, whose: String = ""): Result<Unit>? = when {
+        email.isBlank() -> "type your email first."
+        password?.isEmpty() == true -> "type $whose password first."
+        else -> null
+    }?.let { Result.failure(AuthProblem(it)) }
 
     private suspend fun attempt(block: suspend () -> Unit): Result<Unit> = try {
         block(); Result.success(Unit)

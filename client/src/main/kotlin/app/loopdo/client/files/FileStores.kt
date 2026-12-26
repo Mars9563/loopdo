@@ -1,5 +1,6 @@
 package app.loopdo.client.files
 
+import java.nio.file.attribute.PosixFilePermissions
 import app.loopdo.client.store.KeyValueStore
 import app.loopdo.client.time.AnchorStore
 import app.loopdo.client.time.SignedAnchor
@@ -16,6 +17,20 @@ import java.nio.file.StandardCopyOption
 import java.time.Instant
 
 /**
+ * Replaces [file] in one rename, so a power cut leaves the old or the new version. Never readable by other users, not
+ * even for a moment: it is created rw------- before anything is written (it was chmod-ed after the write; ultrareview).
+ */
+internal fun writeOwnerOnly(file: File, text: String) {
+    file.parentFile?.mkdirs()
+    val tmp = File(file.path + ".tmp")
+    tmp.delete()
+    runCatching { Files.createFile(tmp.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))) }
+        .onFailure { tmp.createNewFile() } // a filesystem without POSIX permissions
+    tmp.writeText(text)
+    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+}
+
+/**
  * A small JSON map in one file (the laptop's SharedPreferences). Writes go to `<file>.tmp` and are renamed over the
  * file, so a power cut leaves the old or the new version, never half of one; an unreadable file reads as empty.
  */
@@ -28,10 +43,7 @@ class FileKeyValue(private val file: File) : KeyValueStore {
     }.getOrDefault(emptyMap())
 
     private fun write(next: Map<String, JsonPrimitive>) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(JsonObject(next).toString())
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeOwnerOnly(file, JsonObject(next).toString())
         map = next
     }
 
