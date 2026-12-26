@@ -25,8 +25,9 @@ class LifeTest {
         assertEquals("3.2 L" to "in December so far", g.head to g.sub)
         assertEquals(22, g.values.size); assertNull(g.values[20])
         assertEquals("Not logged" to "21 Dec, no harm done", g.tips[20])
-        assertEquals(listOf("1.6 L" to "a day, when logged", "1" to "days on target", "2 of 22" to "days logged"), g.facts)
+        assertEquals(listOf("2.6 L" to "a day, when logged", "1" to "days on target", "2 of 22" to "days logged"), g.facts)
         assertNull(g.note) // nothing in November
+        assertEquals("250 ml", life(LifeRows(drinks = listOf(drink(today, 250)))).waterMonth(dec).facts[0].first) // today alone still says something
         assertEquals("8 more glasses", l.toGo(today))
         assertNull(l.toGo(today.minusDays(2)))
         assertEquals(listOf("Glass" to "250 ml", "Mug" to "350 ml"), l.drinks(today).map { it.name to it.amount })

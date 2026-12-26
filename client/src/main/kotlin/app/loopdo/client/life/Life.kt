@@ -96,12 +96,14 @@ class Life(val rows: LifeRows, val today: LocalDate, val zone: ZoneId, val time:
         val n = Math.ceilDiv(left, cup.ml.toLong())
         return "$n more ${cup.name.lowercase()}" + if (n == 1L) "" else if (Regex("(s|x|z|ch|sh)$").containsMatchIn(cup.name.lowercase())) "es" else "s"
     }
+    /** Today isn't over, so it doesn't pull a daily average down (owner, 2026-12-26); it counts only while it is all there is. */
+    private fun usualDay(days: List<LocalDate>, v: List<Long?>): Long? = averageLogged(days.indices.filter { days[it] != today }.mapNotNull { v[it] }) ?: averageLogged(v.filterNotNull())
     fun waterMonth(m: YearMonth): MonthGraph {
         val t = target(Tracker.WATER, minOf(today, m.atEndOfMonth())); val d = days(m); val v = d.map { drunk[it] }; val seen = v.filterNotNull()
         return MonthGraph(
             water(seen.sum(), liters = true), far(m), v.map { it?.toFloat() }, d.mapIndexed { i, x -> v[i].let { if (it == null) "Not logged" to "${x.day()}, no harm done" else water(it) to x.day() } },
             roof(seen.maxOrNull()?.toDouble() ?: 0.0, t, 1.28), m.lengthOfMonth(), whole(m.minusMonths(1)) { drunk[it]?.toFloat() }, t.toFloat(), "Target ${water(t)}",
-            listOf((averageLogged(seen)?.let { water((it / 10.0).roundToLong() * 10) } ?: "--") to "a day, when logged",
+            listOf((usualDay(d, v)?.let { water((it / 10.0).roundToLong() * 10) } ?: "--") to "a day, when logged",
                 "${d.indices.count { dayIsDone(Tracker.WATER, v[it]?.let(::TrackerDay), target(Tracker.WATER, d[it])) }}" to "days on target", "${seen.size} of ${d.size}" to "days logged"),
             grayNote(m) { it in drunk },
         )
@@ -160,8 +162,7 @@ class Life(val rows: LifeRows, val today: LocalDate, val zone: ZoneId, val time:
     fun foodMonth(m: YearMonth): PartsGraph {
         val t = target(Tracker.FOOD, minOf(today, m.atEndOfMonth())); val d = days(m)
         val v = d.map { x -> if (eaten[x] == null) null else parts(x).map { (it ?: 0).toFloat() } }; val sums = v.map { it?.sum() }
-        // Today isn't over, so it doesn't pull the average down.
-        val mean = averageLogged(d.indices.filter { d[it] != today }.mapNotNull { sums[it]?.toLong() }) ?: averageLogged(sums.mapNotNull { it?.toLong() })
+        val mean = usualDay(d, sums.map { it?.toLong() })
         return PartsGraph(
             mean?.let { "${num(it)} kcal" } ?: "No food yet", if (mean == null) "" else "a day on average", v, d.mapIndexed { i, x -> (sums[i]?.let { "${num(it.toLong())} kcal" } ?: "Not logged") to x.day() },
             roof(sums.filterNotNull().maxOrNull()?.toDouble() ?: 0.0, t, 1.32), m.lengthOfMonth(), t.toFloat(), "Target ${num(t)}",
