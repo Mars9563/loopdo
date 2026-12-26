@@ -120,10 +120,10 @@ fun Sheet(name: String, onClose: () -> Unit, spot: Spot = if (LocalDesk.current)
                 .plate(22.dp).pointerInput(Unit) { detectTapGestures { } }
                 .semantics { paneTitle = name },
         ) {
-            val foot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+            val foot = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }; val at = rememberScrollState()
             CompositionLocalProvider(LocalFoot provides foot) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(18.dp, 19.dp, 18.dp, if (foot.value == null) 18.dp else 4.dp), content = content)
-                foot.value?.let { Box(Modifier.padding(18.dp, 0.dp, 18.dp, 18.dp)) { it() } }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(at).padding(18.dp, 19.dp, 18.dp, if (foot.value == null) 18.dp else 4.dp), content = content)
+                foot.value?.let { Column(Modifier.groove(at.canScrollForward).padding(18.dp, 0.dp, 18.dp, 18.dp)) { it() } /* the edge: there is more above it */ }
             }
         }
     }
