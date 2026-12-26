@@ -114,7 +114,7 @@ class Applier(
                 "journal_lines" -> lineRules(i, op.op, id, data, op.old)
                 "weekly_focus" -> focusRules(i, op.op, id, data)
                 "device_presence" -> presenceRules(i, op.op, id, data)
-                "water_logs", "sleep_logs", "food_logs", "reading_logs", "spends" -> { notLater(i, data, "loopdo_date"); Prepared(data) }
+                "water_logs", "sleep_logs", "food_logs", "reading_logs", "spends", "friend_payments" -> { notLater(i, data, "loopdo_date"); Prepared(data) }
                 "book_reads" -> { notLater(i, data, "started_on"); notLater(i, data, "finished_on"); Prepared(data) }
                 "goals" -> { goalRules(i, id, data); Prepared(data) }
                 "weigh_ins" -> { weighRules(i, id, data); Prepared(data) }

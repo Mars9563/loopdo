@@ -8,7 +8,7 @@ begin
   foreach tbl in array array['profiles','day_settings_versions','app_config','habits','habit_schedules',
                              'habit_logs','lists','tasks','subtasks','journal_entries','journal_photos','journal_lines','applied_ops','weekly_focus',
                              'tracker_targets','water_logs','sleep_logs','food_logs','books','book_reads','reading_logs','money_categories',
-                             'spends','goals','goal_links','weigh_ins','invites','account_activity','backup_runs'] loop
+                             'spends','friends','spend_shares','friend_payments','goals','goal_links','weigh_ins','invites','account_activity','backup_runs'] loop
     foreach r in array array['anon','authenticated'] loop
       if has_table_privilege(r, 'public.' || tbl, 'select,insert,update,delete') then
         raise exception 'FAIL grants: % has privileges on %', r, tbl;
@@ -28,8 +28,8 @@ begin
   if pg_has_role('loopdo_api', 'loopdo_user', 'usage') then
     raise exception 'FAIL grants: loopdo_api must not inherit loopdo_user rights (NOINHERIT)';
   end if;
-  if (select count(*) from pg_publication_tables where pubname = 'powersync') <> 25 then
-    raise exception 'FAIL grants: powersync publication should list 25 tables';
+  if (select count(*) from pg_publication_tables where pubname = 'powersync') <> 28 then
+    raise exception 'FAIL grants: powersync publication should list 28 tables';
   end if;
   -- M9: only the API itself may claim or wipe accounts; a signed-in user may only ask/keep for their own.
   if has_function_privilege('loopdo_user', 'public.claim_due_accounts()', 'execute')

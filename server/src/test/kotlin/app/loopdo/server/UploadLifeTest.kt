@@ -72,6 +72,27 @@ class UploadLifeTest {
         assertEquals("0", TestDb.scalar("select (select count(*) from public.goals where user_id = '$u') + (select count(*) from public.spends where user_id = '$u') + (select count(*) from public.reading_logs where user_id = '$u')"))
     }
 
+    /** 0015: a friend paid the bill, so the bill points at the friend; both go in one account wipe, in whatever order. */
+    @Test
+    fun aSharedBillAndWhatWasHandedOver() = app {
+        val cat = id(); val aman = id(); val riya = id(); val bill = id(); val share = id(); val day = """"loopdo_date":"2026-12-25","logged_at":"2026-12-25T06:00:00Z""""
+        ok(
+            op("PUT", "money_categories", cat, """"name":"Food","sort_order":0"""),
+            op("PUT", "friends", aman, """"name":"Aman","sort_order":0"""), op("PUT", "friends", riya, """"name":"Riya","sort_order":1"""),
+            op("PUT", "spends", bill, """$day,"category_id":"$cat","what":"Dinner","amount":30000,"bill":90000,"paid_by":"$aman""""),
+            op("PUT", "spend_shares", share, """"spend_id":"$bill","friend_id":"$aman","amount":30000"""),
+            op("PUT", "spend_shares", id(), """"spend_id":"$bill","friend_id":"$riya","amount":30000"""),
+            op("PUT", "friend_payments", id(), """"friend_id":"$aman",$day,"amount":-30000,"what":null"""),
+        )
+        ok(op("PATCH", "spends", bill, """"bill":null,"paid_by":null,"amount":90000"""), op("PATCH", "spend_shares", share, """"deleted_at":"2026-12-25T06:10:00Z""""))
+        ok(op("PATCH", "spends", bill, """"bill":90000,"paid_by":"$aman","amount":30000"""))
+        refused("BAD_OP", op("PUT", "friend_payments", id(), """"friend_id":"$aman",$day,"amount":0"""))
+        refused("FUTURE", op("PUT", "friend_payments", id(), """"friend_id":"$aman","loopdo_date":"2026-12-27","logged_at":"2026-12-25T06:00:00Z","amount":100"""))
+        refused("BAD_OP", """{"op":"DELETE","table":"friends","id":"$aman"}""")
+        TestDb.admin("delete from auth.users where id = '$u'")
+        assertEquals("0", TestDb.scalar("select (select count(*) from public.friends where user_id = '$u') + (select count(*) from public.spends where user_id = '$u') + (select count(*) from public.spend_shares where user_id = '$u') + (select count(*) from public.friend_payments where user_id = '$u')"))
+    }
+
     @Test
     fun anyEarlierDayButNoLaterOne() = app {
         ok(water("2025-03-01")); ok(water("2026-12-26")) // a clock just past the boundary

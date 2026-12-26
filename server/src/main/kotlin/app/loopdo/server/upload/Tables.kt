@@ -63,7 +63,11 @@ val TABLES: Map<String, TableSpec> = listOf(
     life("book_reads", "book_id" to Col.UUID, "started_on" to Col.DATE, "finished_on" to Col.DATE, "front_at" to Col.TIMESTAMPTZ),
     life("reading_logs", "read_id" to Col.UUID, "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "pages" to Col.INT),
     life("money_categories", "name" to Col.TEXT, "sort_order" to Col.INT),
-    life("spends", "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "category_id" to Col.UUID, "what" to Col.TEXT, "amount" to Col.LONG),
+    life("spends", "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "category_id" to Col.UUID, "what" to Col.TEXT, "amount" to Col.LONG,
+        "bill" to Col.LONG, "paid_by" to Col.UUID), // 0015: a shared bill; amount stays my own share
+    life("friends", "name" to Col.TEXT, "sort_order" to Col.INT),
+    life("spend_shares", "spend_id" to Col.UUID, "friend_id" to Col.UUID, "amount" to Col.LONG),
+    life("friend_payments", "friend_id" to Col.UUID, "loopdo_date" to Col.DATE, "logged_at" to Col.TIMESTAMPTZ, "amount" to Col.LONG, "what" to Col.TEXT),
     life("goals", "title" to Col.TEXT, "kind" to Col.TEXT, "year" to Col.INT, "end_date" to Col.DATE, "after_goal_id" to Col.UUID,
         "target" to Col.LONG, "direction" to Col.TEXT, "jlpt" to Col.INT, "sort_order" to Col.INT, "passed_on" to Col.DATE,
         "layout_phone" to Col.JSONB, "layout_laptop" to Col.JSONB),

@@ -14,7 +14,7 @@ class SyncedTablesTest {
     /** The journal and what the owner tracks (water, sleep, food, books, money, goals) stay on their own devices. */
     private val private = setOf(
         "journal_entries", "journal_lines", "journal_photos", "device_presence",
-        "tracker_targets", "water_logs", "sleep_logs", "food_logs", "books", "book_reads", "reading_logs", "money_categories", "spends", "goals", "goal_links", "weigh_ins",
+        "tracker_targets", "water_logs", "sleep_logs", "food_logs", "books", "book_reads", "reading_logs", "money_categories", "spends", "friends", "spend_shares", "friend_payments", "goals", "goal_links", "weigh_ins",
     )
 
     @Test

@@ -71,6 +71,15 @@ streams:
   spends:
     auto_subscribe: true
     query: SELECT * FROM spends WHERE user_id = auth.user_id()
+  friends:
+    auto_subscribe: true
+    query: SELECT * FROM friends WHERE user_id = auth.user_id()
+  spend_shares:
+    auto_subscribe: true
+    query: SELECT * FROM spend_shares WHERE user_id = auth.user_id()
+  friend_payments:
+    auto_subscribe: true
+    query: SELECT * FROM friend_payments WHERE user_id = auth.user_id()
   goals:
     auto_subscribe: true
     query: SELECT * FROM goals WHERE user_id = auth.user_id()
