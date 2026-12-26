@@ -1,5 +1,6 @@
 package app.loopdo.screens
 
+import app.loopdo.look.Foot
 import app.loopdo.look.SideKeys
 import app.loopdo.look.Legend
 import androidx.compose.ui.graphics.Color
@@ -212,7 +213,7 @@ fun FocusPicker(r: ReviewUi, onPick: (PickItem, Int?) -> Unit, onClose: () -> Un
     val free = r.picker.filter { it.itemId !in taken }
     val item = free.firstOrNull { it.itemId == chosen }
     Sheet("Focus for next week", onClose) {
-        SheetTitle("Focus for next week", "${r.next.size + 1} of 2")
+        SheetTitle("Focus for next week", if (r.next.isEmpty()) "First of 2" else "Second of 2")
         if (free.isEmpty()) Note("Nothing to pick yet. Add a habit or a task first.")
         val habits = free.filter { it.kind == FocusKind.HABIT }; val tasks = free.filter { it.kind == FocusKind.TASK }
         if (habits.isNotEmpty()) Label("Habits", "times next week", first = true)
@@ -223,10 +224,12 @@ fun FocusPicker(r: ReviewUi, onPick: (PickItem, Int?) -> Unit, onClose: () -> Un
         }
         if (tasks.isNotEmpty()) Label("Tasks", "done on time", first = habits.isEmpty())
         tasks.forEachIndexed { i, p -> Choice(p.title, p == item, i == 0, { chosen = p.itemId }) { Txt(p.note, style = type.meta, color = if (p.note.startsWith("Late")) Look.hot else Look.dim) } }
-        Actions {
-            Spacer(Modifier.weight(1f))
-            Key("Cancel", kind = Kind.TEXT, onClick = onClose)
-            Key("Save", kind = Kind.PALE, enabled = item != null) { item?.let { onPick(it, if (it.kind == FocusKind.HABIT) goal else null) } }
+        Foot {
+            Actions {
+                Spacer(Modifier.weight(1f))
+                Key("Cancel", kind = Kind.TEXT, onClick = onClose)
+                Key("Save", kind = Kind.PALE, enabled = item != null) { item?.let { onPick(it, if (it.kind == FocusKind.HABIT) goal else null) } }
+            }
         }
     }
 }

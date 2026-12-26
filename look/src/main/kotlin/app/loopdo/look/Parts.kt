@@ -1,5 +1,12 @@
 package app.loopdo.look
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.animation.AnimatedContent
@@ -145,8 +152,11 @@ fun Well(
     val light = accent.from
     var text by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (text.text != value) text = TextFieldValue(value, TextRange(value.length))
+    // The field itself only scrolls its line of text into view; half under the keyboard, the box stayed cut (review of 2026-12).
+    val view = remember { BringIntoViewRequester() }; var whole by remember { mutableStateOf(IntSize.Zero) }; val room = with(LocalDensity.current) { 14.dp.toPx() }
+    LaunchedEffect(focused) { if (focused) runCatching { view.bringIntoView(Rect(0f, -room, whole.width.toFloat(), whole.height + room)) } }
     Row(
-        modifier.fillMaxWidth().sunk(16.dp).drawBehind { if (focused) drawPath(box(size, 16.dp.toPx(), false, -1.dp.toPx()), light, style = Stroke(1.5.dp.toPx())) }
+        modifier.bringIntoViewRequester(view).onSizeChanged { whole = it }.fillMaxWidth().sunk(16.dp).drawBehind { if (focused) drawPath(box(size, 16.dp.toPx(), false, -1.dp.toPx()), light, style = Stroke(1.5.dp.toPx())) }
             .heightIn(min = 50.dp).padding(start = 15.dp, end = if (after == null) 15.dp else 4.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {

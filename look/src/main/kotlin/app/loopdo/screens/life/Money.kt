@@ -159,7 +159,7 @@ fun LifeScope.SpendForm(day: LocalDate, spend: Spend? = null, onClose: () -> Uni
             life.rows.categories.filter { !it.deleted || it.id == spend?.categoryId }.forEach { c -> Key(c.name, on = !fresh && c.id == category, lamp = Hue.of(life.colorOf(c.id))) { category = c.id; fresh = false } }
             if (spend == null) Key("New", icon = Icons.plus, on = if (fresh) true else null) { fresh = !fresh || life.categories.isEmpty() }
         }
-        if (fresh) Well(name, { name = it.take(60) }, "Name of the new category", Modifier.padding(top = 10.dp))
+        if (fresh) Well(name, { name = it.take(60) }, "Name of the new category", Modifier.padding(top = 10.dp), field = if (life.categories.isEmpty()) Modifier else rememberFirstField())
     }
     Field("How much") { BigWell(typed, { typed = it }, "", "How much", before = sign(life.prefs.currency).trim(), decimals = cents, onDone = ::go) }
     WhenLine(LocalDate.parse(on), first = true) { on = it.toString() }

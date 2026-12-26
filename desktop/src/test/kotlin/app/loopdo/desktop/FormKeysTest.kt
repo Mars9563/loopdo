@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
@@ -74,5 +75,11 @@ class FormKeysTest {
         type("Vegetables, bus, shampoo...", "!"); now = s.copy(amount = 12_300); waitForIdle()
         enter("How much")
         assertEquals(listOf("12300 ${s.what}!"), saved)
+    }
+
+    @Test fun `a new category's name can be typed at once`() = runComposeUiTest {
+        show { SpendForm(LocalDate.of(2026, 12, 25)) {} }
+        onNodeWithText("New").performClick(); mainClock.advanceTimeBy(300); waitForIdle()
+        field("Name of the new category").assertIsFocused()
     }
 }
