@@ -14,6 +14,7 @@ KEY=${LOOPDO_PUBLISHABLE_KEY:-sb_publishable_s1x-441V8Vb2tHHivRNPIQ_x61QCk8b}
 PS=${LOOPDO_POWERSYNC_URL:-https://6af99fc3e5558a7422ba3c92.powersync.journeyapps.com}
 cfg=${LOOPDO_CONFIG_DIR:-$HOME/.config/loopdo}
 DB_URL=$(sed -n 's/^SUPABASE_DB_URL=//p' "$cfg/supabase.env" | head -1 | sed "s/^[\"']//; s/[\"']\$//")
+. "$(dirname "$0")/db-url.sh"
 
 fail=0
 pass() { echo "PASS  $*"; }

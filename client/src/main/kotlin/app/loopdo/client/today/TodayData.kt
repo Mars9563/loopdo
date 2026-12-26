@@ -148,7 +148,7 @@ class TodayData(private val db: PowerSyncDatabase) {
                           t.skipped_on,
                           (SELECT p.skip_if_missed FROM tasks p WHERE p.id = t.template_id)
                    FROM tasks t
-                   WHERE t.repeat_rule IS NULL AND (t.completed_on IS NULL OR t.completed_on >= date('now', '-3 days'))""",
+                   WHERE t.repeat_rule IS NULL AND (t.completed_on IS NULL OR t.completed_on >= date('now', '-5 days'))""",
             ) { TaskRow(it.str(0)!!, it.str(1), it.str(2)!!, it.date(3), it.time(4), it.date(5), it.int(6), it.str(7), it.date(8), it.date(9), it.date(10), (it.getLong(11) ?: 0L) != 0L) },
             db.watch("SELECT id, name, sort_order FROM lists") { ListRow(it.str(0)!!, it.str(1)!!, it.int(2)) },
             db.watch(journalDaysSql) { it.date(0)!! },

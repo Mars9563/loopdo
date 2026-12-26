@@ -18,6 +18,7 @@ python3 -I -c "import uuid,sys; uuid.UUID(sys.argv[1])" "$USER_ID" 2>/dev/null |
 
 cfg=${LOOPDO_CONFIG_DIR:-$HOME/.config/loopdo}
 DB_URL=$(sed -n 's/^SUPABASE_DB_URL=//p' "$cfg/supabase.env" | head -1 | sed "s/^[\"']//; s/[\"']\$//")
+. "$(dirname "$0")/db-url.sh"
 sql() { PGCONNECT_TIMEOUT=20 psql -X -q -tA -v ON_ERROR_STOP=1 "$DB_URL" "$@"; }
 
 # Seed ids: uuid5(uuid5(NAMESPACE_URL, "loopdo-dev-seed:<user>"), <name>).

@@ -77,7 +77,7 @@ class LifeViewModelTest {
 
     @Test fun aSpendInANewCategoryClosesTheFormOnce() = page { life ->
         life { true }; var closed = 0
-        vm.spend(12_050, null, "Travel", "bus", today) { closed++ }; val x = life { it.rows.spends.size == 1 }
+        vm.spend(12_050, null, "Travel", "bus", today) { closed++ }; val x = life { it.rows.spends.size == 1 && it.categories.size == 1 } // two lists, each arriving in its own time
         assertEquals("Travel" to 12_050L, x.nameOf(x.rows.spends.single().categoryId) to x.rows.spends.single().amount)
         withTimeout(5_000) { while (closed == 0) delay(10) }; assertEquals(1, closed)
     }

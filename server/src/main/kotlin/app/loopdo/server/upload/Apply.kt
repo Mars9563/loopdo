@@ -37,6 +37,21 @@ data class CrudOp(
     val key: String? = null,
 )
 
+/** [stored] with every difference between [was] and [new]. A list counts as one value: half of each would be nobody's choice. */
+internal fun merged(stored: JsonObject, was: JsonObject, new: JsonObject): JsonObject = JsonObject(
+    stored.toMutableMap().apply {
+        for (k in was.keys + new.keys) {
+            val a = was[k]; val b = new[k]; val s = stored[k]
+            when {
+                a == b -> Unit
+                b == null -> remove(k)
+                b is JsonObject && a is JsonObject && s is JsonObject -> put(k, merged(s, a, b))
+                else -> put(k, b)
+            }
+        }
+    },
+)
+
 /** The batch is refused as a whole; the phone rolls it back and tells the user why. */
 class Rejected(val code: String, val opIndex: Int) : RuntimeException(code)
 
@@ -90,6 +105,7 @@ class Applier(
         try {
             val p = when (spec.name) {
                 "habits" -> habitRules(i, op.op, id, data)
+                "profiles" -> Prepared(settingsFromTwoDevices(id, data, op.old))
                 "habit_logs" -> Prepared(countFromTwoDevices(i, id, op, data), habitLogRules(i, op.op, id, data))
                 "tasks" -> taskRules(i, op.op, id, data)
                 "habit_schedules" -> scheduleRules(i, op.op, id, data)
@@ -156,6 +172,20 @@ class Applier(
         if (result == 0) d = JsonObject(d + ("completed_at" to JsonNull))
         else if (d["completed_at"] is JsonNull) d = JsonObject(d - "completed_at") // the other device's taps still stand
         return d
+    }
+
+    /**
+     * The settings are one JSON, and every device sends it whole: only what this device changed (against the settings it
+     * had, [old]) is put into what is stored, so a change made meanwhile on another device stays. Sent twice, it is the
+     * same. Without [old] (an older app) the settings are taken as they come.
+     */
+    private fun settingsFromTwoDevices(id: UUID, data: JsonObject, old: JsonObject?): JsonObject {
+        val new = data["settings"] as? JsonObject ?: return data
+        val was = (old ?: return data)["settings"] as? JsonObject ?: JsonObject(emptyMap()) // the first change ever has nothing before it
+        lockRow(id)
+        val stored = queryOne("select settings::text from public.profiles where id = ?::uuid", id.toString()) { it.getString(1) }
+            ?.let { Json.parseToJsonElement(it) as? JsonObject } ?: return data
+        return JsonObject(data + ("settings" to merged(stored, was, new)))
     }
 
     /** Every count change is a tick: it must be proven to happen on the log's own day. */

@@ -81,7 +81,8 @@ fun tasksPage(rows: TodayRows, templates: List<TemplateRow>, today: LocalDate): 
         dueToday = ordered.filter { it.dueDate != null && (it.completedOn == today || (it.completedOn == null && it.dueDate == today)) }.map(item),
         upcoming = (future.map { UpcomingRow(item(it), it.dueDate!!) } + series).sortedWith(compareBy<UpcomingRow> { it.date }.then(app.loopdo.client.today.clockOrder({ it.item.dueTime }, { 0 }, { it.item.title }))),
         noDate = open.filter { it.dueDate == null }.map(item),
-        done = ordered.filter { it.completedOn != null }.sortedByDescending { it.completedOn }.map(item),
+        // The query reads by the device's own clock and a day wider; the three days are the app's.
+        done = ordered.filter { t -> t.completedOn?.let { it >= today.minusDays(3) } == true }.sortedByDescending { it.completedOn }.map(item),
         lists = rows.lists.sortedWith(compareBy({ it.sortOrder }, { it.name })),
     )
 }

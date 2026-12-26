@@ -132,4 +132,24 @@ class UploadLifeTest {
         assertTrue(Regex("\"email\":\"$email\",\"joined\":\"[^\"]+\",\"lastSync\":\"").containsMatchIn(accounts), accounts)
         assertTrue("lastBackup" in client.get("/api/admin/health") { bearerAuth(TestAuth.token(u)) }.bodyAsText())
     }
+
+    /** Review of 2026-12: settings are one JSON; the laptop's offline change of the currency put the phone's cups back. */
+    @Test
+    fun settingsChangedOnTwoDevicesBothStay() = app {
+        val was = """{"reminders":{"habits":true,"tasks":true},"trackers":{"on":{"water":true,"food":true},"currency":"INR","cups":[{"ml":250}]}}"""
+        ok(op("PATCH", "profiles", u, """"settings":$was"""))
+        fun change(new: String) = """{"op":"PATCH","table":"profiles","id":"$u","data":{"settings":$new},"old":{"settings":$was}}"""
+        val phone = change(was.replace("[{\"ml\":250}]", "[{\"ml\":300},{\"ml\":500}]").replace("\"habits\":true", "\"habits\":false"))
+        val laptop = change(was.replace("INR", "EUR").replace("\"food\":true", "\"food\":false"))
+        ok(phone); ok(laptop); ok(laptop) // and once more, as after a lost answer
+        assertEquals(
+            "false true true false EUR 300", TestDb.scalar(
+                """select concat_ws(' ', settings->'reminders'->>'habits', settings->'reminders'->>'tasks', settings->'trackers'->'on'->>'water', settings->'trackers'->'on'->>'food',
+                          settings->'trackers'->>'currency', settings->'trackers'->'cups'->0->>'ml') from public.profiles where id = '$u'""",
+            ),
+        )
+        // An older app sends no old value: as it is, like before.
+        ok(op("PATCH", "profiles", u, """"settings":{"trackers":{"currency":"USD"}}"""))
+        assertEquals("""{"trackers": {"currency": "USD"}}""", TestDb.scalar("select settings from public.profiles where id = '$u'"))
+    }
 }

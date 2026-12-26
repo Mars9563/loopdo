@@ -12,6 +12,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 value() { sed -n "s/^$2=//p" "$1" | head -1 | sed "s/^[\"']//; s/[\"']\$//"; }
 
 DB_URL=$(value "$cfg/supabase.env" SUPABASE_DB_URL)
+. "$(dirname "$0")/db-url.sh"
 [ -n "$DB_URL" ] || { echo "SUPABASE_DB_URL missing in $cfg/supabase.env" >&2; exit 1; }
 
 roles="$cfg/roles.env"

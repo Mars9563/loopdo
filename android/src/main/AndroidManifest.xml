@@ -72,10 +72,10 @@
             android:name=".widget.WidgetTapReceiver"
             android:exported="false" />
 
-        <!-- Widget refresh: our alarms (day end, every 15 min), clock/zone change, boot, app update. -->
+        <!-- Widget refresh: our alarms (day end, every 15 min), clock/zone change, boot, app update. Not exported: the system reaches it anyway. -->
         <receiver
             android:name=".widget.WidgetRefreshReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="app.loopdo.android.widget.REFRESH" />
                 <action android:name="android.intent.action.TIME_SET" />
