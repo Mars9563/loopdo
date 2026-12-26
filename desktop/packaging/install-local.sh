@@ -35,4 +35,6 @@ printf '[D-BUS Service]\nName=app.loopdo.Desktop\nExec=%s --background\n' "$bin/
 # The bus reads a new folder only when told to.
 command -v busctl >/dev/null && busctl --user --quiet call org.freedesktop.DBus / org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$apps" || true
+# Plasma keeps the icons it has shown in memory; without this the dock shows an old logo until the next login.
+command -v busctl >/dev/null && busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i 0 >/dev/null 2>&1 || true
 echo "installed: $bin/loopdo (menu: loopdo_)$($autostart && echo ', starts at login')"

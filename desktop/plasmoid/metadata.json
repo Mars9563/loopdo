@@ -7,7 +7,7 @@
         "Icon": "loopdo",
         "Id": "app.loopdo.widget",
         "Name": "loopdo_",
-        "Version": "1.4.0"
+        "Version": "1.4.1"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }

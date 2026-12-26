@@ -4,6 +4,7 @@ import app.loopdo.desktop.notify.runCommand
 import app.loopdo.desktop.shell.KdeTray
 import app.loopdo.desktop.shell.TrayEntry
 import app.loopdo.desktop.shell.TrayMenu
+import app.loopdo.desktop.shell.pixmapOf
 import org.junit.Assume.assumeTrue
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -15,6 +16,13 @@ import kotlin.test.assertTrue
 /** The KDE tray on the real session bus, exported but not registered (nothing shows), called as Plasma calls it. */
 class KdeTrayTest {
     private fun gdbus(vararg a: String) = runCommand(listOf("gdbus", "call", "--session") + a)
+
+    @Test
+    fun `the tray icon is white on nothing, like the ones beside it`() {
+        val px = pixmapOf(KdeTray.loadIcon()!!, 22).argb.toList().chunked(4) // alpha, red, green, blue
+        assertTrue(px.any { it[0].toInt() == 0 } && px.any { it[0].toInt() and 0xFF > 230 }, "clear around a solid mark")
+        assertTrue(px.filter { it[0].toInt() and 0xFF > 40 }.all { p -> p.drop(1).all { it.toInt() and 0xFF > 240 } }, "no colour")
+    }
 
     @Test
     fun `plasma reads the icon and the menu, and a click runs the item`() {

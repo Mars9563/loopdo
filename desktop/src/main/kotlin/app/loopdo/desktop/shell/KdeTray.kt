@@ -17,7 +17,6 @@ import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
-import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
@@ -136,7 +135,7 @@ class TrayMenu(private val onEvent: (Runnable) -> Unit = { SwingUtilities.invoke
 
 /** The item itself: the loopdo_ icon, a tooltip, left click opens the app; the menu is KDE's from [TrayMenu]. */
 class TrayItem(icon: BufferedImage?, private val tooltip: String, private val onActivate: () -> Unit) : StatusNotifierItem, Properties {
-    private val pixmaps = icon?.let { img -> listOf(22, 32, 48, 64).map { pixmapOf(img, it) } }.orEmpty()
+    private val pixmaps = icon?.let { img -> listOf(22, 28, 32, 44, 48, 64).map { pixmapOf(img, it) } }.orEmpty()
 
     private fun props(): Map<String, Variant<*>> = mapOf(
         "Category" to Variant("ApplicationStatus"), "Id" to Variant("loopdo"), "Title" to Variant(tooltip),
@@ -162,8 +161,8 @@ class TrayItem(icon: BufferedImage?, private val tooltip: String, private val on
 fun pixmapOf(src: BufferedImage, size: Int): Pixmap {
     val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
     img.createGraphics().apply {
-        setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        drawImage(src, 0, 0, size, size, null); dispose()
+        // Averaged: at this size a plain resize skips pixels and leaves the thin line ragged.
+        drawImage(src.getScaledInstance(size, size, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null); dispose()
     }
     val out = ByteArray(size * size * 4)
     var i = 0
@@ -211,7 +210,7 @@ class KdeTray private constructor(private val conn: DBusConnection, val busName:
             tray
         }.getOrElse { logW("loopdo_tray", "no KDE tray, using the Java one", it); null }
 
-        /** The packaged tray.png (the same picture the Compose tray uses). */
+        /** The packaged tray.png: the mark in white, like the icons beside it (the Compose tray uses the same picture). */
         fun loadIcon(): BufferedImage? = runCatching { KdeTray::class.java.getResourceAsStream("/tray.png")?.use { ImageIO.read(it) } }.getOrNull()
     }
 }
