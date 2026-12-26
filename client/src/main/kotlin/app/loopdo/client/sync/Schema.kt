@@ -60,7 +60,10 @@ object LoopDoSchema {
         Table("book_reads", t("user_id", "book_id", "started_on", "finished_on", "front_at", "deleted_at") + stamps),
         Table("reading_logs", t("user_id", "read_id", "loopdo_date", "logged_at", "deleted_at") + i("pages") + stamps),
         Table("money_categories", t("user_id", "name", "deleted_at") + i("sort_order") + stamps),
-        Table("spends", t("user_id", "loopdo_date", "logged_at", "category_id", "what", "deleted_at") + i("amount") + stamps),
+        Table("spends", t("user_id", "loopdo_date", "logged_at", "category_id", "what", "paid_by", "deleted_at") + i("amount", "bill") + stamps),
+        Table("friends", t("user_id", "name", "deleted_at") + i("sort_order") + stamps),
+        Table("spend_shares", t("user_id", "spend_id", "friend_id", "deleted_at") + i("amount") + stamps),
+        Table("friend_payments", t("user_id", "friend_id", "loopdo_date", "logged_at", "what", "deleted_at") + i("amount") + stamps),
         Table("goals", t("user_id", "title", "kind", "end_date", "after_goal_id", "direction", "passed_on", "layout_phone", "layout_laptop", "deleted_at") +
             i("year", "target", "jlpt", "sort_order") + stamps),
         Table("goal_links", t("user_id", "goal_id", "kind", "item_id", "tracker", "deleted_at") + stamps),

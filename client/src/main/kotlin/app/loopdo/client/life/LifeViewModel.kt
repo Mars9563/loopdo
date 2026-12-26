@@ -53,9 +53,17 @@ interface LifeHands {
     fun finish(b: DeskBook, onSaved: () -> Unit)
     fun removePages(p: Pages)
     /** [category] = an id, or null with the [newCategory]'s name. */
-    fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, onSaved: () -> Unit)
-    fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, onSaved: () -> Unit)
+    fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, onSaved: () -> Unit) = spend(amount, category, newCategory, what, on, null, onSaved)
+    /** [amount] = my own share of the [bill]; none of it = I paid only for them, so I lent it. */
+    fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit)
+    fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit)
     fun removeSpend(s: Spend)
+    fun addFriend(name: String, onSaved: (String) -> Unit)
+    fun renameFriend(id: String, name: String)
+    fun removeFriend(f: Friend)
+    /** More than 0 = I gave it to them. */
+    fun handOver(f: Friend, amount: Long, what: String, on: LocalDate, onSaved: () -> Unit)
+    fun removePayment(b: Between)
     fun renameCategory(id: String, name: String)
     fun removeCategory(c: Category)
     fun target(t: Tracker, value: Long)
@@ -146,16 +154,36 @@ class LifeViewModel(
     private fun nth(on: LocalDate) = "Book ${(l?.shelfOf(on.year)?.size ?: 0) + 1} of ${if (on.year == l?.today?.year) "the year" else on.year}. Well read"
     override fun removePages(p: Pages) = run { val u = actions.removePages(p.id); say("${p.pages} pages taken out", u) }
 
-    override fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, onSaved: () -> Unit) = run {
+    override fun spend(amount: Long, category: String?, newCategory: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit) = run {
         val x = l ?: return@run; val on = day(on)
+        if (amount == 0L && bill != null) {
+            require(bill.paidBy == null) { "nothing of that bill is yours." }
+            val u = actions.handOver(bill.shares, what.ifBlank { null }, on); onSaved(); return@run say(x.owing(bill, 0) + on(on), u)
+        }
         require(category != null || newCategory.isNotBlank()) { "which category is it?" }
         // Checked here first: a refused amount must not leave a new category behind.
         require(amount > 0) { "how much was it?" }
         val c = category ?: actions.addCategory(newCategory)
         val name = if (category != null) x.nameOf(category) else newCategory.trim()
-        val u = actions.spend(amount, c, what.ifBlank { null }, on); onSaved(); say("${x.cash(amount)} on ${if (name.drop(1).any(Char::isUpperCase)) name else name.lowercase()}${on(on)}", u)
+        val u = actions.spend(amount, c, what.ifBlank { null }, on, bill); onSaved()
+        say("${x.cash(amount)} on ${if (name.drop(1).any(Char::isUpperCase)) name else name.lowercase()}${on(on)}" + bill?.let { ". " + x.owing(it, amount) }.orEmpty(), u)
     }
-    override fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, onSaved: () -> Unit) = run { val u = actions.editSpend(s.id, amount, category, what, on); onSaved(); say("Saved", u) }
+    override fun editSpend(s: Spend, amount: Long, category: String, what: String, on: LocalDate, bill: Bill?, onSaved: () -> Unit) = run {
+        require(amount > 0 || bill == null) { "nothing of it is yours. delete it, and hand over the money instead." }
+        val u = actions.editSpend(s.id, amount, category, what, on, bill); onSaved(); say("Saved", u)
+    }
+    override fun addFriend(name: String, onSaved: (String) -> Unit) = run { onSaved(actions.addFriend(name)) }
+    override fun renameFriend(id: String, name: String) = run { val u = actions.renameFriend(id, name); say("Renamed", u) }
+    override fun removeFriend(f: Friend) = run {
+        check((l ?: return@run).balance(f.id) == 0L) { "settle up with ${f.name} first." }
+        val u = actions.removeFriend(f.id); say("${f.name} is off the list. The old bills stay", u)
+    }
+    override fun handOver(f: Friend, amount: Long, what: String, on: LocalDate, onSaved: () -> Unit) = run {
+        val x = l ?: return@run; val on = day(on); val u = actions.handOver(mapOf(f.id to amount), what.ifBlank { null }, on); onSaved()
+        val b = x.balance(f.id) + amount
+        say(if (b == 0L) "You and ${f.name} are even" else if (b > 0) "${f.name} owes you ${x.cash(b)}" else "You owe ${f.name} ${x.cash(-b)}", u)
+    }
+    override fun removePayment(b: Between) = run { val u = actions.removePayment(b.id); say("Taken out", u) }
     override fun removeSpend(s: Spend) = run { val u = actions.removeSpend(s.id); say("Spend deleted", u) }
     override fun renameCategory(id: String, name: String) = run { val u = actions.renameCategory(id, name); say("Renamed", u) }
     override fun removeCategory(c: Category) = run { val u = actions.removeCategory(c.id); say("${c.name} is gone from the list. What you spent on it stays", u) }

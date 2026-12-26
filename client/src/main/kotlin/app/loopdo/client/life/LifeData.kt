@@ -28,8 +28,14 @@ data class Book(val id: String, val title: String, val author: String?, val page
 data class Reading(val id: String, val bookId: String, val started: LocalDate, val finished: LocalDate?, val frontAt: Instant)
 data class Pages(val id: String, val readId: String, val date: LocalDate, val at: Instant, val pages: Int)
 data class Category(val id: String, val name: String, val order: Int, val deleted: Boolean)
-/** [amount] in hundredths. */
-data class Spend(val id: String, val date: LocalDate, val at: Instant, val categoryId: String, val what: String?, val amount: Long)
+/** [amount] = my own share, in hundredths. [bill] = the whole bill when it was shared with friends; [paidBy] = the friend who paid it, null = I did. */
+data class Spend(val id: String, val date: LocalDate, val at: Instant, val categoryId: String, val what: String?, val amount: Long, val bill: Long? = null, val paidBy: String? = null)
+/** Someone money goes back and forth with: a name, only in here. Taken off the list, the name stays for the old bills. */
+data class Friend(val id: String, val name: String, val order: Int, val deleted: Boolean)
+/** What one friend had of a shared bill. */
+data class Share(val spendId: String, val friendId: String, val amount: Long)
+/** Money handed over, paying back or lending: more than 0 = I gave it to them, less than 0 = they gave it to me. */
+data class Payment(val id: String, val friendId: String, val date: LocalDate, val at: Instant, val amount: Long, val what: String?)
 data class Goal(
     val id: String, val title: String, val kind: GoalKind, val year: Int?, val end: LocalDate?, val after: String?, val target: Long?,
     val direction: String?, val jlpt: Int?, val order: Int, val passedOn: LocalDate?,
@@ -50,6 +56,7 @@ data class LifeRows(
     val categories: List<Category> = emptyList(), val spends: List<Spend> = emptyList(),
     val goals: List<Goal> = emptyList(), val links: List<GoalLink> = emptyList(), val weighIns: List<WeighIn> = emptyList(),
     val prefs: TrackerPrefs = TrackerPrefs(),
+    val friends: List<Friend> = emptyList(), val shares: List<Share> = emptyList(), val payments: List<Payment> = emptyList(),
 ) {
     fun target(t: Tracker, on: LocalDate): Long = targetOn(targets[t].orEmpty(), on, t)
 }
@@ -89,8 +96,8 @@ class LifeData(private val db: PowerSyncDatabase) {
             db.watch("SELECT id, book_id, started_on, finished_on, front_at FROM book_reads WHERE deleted_at IS NULL ORDER BY started_on") { Reading(it.getString(0)!!, it.getString(1)!!, it.day(2)!!, it.day(3), it.at(4)) },
             db.watch("SELECT id, read_id, loopdo_date, logged_at, pages FROM reading_logs WHERE deleted_at IS NULL ORDER BY logged_at") { Pages(it.getString(0)!!, it.getString(1)!!, it.day(2)!!, it.at(3), it.int(4)) },
             db.watch("SELECT id, name, sort_order, deleted_at FROM money_categories ORDER BY sort_order, created_at") { Category(it.getString(0)!!, it.getString(1)!!, it.int(2), it.getString(3) != null) },
-            db.watch("SELECT id, loopdo_date, logged_at, category_id, what, amount FROM spends WHERE deleted_at IS NULL ORDER BY logged_at") {
-                Spend(it.getString(0)!!, it.day(1)!!, it.at(2), it.getString(3)!!, it.getString(4), it.getLong(5)!!)
+            db.watch("SELECT id, loopdo_date, logged_at, category_id, what, amount, bill, paid_by FROM spends WHERE deleted_at IS NULL ORDER BY logged_at") {
+                Spend(it.getString(0)!!, it.day(1)!!, it.at(2), it.getString(3)!!, it.getString(4), it.getLong(5)!!, it.getLong(6), it.getString(7))
             },
             db.watch(
                 """SELECT id, title, kind, year, end_date, after_goal_id, target, direction, jlpt, sort_order, passed_on, layout_phone, layout_laptop
@@ -104,6 +111,11 @@ class LifeData(private val db: PowerSyncDatabase) {
             },
             db.watch("SELECT goal_id, slot, weighed_on, grams FROM weigh_ins") { WeighIn(it.getString(0)!!, it.getString(1)!!, it.day(2)!!, it.int(3)) },
             prefs(),
+            db.watch("SELECT id, name, sort_order, deleted_at FROM friends ORDER BY sort_order, created_at") { Friend(it.getString(0)!!, it.getString(1)!!, it.int(2), it.getString(3) != null) },
+            db.watch("SELECT spend_id, friend_id, amount FROM spend_shares WHERE deleted_at IS NULL ORDER BY created_at, id") { Share(it.getString(0)!!, it.getString(1)!!, it.getLong(2)!!) },
+            db.watch("SELECT id, friend_id, loopdo_date, logged_at, amount, what FROM friend_payments WHERE deleted_at IS NULL ORDER BY logged_at") {
+                Payment(it.getString(0)!!, it.getString(1)!!, it.day(2)!!, it.at(3), it.getLong(4)!!, it.getString(5))
+            },
         )
         return combine(flows) { r ->
             LifeRows(
@@ -111,6 +123,7 @@ class LifeData(private val db: PowerSyncDatabase) {
                 r[1] as List<Drink>, r[2] as List<Night>, r[3] as List<Meal>, r[4] as List<Book>, r[5] as List<Reading>, r[6] as List<Pages>,
                 r[7] as List<Category>, r[8] as List<Spend>, r[9] as List<Goal>, r[10] as List<GoalLink>, r[11] as List<WeighIn>,
                 (r[12] as List<TrackerPrefs>).firstOrNull() ?: TrackerPrefs(),
+                r[13] as List<Friend>, r[14] as List<Share>, r[15] as List<Payment>,
             )
         }
     }

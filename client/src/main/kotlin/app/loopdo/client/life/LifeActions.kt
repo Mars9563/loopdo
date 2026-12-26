@@ -11,6 +11,7 @@ import app.loopdo.shared.life.canPass
 import app.loopdo.shared.life.goalLinkId
 import app.loopdo.shared.life.mayLogOn
 import app.loopdo.shared.life.nightIsValid
+import app.loopdo.shared.life.shareId
 import app.loopdo.shared.life.sleepId
 import app.loopdo.shared.life.targetId
 import app.loopdo.shared.life.weighInId
@@ -39,6 +40,9 @@ data class GoalDraft(
     val title: String, val kind: GoalKind = GoalKind.GOAL, val end: LocalDate? = null, val after: String? = null, val jlpt: Int? = null,
     val feeds: List<Feed> = emptyList(),
 )
+
+/** A bill shared with friends: the whole of it, who paid ([paidBy] null = me), and what each friend had. The rest is mine. */
+data class Bill(val total: Long, val paidBy: String?, val shares: Map<String, Long>)
 
 /**
  * Everything the life pages can change. Each action is ONE local transaction, so it uploads as one batch. Nothing is
@@ -210,14 +214,15 @@ class LifeActions(
 
     // --- money ---------------------------------------------------------------------
 
-    suspend fun addCategory(name: String): String {
-        val n = name.trim(); require(n.isNotEmpty()) { "give the category a name." }; require(n.length <= 60) { "that name is too long." }
+    suspend fun addCategory(name: String): String = addNamed("money_categories", name, "give the category a name.")
+    private suspend fun addNamed(table: String, name: String, ask: String): String {
+        val n = name.trim(); require(n.isNotEmpty()) { ask }; require(n.length <= 60) { "that name is too long." }
         var id = UUID.randomUUID().toString()
         write { tx ->
-            // The same name again brings the old one back, with its spends.
-            val same = tx.getOptional("SELECT id FROM money_categories WHERE lower(name) = lower(?)", listOf(n)) { it.getString(0)!! }
-            val order = tx.get("SELECT coalesce(max(sort_order), -1) + 1 FROM money_categories") { it.getLong(0)!! }
-            if (same != null) { id = same; tx.set("money_categories", id, "deleted_at" to null) } else tx.put("money_categories", id, "name" to n, "sort_order" to order)
+            // The same name again brings the old one back, with everything that was written on it.
+            val same = tx.getOptional("SELECT id FROM $table WHERE lower(name) = lower(?)", listOf(n)) { it.getString(0)!! }
+            val order = tx.get("SELECT coalesce(max(sort_order), -1) + 1 FROM $table") { it.getLong(0)!! }
+            if (same != null) { id = same; tx.set(table, id, "deleted_at" to null) } else tx.put(table, id, "name" to n, "sort_order" to order)
         }
         return id
     }
@@ -225,16 +230,56 @@ class LifeActions(
     /** Its spends stay counted under its name. */
     suspend fun removeCategory(id: String) = remove("money_categories", id)
 
-    suspend fun spend(amount: Long, categoryId: String, what: String?, date: LocalDate? = null): Undo {
-        checkAmount(amount)
-        return insert("spends", "loopdo_date" to loggable(date).toString(), "logged_at" to stamp(), "category_id" to categoryId, "what" to what.clean(), "amount" to amount).second
+    /** [amount] = my own share, all of it when there is no [bill]. */
+    suspend fun spend(amount: Long, categoryId: String, what: String?, date: LocalDate? = null, bill: Bill? = null): Undo {
+        checkAmount(amount); bill?.check(amount)
+        val on = loggable(date).toString(); val id = UUID.randomUUID().toString()
+        write { tx ->
+            tx.put("spends", id, "loopdo_date" to on, "logged_at" to stamp(), "category_id" to categoryId, "what" to what.clean(), "amount" to amount, "bill" to bill?.total, "paid_by" to bill?.paidBy)
+            tx.shareOut(id, bill?.shares.orEmpty())
+        }
+        return { remove("spends", id) } // its shares only count together with it
     }
-    suspend fun editSpend(id: String, amount: Long, categoryId: String, what: String?, date: LocalDate): Undo {
-        checkAmount(amount)
-        return change("spends", id, "amount" to amount, "category_id" to categoryId, "what" to what.clean(), "loopdo_date" to loggable(date).toString())
+    suspend fun editSpend(id: String, amount: Long, categoryId: String, what: String?, date: LocalDate, bill: Bill? = null): Undo {
+        checkAmount(amount); bill?.check(amount)
+        val new = arrayOf<Pair<String, Any?>>("amount" to amount, "category_id" to categoryId, "what" to what.clean(), "loopdo_date" to loggable(date).toString(), "bill" to bill?.total, "paid_by" to bill?.paidBy)
+        var old = emptyArray<Pair<String, Any?>>(); var had = emptyMap<String, Long>()
+        write { tx ->
+            old = tx.now_("spends", id, *new.map { it.first }.toTypedArray()).map { (k, v) -> k to if (k in NUMBERS) (v as String?)?.toLong() else v }.toTypedArray()
+            had = tx.sharesOf(id); tx.set("spends", id, *new); tx.shareOut(id, bill?.shares.orEmpty())
+        }
+        return { write { it.set("spends", id, *old); it.shareOut(id, had) } }
     }
     private fun checkAmount(a: Long) = require(a in 1..1_000_000_000_000) { "how much was it?" }
+    private fun Bill.check(mine: Long) {
+        checkAmount(total); require(shares.values.all { it > 0 } && mine + shares.values.sum() == total) { "the shares don't add up to the bill." }
+        require(paidBy != null || shares.isNotEmpty()) { "who was there?" }
+    }
+    private fun PowerSyncTransaction.sharesOf(spendId: String): Map<String, Long> =
+        getAll("SELECT friend_id, amount FROM spend_shares WHERE spend_id = ? AND deleted_at IS NULL", listOf(spendId)) { it.getString(0)!! to it.getLong(1)!! }.toMap()
+    /** Writes only what is different from what stands there. */
+    private fun PowerSyncTransaction.shareOut(spendId: String, shares: Map<String, Long>) {
+        val had = sharesOf(spendId); fun row(friend: String) = shareId(UUID.fromString(spendId), UUID.fromString(friend)).toString()
+        (had.keys - shares.keys).forEach { set("spend_shares", row(it), "deleted_at" to stamp()) }
+        shares.filter { (f, a) -> had[f] != a }.forEach { (f, a) -> put("spend_shares", row(f), "spend_id" to spendId, "friend_id" to f, "amount" to a, "deleted_at" to null) }
+    }
     suspend fun removeSpend(id: String) = remove("spends", id)
+
+    // --- friends ------------------------------------------------------------------
+
+    suspend fun addFriend(name: String): String = addNamed("friends", name, "what is their name?")
+    suspend fun renameFriend(id: String, name: String): Undo { require(name.isNotBlank() && name.trim().length <= 60) { "what is their name?" }; return change("friends", id, "name" to name.trim()) }
+    /** The bills they were part of keep their name. */
+    suspend fun removeFriend(id: String) = remove("friends", id)
+
+    /** Money handed over, one amount per friend: more than 0 = I gave it, less than 0 = they gave it. Paying back and lending are the same thing, and neither is spending. */
+    suspend fun handOver(amounts: Map<String, Long>, what: String?, date: LocalDate? = null): Undo {
+        require(amounts.isNotEmpty()) { "who was it?" }; amounts.values.forEach { checkAmount(kotlin.math.abs(it)) }
+        val on = loggable(date).toString(); val ids = amounts.keys.associateWith { UUID.randomUUID().toString() }
+        write { tx -> amounts.forEach { (f, a) -> tx.put("friend_payments", ids.getValue(f), "friend_id" to f, "loopdo_date" to on, "logged_at" to stamp(), "amount" to a, "what" to what.clean()) } }
+        return { write { tx -> ids.values.forEach { tx.set("friend_payments", it, "deleted_at" to stamp()) } } }
+    }
+    suspend fun removePayment(id: String) = remove("friend_payments", id)
 
     // --- goals -----------------------------------------------------------------------
 
@@ -361,5 +406,5 @@ class LifeActions(
 
     private fun String?.clean() = this?.trim()?.take(200)?.ifEmpty { null }
 
-    private companion object { val NUMBERS = setOf("part", "kcal", "pages", "amount") }
+    private companion object { val NUMBERS = setOf("part", "kcal", "pages", "amount", "bill") }
 }

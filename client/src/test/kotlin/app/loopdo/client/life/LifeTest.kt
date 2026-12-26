@@ -84,6 +84,21 @@ class LifeTest {
         assertEquals("140 pages", l.pagesMonth(dec).head)
     }
 
+    @Test fun whoOwesWhomIsAddedUp() {
+        val friends = listOf("Aman", "Riya", "Kabir", "Sara").mapIndexed { i, n -> Friend(n, n, i, n == "Sara") }
+        fun bill(n: Int, total: Long, by: String?, mine: Long, vararg sh: Pair<String, Long>) = Spend("b$n", today.minusDays(n.toLong()), at(today.minusDays(n.toLong()), 9), "f", "Bill $n", mine * 100, total * 100, by) to sh.map { (f, a) -> Share("b$n", f, a * 100) }
+        val bills = listOf(bill(1, 1000, "Aman", 334, "Aman" to 333, "Riya" to 333), bill(2, 600, null, 200, "Aman" to 200, "Riya" to 200), bill(3, 100, "Kabir", 100))
+        val l = life(LifeRows(categories = listOf(Category("f", "Food", 0, false)), spends = bills.map { it.first } + Spend("p", today, at(today, 9), "f", null, 50_00), friends = friends, shares = bills.flatMap { it.second },
+            payments = listOf(Payment("p1", "Kabir", today, at(today, 10), 250_00, null), Payment("p2", "Riya", today, at(today, 11), -200_00, "Back"))))
+        assertEquals(mapOf("Aman" to -134_00L, "Riya" to 0L, "Kabir" to 150_00L), l.withFriends.associate { it.first.name to it.second }) // Sara is off the list and even
+        assertEquals(listOf("Kabir", "Aman", "Riya"), l.withFriends.map { it.first.name }); assertEquals(150_00L to 134_00L, l.owedToMe to l.iOwe)
+        assertEquals(listOf("You paid Kabir", "Bill 3"), l.between("Kabir").map { it.words }); assertEquals("Kabir paid ₹100", l.between("Kabir")[1].note); assertEquals("You paid ₹600", l.between("Aman")[1].note)
+        // Only my own share is spending, and handing money over never is.
+        assertEquals((334 + 200 + 100 + 50) * 100L, l.spent(dec))
+        assertEquals("Aman and Riya owe you ₹200 each", l.owing(Bill(600_00, null, mapOf("Aman" to 200_00, "Riya" to 200_00)), 200_00)); assertEquals("You owe Aman ₹334", l.owing(Bill(1000_00, "Aman", emptyMap()), 334_00))
+        assertEquals("Aman owes you ₹10. Riya owes you ₹20", l.owing(Bill(60_00, null, mapOf("Aman" to 10_00, "Riya" to 20_00)), 30_00))
+    }
+
     @Test fun moneyAgainstTheMonthsLimit() {
         val cats = listOf(Category("f", "Food", 0, false), Category("t", "Travel", 1, true), Category("s", "Study", 2, false))
         fun spend(d: LocalDate, c: String, a: Long) = Spend("$d$c$a", d, at(d, 9), c, null, a * 100)

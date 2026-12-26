@@ -103,6 +103,34 @@ class LifeActionsTest {
         undo(); next("its undo"); job.cancel()
     }
 
+    private suspend fun shared() = rows().let { r -> Triple(r.spends, r.shares.sortedBy { it.amount }, r.payments) }
+
+    @Test fun aSharedBillIsStoredAsMyShareAndTheirs() = runBlocking {
+        val food = act.addCategory("Food"); val aman = act.addFriend("Aman"); val riya = act.addFriend("Riya")
+        val undo = act.spend(300_00, food, "Dinner", bill = Bill(1000_00, aman, mapOf(aman to 400_00, riya to 300_00)))
+        val (s, sh) = shared().let { it.first.single() to it.second }
+        assertEquals(listOf(300_00L, 1000_00L, aman), listOf(s.amount, s.bill, s.paidBy)); assertEquals(listOf(Share(s.id, riya, 300_00), Share(s.id, aman, 400_00)), sh)
+        // Changed to only me, and back again by its undo.
+        val back = act.editSpend(s.id, 1000_00, food, "Dinner", today); assertEquals(null to null, rows().spends.single().let { it.bill to it.paidBy }); assertTrue(rows().shares.isEmpty())
+        back(); assertEquals(s, rows().spends.single()); assertEquals(sh.toSet(), rows().shares.toSet())
+        // One friend less, one amount more: the same rows, written again.
+        act.editSpend(s.id, 500_00, food, "Dinner", today, Bill(1000_00, null, mapOf(aman to 500_00)))(); assertEquals(sh.toSet(), rows().shares.toSet())
+        undo(); assertTrue(rows().spends.isEmpty())
+        for (bad in listOf(Bill(1000_00, null, mapOf(aman to 100_00)), Bill(1000_00, null, mapOf(aman to 0, riya to 700_00)), Bill(300_00, null, emptyMap())))
+            assertFailsWith<IllegalArgumentException> { act.spend(300_00, food, null, bill = bad) }
+        assertTrue(rows().spends.isEmpty())
+    }
+
+    @Test fun moneyHandedOverIsNoSpendAndTheSameNameIsTheSameFriend() = runBlocking {
+        val aman = act.addFriend(" Aman "); val riya = act.addFriend("Riya"); assertEquals(aman, act.addFriend("aman"))
+        val undo = act.handOver(mapOf(aman to 200_00, riya to -50_00), " ticket "); assertEquals(setOf(aman to 200_00L, riya to -50_00L), rows().payments.map { it.friendId to it.amount }.toSet()); assertEquals("ticket", rows().payments[0].what)
+        assertTrue(rows().spends.isEmpty()); undo(); assertTrue(rows().payments.isEmpty())
+        act.removeFriend(aman); assertTrue(rows().friends.first { it.id == aman }.deleted); assertEquals(aman, act.addFriend("AMAN")); assertEquals("Aman" to false, rows().friends.first { it.id == aman }.let { it.name to it.deleted })
+        act.renameFriend(aman, "Aman K")(); assertEquals("Aman", rows().friends.first { it.id == aman }.name)
+        assertFailsWith<IllegalArgumentException> { act.handOver(mapOf(aman to 0L), null) }; assertFailsWith<IllegalArgumentException> { act.handOver(mapOf(aman to 100L), null, today.plusDays(1)) }
+        assertFailsWith<IllegalArgumentException> { act.addFriend("  ") }; Unit
+    }
+
     @Test fun moneyKeepsOldSpendsUnderARemovedCategory() = runBlocking {
         val food = act.addCategory("Food"); act.spend(40_00, food, "Milk"); val s = rows().spends.single()
         act.editSpend(s.id, 45_50, food, "Milk", today.minusDays(1))(); assertEquals(s, rows().spends.single())

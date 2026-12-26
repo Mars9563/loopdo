@@ -15,6 +15,7 @@ val EXPORT_TABLES = listOf(
     "profiles", "day_settings_versions", "habits", "habit_schedules", "habit_logs", "lists", "tasks", "subtasks",
     "journal_entries", "journal_lines", "journal_photos", "weekly_focus",
     "tracker_targets", "water_logs", "sleep_logs", "food_logs", "books", "book_reads", "reading_logs", "money_categories", "spends",
+    "friends", "spend_shares", "friend_payments",
     "goals", "goal_links", "weigh_ins",
 )
 

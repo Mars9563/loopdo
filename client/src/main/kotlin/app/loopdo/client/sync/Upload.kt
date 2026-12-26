@@ -136,6 +136,8 @@ object OpMapper {
         "food_logs" to listOf("what"),
         "spends" to listOf("what"),
         "money_categories" to listOf("name"),
+        "friends" to listOf("name"),
+        "friend_payments" to listOf("what"),
         "goals" to listOf("title"),
     )
 }

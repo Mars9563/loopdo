@@ -82,6 +82,23 @@ class LifeViewModelTest {
         withTimeout(5_000) { while (closed == 0) delay(10) }; assertEquals(1, closed)
     }
 
+    @Test fun settlingUpSaysWhereItStands() = page { life ->
+        life { true }; var id = ""; vm.addFriend("Aman") { id = it }; val aman = life { it.friends.isNotEmpty() }.friends.single(); assertEquals(aman.id, id)
+        vm.spend(300_00, null, "Food", "Dinner", today, Bill(900_00, id, mapOf(id to 600_00))) { }; said("₹300 on food. You owe Aman ₹300"); life { it.balance(id) == -300_00L }
+        vm.removeFriend(aman); assertTrue(said("settle up with Aman first.").bad)
+        vm.handOver(aman, 100_00, "", today) { }; said("You owe Aman ₹200"); life { it.balance(id) == -200_00L }
+        vm.handOver(aman, 200_00, "", today) { }; val s = said("You and Aman are even"); life { it.balance(id) == 0L }
+        vm.undo(s); assertEquals(300_00L, life { it.balance(id) == -200_00L }.spent(java.time.YearMonth.from(today)))
+    }
+
+    /** I paid, and nothing of it was mine: that is lending, not a spend of nothing. */
+    @Test fun aBillThatWasAllTheirsIsLent() = page { life ->
+        life { true }; var id = ""; vm.addFriend("Riya") { id = it }; life { it.friends.isNotEmpty() }
+        vm.spend(0, null, "Food", "Her ticket", today, Bill(250_00, id, emptyMap())) { }; assertTrue(said("nothing of that bill is yours.").bad)
+        vm.spend(0, null, "Food", "Her ticket", today, Bill(250_00, null, mapOf(id to 250_00))) { }; said("Riya owes you ₹250")
+        val x = life { it.balance(id) == 250_00L }; assertTrue(x.rows.spends.isEmpty() && x.rows.categories.isEmpty()); assertEquals("Her ticket", x.between(id).single().words)
+    }
+
     @Test fun theLastPageFinishesTheBook() = page { life ->
         vm.addBook("Kokoro", "", 100, "navy", startNow = true) { }; val b = life { it.desk.isNotEmpty() }.desk.single()
         vm.read(b, 100, today) { }; val s = said("Book 1 of the year. Well read"); assertEquals(1, life { it.shelfOf(2026).size == 1 }.shelfOf(2026).size)

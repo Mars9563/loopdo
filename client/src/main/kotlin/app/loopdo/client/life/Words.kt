@@ -51,6 +51,12 @@ fun sign(currency: String): String = CURRENCIES.firstOrNull { it.first == curren
 /** Whether this currency has cents. Amounts are kept in hundredths either way. */
 fun hasCents(currency: String): Boolean = runCatching { Currency.getInstance(currency).defaultFractionDigits }.getOrDefault(2) != 0
 
+/** The smallest step a bill is split in: nobody pays a friend back 33 paise, but 33 cents they do. */
+fun splitUnit(currency: String): Long = if (currency == "INR" || !hasCents(currency)) 100 else 1
+
+/** "Aman, Riya and Kabir". */
+fun andList(names: List<String>): String = if (names.size < 2) names.joinToString("") else names.dropLast(1).joinToString() + " and " + names.last()
+
 /** "₹1,23,456", and the cents only when there are some. */
 fun cash(hundredths: Long, currency: String): String {
     val a = abs(hundredths); val cents = (a % 100).toInt()

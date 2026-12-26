@@ -5,6 +5,7 @@ import app.loopdo.shared.life.Tracker
 import app.loopdo.shared.life.TrackerDay
 import app.loopdo.shared.life.asleep
 import app.loopdo.shared.life.averageLogged
+import app.loopdo.shared.life.billMoves
 import app.loopdo.shared.life.dayFits
 import app.loopdo.shared.life.dayIsDone
 import app.loopdo.shared.life.dayPartAt
@@ -27,6 +28,8 @@ import kotlin.math.roundToLong
 // The life pages as plain data: every number and every word on them, so the phone, the laptop and the tests see the
 // same. Judging (targets, averages, paces) is done by the shared rules.
 
+/** Friends take these in order, then again from the start. */
+val FRIEND_COLORS = listOf("blue", "pink", "yellow", "violet", "lime", "orange", "cyan", "magenta")
 /** The names and colours of the four parts of a day. */
 val PART_NAMES = listOf("Morning", "Midday", "Evening", "Night")
 val PART_COLORS = listOf("yellow", "orange", "pink", "violet")
@@ -67,6 +70,8 @@ data class ShelfBook(val book: Book, val read: Reading, val on: LocalDate) {
 }
 
 data class ReceiptDay(val date: LocalDate, val label: String, val total: Long, val spends: List<Spend>)
+/** One thing between a friend and me: a bill or money handed over. [amount] more than 0 = they owe me that much more. */
+data class Between(val id: String, val bill: Boolean, val date: LocalDate, val at: java.time.Instant, val words: String, val note: String, val amount: Long)
 data class CategoryShare(val id: String, val name: String, val color: String, val amount: Long, val percent: Int)
 data class MonthEnd(val month: YearMonth, val spent: Long, val limit: Long, val open: Boolean) { val over get() = spent - limit }
 
@@ -228,6 +233,40 @@ class Life(val rows: LifeRows, val today: LocalDate, val zone: ZoneId, val time:
         val first = rows.spends.minOfOrNull { YearMonth.from(it.date) } ?: month
         return (5L downTo 0).map(month::minusMonths).filter { it >= first }.map { MonthEnd(it, spent(it), limit(it), it == month) }
     }
+
+    // ---- friends ----
+    val friends: List<Friend> get() = rows.friends.filter { !it.deleted }
+    fun friendColor(id: String): String = FRIEND_COLORS[rows.friends.indexOfFirst { it.id == id }.coerceAtLeast(0) % FRIEND_COLORS.size]
+    fun friendName(id: String): String = rows.friends.firstOrNull { it.id == id }?.name ?: "A friend"
+    private val sharesBy: Map<String, List<Share>> by lazy { rows.shares.groupBy { it.spendId } }
+    /** What each friend had of this bill. */
+    fun sharesOf(s: Spend): List<Share> = sharesBy[s.id].orEmpty()
+    /** Everything between each friend and me, the newest first. */
+    private val between: Map<String, List<Between>> by lazy {
+        val bills = rows.spends.filter { it.bill != null }.flatMap { s ->
+            val had = sharesOf(s).associate { it.friendId to it.amount }
+            (had.keys + listOfNotNull(s.paidBy)).mapNotNull { f ->
+                val moves = billMoves(s.paidBy, f, s.amount, had[f] ?: 0)
+                if (moves == 0L) null else f to Between(s.id, true, s.date, s.at, s.what ?: nameOf(s.categoryId), "${s.paidBy?.let(::friendName) ?: "You"} paid ${cash(s.bill!!)}", moves)
+            }
+        }
+        val paid = rows.payments.map { p -> p.friendId to Between(p.id, false, p.date, p.at, p.what ?: if (p.amount > 0) "You paid ${friendName(p.friendId)}" else "${friendName(p.friendId)} paid you", "Handed over, not spending", p.amount) }
+        (bills + paid).groupBy({ it.first }, { it.second }).mapValues { (_, l) -> l.sortedWith(compareByDescending<Between> { it.date }.thenByDescending { it.at }) }
+    }
+    fun between(friend: String): List<Between> = between[friend].orEmpty()
+    /** More than 0 = they owe me, less than 0 = I owe them. */
+    fun balance(friend: String): Long = between(friend).sumOf { it.amount }
+    /** The friends on the list, and whoever still owes or is owed; the biggest first. */
+    val withFriends: List<Pair<Friend, Long>> by lazy { rows.friends.map { it to balance(it.id) }.filter { (f, b) -> !f.deleted || b != 0L }.sortedByDescending { abs(it.second) } }
+    /** "You owe Aman ₹300", "Aman and Riya owe you ₹300 each", "Aman owes you ₹250. Kabir owes you ₹400". */
+    fun owing(b: Bill, mine: Long): String {
+        if (b.paidBy != null) return "You owe ${friendName(b.paidBy)} ${cash(mine)}"
+        val same = b.shares.values.distinct().singleOrNull(); val names = b.shares.keys.map(::friendName)
+        return if (same != null) "${andList(names)} ${if (names.size > 1) "owe" else "owes"} you ${cash(same)}${if (names.size > 1) " each" else ""}"
+        else b.shares.entries.joinToString(". ") { (f, a) -> "${friendName(f)} owes you ${cash(a)}" }
+    }
+    val owedToMe: Long get() = withFriends.sumOf { it.second.coerceAtLeast(0) }
+    val iOwe: Long get() = -withFriends.sumOf { it.second.coerceAtMost(0) }
 
     private companion object { const val WAKE_CUT = 180 }
 }
